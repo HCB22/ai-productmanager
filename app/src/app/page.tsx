@@ -116,7 +116,7 @@ export default function Home() {
             <div className="actions">
               <button className="btn btn-primary" onClick={() => setStep("input")}>사진으로 진단하기</button>
             </div>
-            <p className="small" style={{ marginTop: 48 }}>지금은 소형 가전과 의류·신발을 진단할 수 있어요.</p>
+            <p className="small">지금은 소형 가전과 의류·신발을 진단할 수 있어요.</p>
           </section>
         )}
 
@@ -132,7 +132,7 @@ export default function Home() {
                   </button>
                 ))}
               </div>
-              <div className="grid" style={{ marginTop: 8 }}>
+              <div className="grid">
                 {ITEMS.filter((i) => i.category === category).map((i) => (
                   <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => setItemId(i.id)}>
                     {i.name}
@@ -153,7 +153,7 @@ export default function Home() {
 
             <div className="section">
               <div className="step">3. 증상 (선택)</div>
-              <div className="chips" style={{ marginBottom: 8 }}>
+              <div className="chips">
                 {SYMPTOM_HINTS[category].map((h) => (
                   <button key={h} className="chip" aria-pressed={symptom === h} onClick={() => setSymptom(h)}>{h}</button>
                 ))}
@@ -207,11 +207,11 @@ export default function Home() {
                     const f = faultById(c.faultId)!;
                     return (
                       <li key={c.faultId}>
-                        <div style={{ marginBottom: 4 }}>
+                        <div>
                           <span className="tag">{LIKELY[c.likelihood]}</span>
                           <span className="tag">{DIY[f.diy]}</span>
                         </div>
-                        <div style={{ color: "var(--title)", fontWeight: 500 }}>{f.name}</div>
+                        <div>{f.name}</div>
                         <div className="muted">{c.reason}</div>
                         <div>확인 방법: {f.check}</div>
                         {f.safety && <div className="warn">⚠️ {f.safety}</div>}
@@ -227,7 +227,7 @@ export default function Home() {
               {result.mode === "demo" && " 지금은 데모 모드라 증상 키워드로만 추정했어요."}
             </div>
 
-            <div className="section" style={{ textAlign: "center" }}>
+            <div className="section">
               <div className="muted">결정에 도움이 됐나요?</div>
               <div className="feedback">
                 {["👍", "👎"].map((v) => (
