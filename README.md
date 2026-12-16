@@ -66,6 +66,10 @@ AI 프로덕트 매니저 과정 15일 팀 프로젝트 (2026.12.15 ~ 2027.01.06
 | 배포 URL·모니터링 | 아래 링크 | ⬜ |
 | 발표 자료 | `docs/presentation/` | ⬜ |
 
+## 📱 모바일 앱
+- 지금 바로: 배포 주소를 휴대폰에서 열고 **홈 화면에 추가** (PWA)
+- 스토어 출시: [mobile/README.md](mobile/README.md) (Capacitor, 안드로이드·아이폰)
+
 ## 🔗 링크
 - 🧪 HTML 프로토타입: [prototype/index.html](prototype/index.html)
 - 🌐 배포 URL: (추가 예정)
