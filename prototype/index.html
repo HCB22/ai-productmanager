@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>고칠까 버릴까 · 고장 물건 수리 판단 AI</title>
-<meta name="claude:search" content="고장 난 소형 가전이나 옷·신발의 증상을 고르면 예상 원인, 수리비와 새 제품 가격 비교, 고칠지 바꿀지 결론을 보여 주는 모바일 웹 프로토타입. 디자인 없이 기능만 있는 화면이고, 큰 글씨 모드가 있다. 수리 판단 도우미, repair or replace 계산기.">
+<meta name="claude:search" content="고장 난 소형 가전이나 옷·신발을 사진이나 동영상으로 올리면 예상 원인, 수리비와 새 제품 가격 비교, 고칠지 바꿀지 결론, 서비스센터·수선집·구매 링크를 보여 주는 프로토타입. 동영상 소리를 스펙트로그램으로 분석한다. 디자인 없이 기능만 있고 큰 글씨가 기본이다.">
 <style>
 /* 디자인 미정: 기능에 필요한 최소 스타일만 둡니다 */
 [hidden] { display: none; }
@@ -12,195 +12,498 @@
 .drop img { max-width: 100%; }
 .easy { font-size: 1.3em; }
 .easy button { font-size: 1em; padding: 0.5em 1em; }
+.preview video, .preview img { max-width: 100%; max-height: 320px; }
+.spec { max-width: 100%; }
+
 </style>
 </head>
 <body>
 <div id="root">
   <nav class="nav">
     <button class="brand" id="brand">고칠까 버릴까</button>
-    <button class="toggle" id="easyBtn" aria-pressed="false">큰 글씨</button>
+    <button class="toggle" id="easyBtn" aria-pressed="true">글씨 작게</button>
   </nav>
   <main id="main"></main>
   <footer>고칠까 버릴까 · AI 프로덕트 매니저 과정 팀 프로젝트 · HTML 프로토타입</footer>
 </div>
 <script>
-// ⚠️ 수리비·새 제품 가격은 팀 검수 전 예시값입니다.
-const COST_SOURCE = "팀 조사 예시값 (검수 전)";
-const COST_DATE = "2026-12-16";
-const ITEMS = [
-  { id: "earbuds", category: "appliance", name: "무선 이어폰", newPriceMin: 50000, newPriceMax: 250000 },
-  { id: "kettle", category: "appliance", name: "전기포트", newPriceMin: 20000, newPriceMax: 60000 },
-  { id: "microwave", category: "appliance", name: "전자레인지", newPriceMin: 90000, newPriceMax: 250000 },
-  { id: "hairdryer", category: "appliance", name: "드라이기", newPriceMin: 20000, newPriceMax: 150000 },
-  { id: "vacuum", category: "appliance", name: "무선 청소기", newPriceMin: 150000, newPriceMax: 700000 },
-  { id: "padding", category: "clothing", name: "패딩·점퍼", newPriceMin: 80000, newPriceMax: 400000 },
-  { id: "jeans", category: "clothing", name: "청바지·바지", newPriceMin: 30000, newPriceMax: 150000 },
-  { id: "shirt", category: "clothing", name: "셔츠·니트", newPriceMin: 20000, newPriceMax: 120000 },
-  { id: "sneakers", category: "clothing", name: "운동화", newPriceMin: 60000, newPriceMax: 250000 },
-  { id: "bag", category: "clothing", name: "가방", newPriceMin: 40000, newPriceMax: 300000 },
-];
+var FX = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
+  // prototype/src/entry.ts
+  var entry_exports = {};
+  __export(entry_exports, {
+    BRANDS: () => BRANDS,
+    COST_DATE: () => COST_DATE,
+    COST_SOURCE: () => COST_SOURCE,
+    E_WASTE_PICKUP: () => E_WASTE_PICKUP,
+    FAULTS: () => FAULTS,
+    ITEMS: () => ITEMS,
+    VERDICT_TEXT: () => VERDICT_TEXT,
+    decide: () => decide,
+    demoDiagnose: () => demoDiagnose,
+    fallbackRoute: () => fallbackRoute,
+    faultById: () => faultById,
+    faultsForItem: () => faultsForItem,
+    itemById: () => itemById,
+    preparePhoto: () => preparePhoto,
+    prepareVideo: () => prepareVideo,
+    repairLinks: () => repairLinks,
+    shoppingLinks: () => shoppingLinks
+  });
 
-const ELEC = "전기 제품 내부 분해는 감전·화재 위험이 있어요. 전문가에게 맡기세요.";
+  // app/src/data/faults.ts
+  var COST_SOURCE = "\uD300 \uC870\uC0AC \uC608\uC2DC\uAC12 (\uAC80\uC218 \uC804)";
+  var COST_DATE = "2026-12-16";
+  var ITEMS = [
+    { id: "earbuds", category: "appliance", name: "\uBB34\uC120 \uC774\uC5B4\uD3F0", newPriceMin: 5e4, newPriceMax: 25e4 },
+    { id: "kettle", category: "appliance", name: "\uC804\uAE30\uD3EC\uD2B8", newPriceMin: 2e4, newPriceMax: 6e4 },
+    { id: "microwave", category: "appliance", name: "\uC804\uC790\uB808\uC778\uC9C0", newPriceMin: 9e4, newPriceMax: 25e4 },
+    { id: "hairdryer", category: "appliance", name: "\uB4DC\uB77C\uC774\uAE30", newPriceMin: 2e4, newPriceMax: 15e4 },
+    { id: "vacuum", category: "appliance", name: "\uBB34\uC120 \uCCAD\uC18C\uAE30", newPriceMin: 15e4, newPriceMax: 7e5 },
+    { id: "padding", category: "clothing", name: "\uD328\uB529\xB7\uC810\uD37C", newPriceMin: 8e4, newPriceMax: 4e5 },
+    { id: "jeans", category: "clothing", name: "\uCCAD\uBC14\uC9C0\xB7\uBC14\uC9C0", newPriceMin: 3e4, newPriceMax: 15e4 },
+    { id: "shirt", category: "clothing", name: "\uC154\uCE20\xB7\uB2C8\uD2B8", newPriceMin: 2e4, newPriceMax: 12e4 },
+    { id: "sneakers", category: "clothing", name: "\uC6B4\uB3D9\uD654", newPriceMin: 6e4, newPriceMax: 25e4 },
+    { id: "bag", category: "clothing", name: "\uAC00\uBC29", newPriceMin: 4e4, newPriceMax: 3e5 }
+  ];
+  var ELEC = "\uC804\uAE30 \uC81C\uD488 \uB0B4\uBD80 \uBD84\uD574\uB294 \uAC10\uC804\xB7\uD654\uC7AC \uC704\uD5D8\uC774 \uC788\uC5B4\uC694. \uC804\uBB38\uAC00\uC5D0\uAC8C \uB9E1\uAE30\uC138\uC694.";
+  var FAULTS = [
+    // 무선 이어폰
+    { id: "earbuds-one-side", itemId: "earbuds", name: "\uD55C\uCABD \uC720\uB2DB \uBC30\uD130\uB9AC\xB7\uC2A4\uD53C\uCEE4 \uACE0\uC7A5", symptoms: ["\uD55C\uCABD\uB9CC \uC548 \uB4E4\uB9BC", "\uD55C\uCABD \uC18C\uB9AC \uC791\uC74C"], check: "\uCF00\uC774\uC2A4\uC5D0 \uB123\uACE0 \uCD08\uAE30\uD654(\uD398\uC5B4\uB9C1 \uC7AC\uC124\uC815)\uD574\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 9e4 },
+    { id: "earbuds-mesh", itemId: "earbuds", name: "\uC2A4\uD53C\uCEE4\uB9DD \uC774\uBB3C\uC9C8 \uB9C9\uD798", symptoms: ["\uC18C\uB9AC \uC791\uC74C", "\uBA39\uBA39\uD568"], check: "\uC2A4\uD53C\uCEE4\uB9DD\uC5D0 \uADC0\uC9C0\xB7\uBA3C\uC9C0\uAC00 \uBCF4\uC774\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 1e4, supplies: ["\uC774\uC5B4\uD3F0 \uCCAD\uC18C \uD0A4\uD2B8", "\uBD80\uB4DC\uB7EC\uC6B4 \uC194", "\uC54C\uCF54\uC62C \uC19C"] },
+    { id: "earbuds-case", itemId: "earbuds", name: "\uCDA9\uC804 \uCF00\uC774\uC2A4 \uC811\uC810 \uBD88\uB7C9", symptoms: ["\uCDA9\uC804 \uC548 \uB428", "\uCF00\uC774\uC2A4 \uBD88 \uC548 \uB4E4\uC5B4\uC634"], check: "\uCF00\uC774\uC2A4 \uC548\uCABD \uAE08\uC18D \uC811\uC810\uC744 \uB9C8\uB978 \uBA74\uBD09\uC73C\uB85C \uB2E6\uC544 \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 6e4, supplies: ["\uBA74\uBD09", "\uBB34\uC218 \uC54C\uCF54\uC62C"] },
+    // 전기포트
+    { id: "kettle-switch", itemId: "kettle", name: "\uC804\uC6D0 \uC2A4\uC704\uCE58 \uACE0\uC7A5", symptoms: ["\uC2A4\uC704\uCE58 \uC548 \uB20C\uB9BC", "\uC804\uC6D0 \uC548 \uCF1C\uC9D0"], check: "\uB2E4\uB978 \uCF58\uC13C\uD2B8\uC5D0 \uAF42\uC544\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", repairMin: 1e4, repairMax: 25e3, safety: ELEC },
+    { id: "kettle-scale", itemId: "kettle", name: "\uBB3C\uB54C(\uC11D\uD68C) \uC313\uC784", symptoms: ["\uC18C\uC74C", "\uB2A6\uAC8C \uB053\uC74C", "\uD558\uC580 \uAC00\uB8E8"], check: "\uB0B4\uBD80 \uBC14\uB2E5\uC5D0 \uD558\uC580 \uBB3C\uB54C\uAC00 \uC788\uB294\uC9C0 \uD655\uC778 (\uAD6C\uC5F0\uC0B0 \uC138\uCC99)", diy: "easy", repairMin: 0, repairMax: 3e3, supplies: ["\uAD6C\uC5F0\uC0B0"] },
+    { id: "kettle-leak", itemId: "kettle", name: "\uBC14\uB2E5 \uB204\uC218", symptoms: ["\uBB3C \uC0D8", "\uBC14\uB2E5 \uC816\uC74C"], check: "\uBB3C\uC744 \uB123\uACE0 \uD734\uC9C0 \uC704\uC5D0 \uC62C\uB824 \uC5B4\uB514\uC11C \uC0C8\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 3e4, safety: ELEC },
+    // 전자레인지
+    { id: "microwave-magnetron", itemId: "microwave", name: "\uB9C8\uADF8\uB124\uD2B8\uB860 \uACE0\uC7A5", symptoms: ["\uC548 \uB370\uC6CC\uC9D0", "\uB3CC\uC544\uAC00\uB294\uB370 \uC548 \uB728\uAC70\uC6C0"], check: "\uBB3C \uD55C \uCEF5\uC744 1\uBD84 \uB3CC\uB824 \uC628\uB3C4\uAC00 \uC624\uB974\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 6e4, repairMax: 12e4, safety: "\uC804\uC790\uB808\uC778\uC9C0 \uB0B4\uBD80\uC5D0\uB294 \uC804\uC6D0\uC744 \uAEBC\uB3C4 \uACE0\uC804\uC555\uC774 \uB0A8\uC544 \uC788\uC5B4\uC694. \uC808\uB300 \uBD84\uD574\uD558\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "microwave-turntable", itemId: "microwave", name: "\uD68C\uC804 \uC811\uC2DC \uBAA8\uD130\xB7\uB864\uB7EC \uACE0\uC7A5", symptoms: ["\uC811\uC2DC \uC548 \uB3CE", "\uB35C\uCEF9\uAC70\uB9BC"], check: "\uC811\uC2DC\uC640 \uB864\uB7EC\uB97C \uBE7C\uC11C \uB2E4\uC2DC \uB07C\uC6CC \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 3e4, supplies: ["\uC804\uC790\uB808\uC778\uC9C0 \uD68C\uC804 \uB864\uB7EC \uB9C1", "\uC804\uC790\uB808\uC778\uC9C0 \uD68C\uC804 \uC811\uC2DC"] },
+    { id: "microwave-door", itemId: "microwave", name: "\uBB38 \uC2A4\uC704\uCE58(\uB3C4\uC5B4 \uB798\uCE58) \uACE0\uC7A5", symptoms: ["\uC791\uB3D9 \uC548 \uD568", "\uBB38 \uB2EB\uC544\uB3C4 \uC2DC\uC791 \uC548 \uB428"], check: "\uBB38\uC744 \uC138\uAC8C \uB2EB\uC558\uC744 \uB54C\uB9CC \uC791\uB3D9\uD558\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 6e4, safety: ELEC },
+    // 드라이기
+    { id: "hairdryer-cord", itemId: "hairdryer", name: "\uC804\uC120 \uB2E8\uC120", symptoms: ["\uAC00\uB054 \uAEBC\uC9D0", "\uC120 \uC6C0\uC9C1\uC774\uBA74 \uCF1C\uC9D0"], check: "\uC120\uC744 \uAD6C\uBD80\uB9B4 \uB54C \uAEBC\uC9C0\uB294\uC9C0 \uD655\uC778 (\uD655\uC778 \uD6C4 \uBC14\uB85C \uC0AC\uC6A9 \uC911\uC9C0)", diy: "pro", repairMin: 15e3, repairMax: 3e4, safety: ELEC },
+    { id: "hairdryer-filter", itemId: "hairdryer", name: "\uD761\uC785\uAD6C \uD544\uD130 \uBA3C\uC9C0 \uB9C9\uD798", symptoms: ["\uB728\uAC70\uC6B4 \uB0C4\uC0C8", "\uBC14\uB78C \uC57D\uD568", "\uC790\uB3D9 \uAEBC\uC9D0"], check: "\uB4A4\uCABD \uD761\uC785\uAD6C\uC5D0 \uBA3C\uC9C0\uAC00 \uC313\uC600\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 0, supplies: ["\uBD80\uB4DC\uB7EC\uC6B4 \uC194"] },
+    { id: "hairdryer-heater", itemId: "hairdryer", name: "\uD788\uD130 \uC5F4\uC120 \uACE0\uC7A5", symptoms: ["\uCC2C\uBC14\uB78C\uB9CC \uB098\uC634"], check: "\uC628\uB3C4 \uBC84\uD2BC\uC744 \uBC14\uAFD4\uB3C4 \uCC2C\uBC14\uB78C\uC778\uC9C0 \uD655\uC778", diy: "pro", repairMin: 2e4, repairMax: 4e4, safety: ELEC },
+    // 무선 청소기
+    { id: "vacuum-battery", itemId: "vacuum", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uC0AC\uC6A9 \uC2DC\uAC04 \uC9E7\uC74C"], check: "\uC644\uCDA9 \uD6C4 \uC0AC\uC6A9 \uC2DC\uAC04\uC774 \uCC98\uC74C\uBCF4\uB2E4 \uC808\uBC18 \uC774\uD558\uC778\uC9C0 \uD655\uC778", diy: "easy", repairMin: 5e4, repairMax: 15e4, supplies: ["\uBB34\uC120\uCCAD\uC18C\uAE30 \uD638\uD658 \uBC30\uD130\uB9AC"] },
+    { id: "vacuum-brush", itemId: "vacuum", name: "\uBE0C\uB7EC\uC2DC \uBA38\uB9AC\uCE74\uB77D \uC5C9\uD0B4", symptoms: ["\uBE0C\uB7EC\uC2DC \uC548 \uB3CE", "\uD761\uC785 \uC57D\uD568"], check: "\uD5E4\uB4DC\uB97C \uBD84\uB9AC\uD574 \uBE0C\uB7EC\uC2DC\uC5D0 \uBA38\uB9AC\uCE74\uB77D\uC774 \uAC10\uACBC\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 4e4, supplies: ["\uAC00\uC704", "\uCCAD\uC18C\uAE30 \uBE0C\uB7EC\uC2DC \uAD50\uCCB4\uC6A9"] },
+    { id: "vacuum-filter", itemId: "vacuum", name: "\uD544\uD130 \uB9C9\uD798", symptoms: ["\uD761\uC785 \uC57D\uD568", "\uC18C\uC74C \uD07C", "\uC774\uC0C1\uD55C \uC18C\uB9AC"], check: "\uBA3C\uC9C0\uD1B5 \uD544\uD130\uB97C \uBE7C\uC11C \uBB3C\uC138\uCC99 \uD6C4 \uC644\uC804\uD788 \uB9D0\uB9AC\uAE30", diy: "easy", repairMin: 0, repairMax: 25e3, supplies: ["\uBB34\uC120\uCCAD\uC18C\uAE30 \uD544\uD130 \uAD50\uCCB4\uC6A9"] },
+    // 패딩
+    { id: "padding-zipper-slider", itemId: "padding", name: "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354(\uACE0\uB9AC) \uBC8C\uC5B4\uC9D0", symptoms: ["\uC9C0\uD37C \uC62C\uB824\uB3C4 \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354 \uC591\uC606\uC744 \uD39C\uCE58\uB85C \uC0B4\uC9DD \uC870\uC5EC \uBCF4\uAE30", diy: "easy", repairMin: 5e3, repairMax: 1e4, supplies: ["\uB871\uB178\uC988 \uD39C\uCE58", "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8"] },
+    { id: "padding-zipper-full", itemId: "padding", name: "\uC9C0\uD37C \uC804\uCCB4 \uAD50\uCCB4 \uD544\uC694", symptoms: ["\uC774\uAC00 \uBE60\uC9D0", "\uC9C0\uD37C \uB04A\uC5B4\uC9D0"], check: "\uC9C0\uD37C \uC774\uBE68\uC774 \uBE60\uC9C0\uAC70\uB098 \uBD80\uB7EC\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 35e3 },
+    { id: "padding-tear", itemId: "padding", name: "\uAC89\uAC10 \uCC22\uC5B4\uC9D0\xB7\uD138 \uBE60\uC9D0", symptoms: ["\uAD6C\uBA4D", "\uD138 \uBE60\uC9D0"], check: "\uCC22\uC5B4\uC9C4 \uAE38\uC774\uAC00 3cm \uC774\uD558\uBA74 \uC218\uC120 \uD328\uCE58\uB85C \uAC00\uB2A5", diy: "easy", repairMin: 3e3, repairMax: 2e4, supplies: ["\uD328\uB529 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
+    // 청바지
+    { id: "jeans-knee", itemId: "jeans", name: "\uBB34\uB98E\xB7\uD5C8\uBC85\uC9C0 \uAD6C\uBA4D", symptoms: ["\uAD6C\uBA4D", "\uD574\uC9D0"], check: "\uAD6C\uBA4D \uC8FC\uBCC0 \uC6D0\uB2E8\uC774 \uC587\uC544\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 2e4, supplies: ["\uCCAD\uBC14\uC9C0 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
+    { id: "jeans-hem", itemId: "jeans", name: "\uBC11\uB2E8 \uD574\uC9D0\xB7\uAE30\uC7A5 \uC218\uC120", symptoms: ["\uBC11\uB2E8 \uB72F\uC5B4\uC9D0", "\uAE38\uC774"], check: "\uBC11\uB2E8 \uC2E4\uBC25\uC774 \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 5e3, repairMax: 1e4, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8", "\uCCAD\uBC14\uC9C0 \uC2E4"] },
+    { id: "jeans-button", itemId: "jeans", name: "\uB2E8\uCD94\xB7\uB9AC\uBCB3 \uBE60\uC9D0", symptoms: ["\uB2E8\uCD94 \uB5A8\uC5B4\uC9D0"], check: "\uB5A8\uC5B4\uC9C4 \uB2E8\uCD94\uAC00 \uC788\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 3e3, repairMax: 7e3, supplies: ["\uCCAD\uBC14\uC9C0 \uB2E8\uCD94 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB9DD\uCE58"] },
+    // 셔츠·니트
+    { id: "shirt-button", itemId: "shirt", name: "\uB2E8\uCD94 \uB5A8\uC5B4\uC9D0", symptoms: ["\uB2E8\uCD94 \uC5C6\uC74C"], check: "\uC5EC\uBD84 \uB2E8\uCD94\uAC00 \uC548\uCABD \uB77C\uBCA8\uC5D0 \uB2EC\uB824 \uC788\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 1e3, repairMax: 3e3, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8", "\uC154\uCE20 \uB2E8\uCD94"] },
+    { id: "shirt-seam", itemId: "shirt", name: "\uC194\uAE30(\uBC15\uC74C\uC9C8) \uB72F\uC5B4\uC9D0", symptoms: ["\uC606\uC120 \uD130\uC9D0", "\uACA8\uB4DC\uB791\uC774 \uAD6C\uBA4D"], check: "\uC6D0\uB2E8\uC740 \uBA40\uCA61\uD558\uACE0 \uC2E4\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 3e3, repairMax: 8e3, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8"] },
+    { id: "shirt-pilling", itemId: "shirt", name: "\uBCF4\uD480", symptoms: ["\uBCF4\uD480", "\uD138\uBB49\uCE68"], check: "\uBCF4\uD480 \uC81C\uAC70\uAE30\uB85C \uD55C \uBD80\uBD84\uB9CC \uC2DC\uD5D8\uD574 \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 5e3, supplies: ["\uBCF4\uD480 \uC81C\uAC70\uAE30"] },
+    // 운동화
+    { id: "sneakers-sole", itemId: "sneakers", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uC785 \uBC8C\uB9BC"], check: "\uBC11\uCC3D\uC774 \uC55E\uCF54\uB9CC \uB5A8\uC5B4\uC84C\uB294\uC9C0 \uC804\uCCB4\uC778\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uC2E0\uBC1C \uC804\uC6A9 \uC811\uCC29\uC81C", "\uC9D1\uAC8C"] },
+    { id: "sneakers-heel", itemId: "sneakers", name: "\uB4A4\uAFC8\uCE58 \uC548\uAC10 \uD574\uC9D0", symptoms: ["\uB4A4\uAFC8\uCE58 \uAD6C\uBA4D", "\uC548\uAC10 \uCC22\uC5B4\uC9D0"], check: "\uC548\uCABD \uB4A4\uAFC8\uCE58 \uCC9C\uC774 \uCC22\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 1e4, repairMax: 25e3 },
+    { id: "sneakers-wear", itemId: "sneakers", name: "\uBC11\uCC3D \uB9C8\uBAA8", symptoms: ["\uBC11\uCC3D \uB2F3\uC74C", "\uBBF8\uB044\uB7EC\uC6C0"], check: "\uBC11\uCC3D \uBB34\uB2AC\uAC00 \uAC70\uC758 \uC5C6\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 6e4 },
+    // 가방
+    { id: "bag-strap", itemId: "bag", name: "\uB048\xB7\uC190\uC7A1\uC774 \uB04A\uC5B4\uC9D0", symptoms: ["\uB048 \uB04A\uC5B4\uC9D0", "\uC190\uC7A1\uC774 \uB72F\uC5B4\uC9D0"], check: "\uB048 \uC790\uCCB4\uAC00 \uB04A\uACBC\uB294\uC9C0, \uBC15\uC74C\uC9C8\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uAC00\uC8FD \uC218\uC120 \uBC14\uB298 \uC2E4 \uC138\uD2B8", "\uAC00\uBC29 \uB048 \uAD50\uCCB4\uC6A9"] },
+    { id: "bag-zipper", itemId: "bag", name: "\uC9C0\uD37C \uACE0\uC7A5", symptoms: ["\uC9C0\uD37C \uC548 \uB2EB\uD798", "\uC9C0\uD37C \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354\uB9CC \uD5D0\uAC70\uC6B4\uC9C0, \uC774\uBE68\uC774 \uBE60\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 25e3, supplies: ["\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB871\uB178\uC988 \uD39C\uCE58"] }
+  ];
+  var itemById = (id) => ITEMS.find((i) => i.id === id);
+  var faultById = (id) => FAULTS.find((f) => f.id === id);
+  var faultsForItem = (itemId) => FAULTS.filter((f) => f.itemId === itemId);
 
-const FAULTS = [
-  // 무선 이어폰
-  { id: "earbuds-one-side", itemId: "earbuds", name: "한쪽 유닛 배터리·스피커 고장", symptoms: ["한쪽만 안 들림", "한쪽 소리 작음"], check: "케이스에 넣고 초기화(페어링 재설정)해도 같은지 확인", diy: "pro", repairMin: 30000, repairMax: 90000 },
-  { id: "earbuds-mesh", itemId: "earbuds", name: "스피커망 이물질 막힘", symptoms: ["소리 작음", "먹먹함"], check: "스피커망에 귀지·먼지가 보이는지 확인", diy: "easy", repairMin: 0, repairMax: 10000 },
-  { id: "earbuds-case", itemId: "earbuds", name: "충전 케이스 접점 불량", symptoms: ["충전 안 됨", "케이스 불 안 들어옴"], check: "케이스 안쪽 금속 접점을 마른 면봉으로 닦아 보기", diy: "easy", repairMin: 0, repairMax: 60000 },
-  // 전기포트
-  { id: "kettle-switch", itemId: "kettle", name: "전원 스위치 고장", symptoms: ["스위치 안 눌림", "전원 안 켜짐"], check: "다른 콘센트에 꽂아도 같은지 확인", diy: "pro", repairMin: 10000, repairMax: 25000, safety: ELEC },
-  { id: "kettle-scale", itemId: "kettle", name: "물때(석회) 쌓임", symptoms: ["소음", "늦게 끓음", "하얀 가루"], check: "내부 바닥에 하얀 물때가 있는지 확인 (구연산 세척)", diy: "easy", repairMin: 0, repairMax: 3000 },
-  { id: "kettle-leak", itemId: "kettle", name: "바닥 누수", symptoms: ["물 샘", "바닥 젖음"], check: "물을 넣고 휴지 위에 올려 어디서 새는지 확인", diy: "pro", repairMin: 15000, repairMax: 30000, safety: ELEC },
-  // 전자레인지
-  { id: "microwave-magnetron", itemId: "microwave", name: "마그네트론 고장", symptoms: ["안 데워짐", "돌아가는데 안 뜨거움"], check: "물 한 컵을 1분 돌려 온도가 오르는지 확인", diy: "pro", repairMin: 60000, repairMax: 120000, safety: "전자레인지 내부에는 전원을 꺼도 고전압이 남아 있어요. 절대 분해하지 마세요." },
-  { id: "microwave-turntable", itemId: "microwave", name: "회전 접시 모터·롤러 고장", symptoms: ["접시 안 돎", "덜컹거림"], check: "접시와 롤러를 빼서 다시 끼워 보기", diy: "easy", repairMin: 0, repairMax: 30000 },
-  { id: "microwave-door", itemId: "microwave", name: "문 스위치(도어 래치) 고장", symptoms: ["작동 안 함", "문 닫아도 시작 안 됨"], check: "문을 세게 닫았을 때만 작동하는지 확인", diy: "pro", repairMin: 30000, repairMax: 60000, safety: ELEC },
-  // 드라이기
-  { id: "hairdryer-cord", itemId: "hairdryer", name: "전선 단선", symptoms: ["가끔 꺼짐", "선 움직이면 켜짐"], check: "선을 구부릴 때 꺼지는지 확인 (확인 후 바로 사용 중지)", diy: "pro", repairMin: 15000, repairMax: 30000, safety: ELEC },
-  { id: "hairdryer-filter", itemId: "hairdryer", name: "흡입구 필터 먼지 막힘", symptoms: ["뜨거운 냄새", "바람 약함", "자동 꺼짐"], check: "뒤쪽 흡입구에 먼지가 쌓였는지 확인", diy: "easy", repairMin: 0, repairMax: 0 },
-  { id: "hairdryer-heater", itemId: "hairdryer", name: "히터 열선 고장", symptoms: ["찬바람만 나옴"], check: "온도 버튼을 바꿔도 찬바람인지 확인", diy: "pro", repairMin: 20000, repairMax: 40000, safety: ELEC },
-  // 무선 청소기
-  { id: "vacuum-battery", itemId: "vacuum", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "사용 시간 짧음"], check: "완충 후 사용 시간이 처음보다 절반 이하인지 확인", diy: "easy", repairMin: 50000, repairMax: 150000 },
-  { id: "vacuum-brush", itemId: "vacuum", name: "브러시 머리카락 엉킴", symptoms: ["브러시 안 돎", "흡입 약함"], check: "헤드를 분리해 브러시에 머리카락이 감겼는지 확인", diy: "easy", repairMin: 0, repairMax: 40000 },
-  { id: "vacuum-filter", itemId: "vacuum", name: "필터 막힘", symptoms: ["흡입 약함", "소음 큼"], check: "먼지통 필터를 빼서 물세척 후 완전히 말리기", diy: "easy", repairMin: 0, repairMax: 25000 },
-  // 패딩
-  { id: "padding-zipper-slider", itemId: "padding", name: "지퍼 슬라이더(고리) 벌어짐", symptoms: ["지퍼 올려도 벌어짐"], check: "슬라이더 양옆을 펜치로 살짝 조여 보기", diy: "easy", repairMin: 5000, repairMax: 10000 },
-  { id: "padding-zipper-full", itemId: "padding", name: "지퍼 전체 교체 필요", symptoms: ["이가 빠짐", "지퍼 끊어짐"], check: "지퍼 이빨이 빠지거나 부러졌는지 확인", diy: "pro", repairMin: 15000, repairMax: 35000 },
-  { id: "padding-tear", itemId: "padding", name: "겉감 찢어짐·털 빠짐", symptoms: ["구멍", "털 빠짐"], check: "찢어진 길이가 3cm 이하면 수선 패치로 가능", diy: "easy", repairMin: 3000, repairMax: 20000 },
-  // 청바지
-  { id: "jeans-knee", itemId: "jeans", name: "무릎·허벅지 구멍", symptoms: ["구멍", "해짐"], check: "구멍 주변 원단이 얇아졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 20000 },
-  { id: "jeans-hem", itemId: "jeans", name: "밑단 해짐·기장 수선", symptoms: ["밑단 뜯어짐", "길이"], check: "밑단 실밥이 풀렸는지 확인", diy: "normal", repairMin: 5000, repairMax: 10000 },
-  { id: "jeans-button", itemId: "jeans", name: "단추·리벳 빠짐", symptoms: ["단추 떨어짐"], check: "떨어진 단추가 있는지 확인", diy: "normal", repairMin: 3000, repairMax: 7000 },
-  // 셔츠·니트
-  { id: "shirt-button", itemId: "shirt", name: "단추 떨어짐", symptoms: ["단추 없음"], check: "여분 단추가 안쪽 라벨에 달려 있는지 확인", diy: "easy", repairMin: 1000, repairMax: 3000 },
-  { id: "shirt-seam", itemId: "shirt", name: "솔기(박음질) 뜯어짐", symptoms: ["옆선 터짐", "겨드랑이 구멍"], check: "원단은 멀쩡하고 실만 풀렸는지 확인", diy: "easy", repairMin: 3000, repairMax: 8000 },
-  { id: "shirt-pilling", itemId: "shirt", name: "보풀", symptoms: ["보풀", "털뭉침"], check: "보풀 제거기로 한 부분만 시험해 보기", diy: "easy", repairMin: 0, repairMax: 5000 },
-  // 운동화
-  { id: "sneakers-sole", itemId: "sneakers", name: "밑창 떨어짐", symptoms: ["밑창 벌어짐", "입 벌림"], check: "밑창이 앞코만 떨어졌는지 전체인지 확인", diy: "normal", repairMin: 10000, repairMax: 30000 },
-  { id: "sneakers-heel", itemId: "sneakers", name: "뒤꿈치 안감 해짐", symptoms: ["뒤꿈치 구멍", "안감 찢어짐"], check: "안쪽 뒤꿈치 천이 찢어졌는지 확인", diy: "pro", repairMin: 10000, repairMax: 25000 },
-  { id: "sneakers-wear", itemId: "sneakers", name: "밑창 마모", symptoms: ["밑창 닳음", "미끄러움"], check: "밑창 무늬가 거의 없어졌는지 확인", diy: "pro", repairMin: 30000, repairMax: 60000 },
-  // 가방
-  { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 10000, repairMax: 30000 },
-  { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 25000 },
-];
+  // app/src/data/repair-links.ts
+  var BRANDS = [
+    { id: "samsung", name: "\uC0BC\uC131" },
+    { id: "lg", name: "LG" },
+    { id: "apple", name: "\uC560\uD50C" },
+    { id: "dyson", name: "\uB2E4\uC774\uC2A8" },
+    { id: "other", name: "\uAE30\uD0C0\xB7\uBAA8\uB984" }
+  ];
+  var SERVICE_CENTERS = {
+    samsung: { name: "\uC0BC\uC131\uC804\uC790\uC11C\uBE44\uC2A4", url: "https://www.samsungsvc.co.kr", tel: "1588-3366" },
+    lg: { name: "LG\uC804\uC790 \uACE0\uAC1D\uC9C0\uC6D0", url: "https://www.lge.co.kr/support", tel: "1544-7777" },
+    apple: { name: "Apple \uC9C0\uC6D0", url: "https://support.apple.com/ko-kr", tel: "080-333-4000" },
+    dyson: { name: "\uB2E4\uC774\uC2A8 \uACE0\uAC1D\uC9C0\uC6D0", url: "https://www.dyson.co.kr/support" }
+  };
+  var E_WASTE_PICKUP = { label: "\uD3D0\uAC00\uC804 \uBB34\uC0C1 \uBC29\uBB38\uC218\uAC70 \uC608\uC57D", url: "https://www.15990903.or.kr", tel: "1599-0903" };
+  var SHOP_QUERY = {
+    earbuds: "\uC774\uC5B4\uD3F0 \uC218\uB9AC",
+    kettle: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
+    microwave: "\uC804\uC790\uB808\uC778\uC9C0 \uC218\uB9AC",
+    hairdryer: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
+    vacuum: "\uCCAD\uC18C\uAE30 \uC218\uB9AC",
+    padding: "\uC637 \uC218\uC120",
+    jeans: "\uC637 \uC218\uC120",
+    shirt: "\uC637 \uC218\uC120",
+    sneakers: "\uC2E0\uBC1C \uC218\uC120",
+    bag: "\uAC00\uBC29 \uC218\uC120"
+  };
+  function mapLinks(itemId) {
+    const q = encodeURIComponent(`\uB0B4 \uC8FC\uBCC0 ${SHOP_QUERY[itemId] ?? "\uC218\uB9AC\uC810"}`);
+    return [
+      { label: `\uCE74\uCE74\uC624\uB9F5\uC5D0\uC11C "${SHOP_QUERY[itemId] ?? "\uC218\uB9AC\uC810"}" \uCC3E\uAE30`, url: `https://map.kakao.com/?q=${q}` },
+      { label: `\uB124\uC774\uBC84 \uC9C0\uB3C4\uC5D0\uC11C "${SHOP_QUERY[itemId] ?? "\uC218\uB9AC\uC810"}" \uCC3E\uAE30`, url: `https://map.naver.com/p/search/${q}` }
+    ];
+  }
+  function shoppingLinks(query) {
+    const q = encodeURIComponent(query);
+    return [
+      { label: "\uB124\uC774\uBC84\uC1FC\uD551", url: `https://search.shopping.naver.com/search/all?query=${q}` },
+      { label: "\uCFE0\uD321", url: `https://www.coupang.com/np/search?q=${q}` }
+    ];
+  }
+  function fallbackRoute(category, diy, hasSafety) {
+    if (diy === "easy" && !hasSafety) return "diy";
+    if (category === "clothing") return "local_shop";
+    return "service_center";
+  }
+  function repairLinks(route, brand, itemId, category) {
+    if (route === "service_center" && category === "appliance" && brand !== "other") {
+      const c = SERVICE_CENTERS[brand];
+      return [{ label: `${c.name} \uD648\uD398\uC774\uC9C0`, url: c.url, tel: c.tel }, ...mapLinks(itemId)];
+    }
+    return mapLinks(itemId);
+  }
 
+  // app/src/lib/verdict.ts
+  var VERDICT_TEXT = {
+    diy: { title: "\uC9C1\uC811 \uACE0\uCCD0 \uBCF4\uC138\uC694", sub: "\uAC04\uB2E8\uD55C \uC190\uC9C8\uB85C \uD574\uACB0\uB420 \uAC00\uB2A5\uC131\uC774 \uB192\uC544\uC694." },
+    repair: { title: "\uACE0\uCE58\uB294 \uAC8C \uC774\uB4DD\uC774\uC5D0\uC694", sub: "\uC218\uB9AC\uBE44\uAC00 \uC0C8 \uC81C\uD488 \uAC00\uACA9\uBCF4\uB2E4 \uD6E8\uC52C \uC801\uC5B4\uC694." },
+    replace: { title: "\uBC14\uAFB8\uB294 \uAC78 \uCD94\uCC9C\uD574\uC694", sub: "\uC624\uB798\uB41C \uC81C\uD488\uC774\uACE0 \uC218\uB9AC\uBE44 \uBD80\uB2F4\uC774 \uCEE4\uC694." },
+    consider: { title: "\uACE0\uBBFC\uD574 \uBCFC \uB9CC\uD574\uC694", sub: "\uC218\uB9AC\uC640 \uAD50\uCCB4 \uBE44\uC6A9\uC774 \uBE44\uC2B7\uD574\uC694. \uC544\uB798 \uBE44\uAD50\uB97C \uD655\uC778\uD558\uC138\uC694." }
+  };
+  function decide(v) {
+    const newMid = (v.newPriceMin + v.newPriceMax) / 2;
+    if (v.diy === "easy" && v.repairMax <= newMid * 0.2) return "diy";
+    if (v.age === "gt5" && v.repairMax >= newMid * 0.3) return "replace";
+    if (v.repairMax <= newMid * 0.4) return "repair";
+    return "consider";
+  }
 
-const AGES = [["lt1","1년 미만"],["1to3","1~3년"],["3to5","3~5년"],["gt5","5년 이상"]];
+  // app/src/lib/media.ts
+  var MAX_SIDE = 1024;
+  function canvasFrom(w, h) {
+    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    return c;
+  }
+  var b64 = (dataUrl) => dataUrl.split(",")[1];
+  async function preparePhoto(file) {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = fail;
+      i.src = url;
+    });
+    const c = canvasFrom(img.width, img.height);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return { images: [{ data: b64(c.toDataURL("image/jpeg", 0.85)), type: "image/jpeg", label: "\uC0AC\uC9C4" }], previewUrl: url, kind: "photo" };
+  }
+  function seek(v, t) {
+    return new Promise((ok) => {
+      v.onseeked = () => ok();
+      v.currentTime = t;
+    });
+  }
+  async function prepareVideo(file) {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.src = url;
+    await new Promise((ok, fail) => {
+      v.onloadeddata = () => ok();
+      v.onerror = () => fail(new Error("\uB3D9\uC601\uC0C1\uC744 \uC5F4 \uC218 \uC5C6\uC5B4\uC694."));
+    });
+    const dur = Math.min(v.duration || 0, 30);
+    const images = [];
+    for (const [i, r] of [0.1, 0.35, 0.6, 0.85].entries()) {
+      await seek(v, dur * r);
+      const c = canvasFrom(v.videoWidth, v.videoHeight);
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      images.push({ data: b64(c.toDataURL("image/jpeg", 0.8)), type: "image/jpeg", label: `\uB3D9\uC601\uC0C1 \uC7A5\uBA74 ${i + 1} (${(dur * r).toFixed(1)}\uCD08)` });
+    }
+    let audioSummary;
+    try {
+      const a = await analyzeAudio(await file.arrayBuffer());
+      if (a) {
+        images.push({ data: a.spectrogram, type: "image/png", label: "\uC18C\uB9AC \uC2A4\uD399\uD2B8\uB85C\uADF8\uB7A8 (\uAC00\uB85C: \uC2DC\uAC04, \uC138\uB85C: \uC18C\uB9AC \uB192\uC774 0~8kHz, \uBC1D\uC744\uC218\uB85D \uD070 \uC18C\uB9AC)" });
+        audioSummary = a.summary;
+      }
+    } catch {
+      audioSummary = void 0;
+    }
+    return { images, audioSummary, previewUrl: url, kind: "video" };
+  }
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len;
+      for (let i = 0; i < n; i += len) {
+        for (let k = 0; k < len / 2; k++) {
+          const wr = Math.cos(ang * k), wi = Math.sin(ang * k);
+          const ar = re[i + k + len / 2], ai = im[i + k + len / 2];
+          const xr = ar * wr - ai * wi, xi = ar * wi + ai * wr;
+          re[i + k + len / 2] = re[i + k] - xr;
+          im[i + k + len / 2] = im[i + k] - xi;
+          re[i + k] += xr;
+          im[i + k] += xi;
+        }
+      }
+    }
+  }
+  async function analyzeAudio(buf) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    let audio;
+    try {
+      audio = await ctx.decodeAudioData(buf);
+    } finally {
+      ctx.close();
+    }
+    if (!audio || audio.length === 0) return null;
+    const sr = audio.sampleRate;
+    const len = Math.min(audio.length, sr * 30);
+    const ch = audio.getChannelData(0).subarray(0, len);
+    const N = 1024;
+    const cols = 400;
+    const hop = Math.max(N, Math.floor((len - N) / cols));
+    const maxBin = Math.min(N / 2, Math.floor(8e3 / sr * N));
+    const mags = [];
+    const rmsList = [];
+    const binSum = new Float32Array(maxBin);
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let start = 0; start + N <= len; start += hop) {
+      let rms = 0;
+      for (let i = 0; i < N; i++) {
+        const s = ch[start + i];
+        rms += s * s;
+        re[i] = s * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+        im[i] = 0;
+      }
+      rmsList.push(Math.sqrt(rms / N));
+      fft(re, im);
+      const m = new Float32Array(maxBin);
+      for (let b = 0; b < maxBin; b++) {
+        m[b] = 20 * Math.log10(Math.hypot(re[b], im[b]) + 1e-9);
+        binSum[b] += Math.hypot(re[b], im[b]);
+      }
+      mags.push(m);
+    }
+    if (!mags.length) return null;
+    const H = 256;
+    const c = document.createElement("canvas");
+    c.width = mags.length;
+    c.height = H;
+    const g = c.getContext("2d");
+    const img = g.createImageData(c.width, H);
+    let lo = Infinity, hi = -Infinity;
+    for (const m of mags) for (const v of m) {
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    lo = Math.max(lo, hi - 80);
+    mags.forEach((m, x) => {
+      for (let y = 0; y < H; y++) {
+        const b = Math.floor((H - 1 - y) / H * maxBin);
+        const t = Math.max(0, Math.min(1, (m[b] - lo) / (hi - lo)));
+        const v = Math.round(t * 255);
+        const p = (y * c.width + x) * 4;
+        img.data[p] = v;
+        img.data[p + 1] = v;
+        img.data[p + 2] = v;
+        img.data[p + 3] = 255;
+      }
+    });
+    g.putImageData(img, 0, 0);
+    const db = (r) => 20 * Math.log10(r + 1e-9);
+    const avg = rmsList.reduce((a, b) => a + b, 0) / rmsList.length;
+    const peak = Math.max(...rmsList);
+    let domBin = 1;
+    for (let b = 2; b < maxBin; b++) if (binSum[b] > binSum[domBin]) domBin = b;
+    const domHz = Math.round(domBin * sr / N);
+    const frameSec = hop / sr;
+    const env = rmsList.map((r) => r - avg);
+    const varSum = env.reduce((a, b) => a + b * b, 0) || 1;
+    const corr = [];
+    for (let lag = Math.max(1, Math.round(0.15 / frameSec)); lag <= Math.round(2 / frameSec) && lag < env.length / 2; lag++) {
+      let s = 0;
+      for (let i = 0; i + lag < env.length; i++) s += env[i] * env[i + lag];
+      corr.push([lag, s / varSum]);
+    }
+    const best = corr.reduce((m, [, r]) => Math.max(m, r), 0);
+    const bestLag = corr.find(([, r], i) => r >= best * 0.85 && r >= (corr[i - 1]?.[1] ?? -1) && r >= (corr[i + 1]?.[1] ?? -1))?.[0] ?? 0;
+    const repeating = best > 0.4 ? `\uC57D ${(bestLag * frameSec).toFixed(2)}\uCD08 \uAC04\uACA9\uC73C\uB85C \uBC18\uBCF5\uB418\uB294 \uC18C\uB9AC\uAC00 \uC788\uC74C (\uADDC\uCE59\uC131 ${best.toFixed(2)})` : "\uB69C\uB837\uD558\uAC8C \uBC18\uBCF5\uB418\uB294 \uC18C\uB9AC\uB294 \uC5C6\uC74C";
+    const silent = db(peak) < -50;
+    const summary = silent ? "\uC18C\uB9AC\uAC00 \uAC70\uC758 \uB179\uC74C\uB418\uC9C0 \uC54A\uC558\uC74C" : `\uAE38\uC774 ${(len / sr).toFixed(1)}\uCD08, \uD3C9\uADE0 \uD06C\uAE30 ${db(avg).toFixed(0)} dBFS, \uAC00\uC7A5 \uD070 \uC21C\uAC04 ${db(peak).toFixed(0)} dBFS, \uAC00\uC7A5 \uB450\uB4DC\uB7EC\uC9C4 \uC18C\uB9AC \uB192\uC774 \uC57D ${domHz} Hz, ${repeating}`;
+    return { spectrogram: b64(c.toDataURL("image/png")), summary };
+  }
+
+  // prototype/src/demo.ts
+  function demoDiagnose(itemId, symptom, audioSummary) {
+    const faults = faultsForItem(itemId);
+    const text = symptom.replace(/\s/g, "");
+    const scored = faults.map((f) => {
+      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w)));
+      return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
+    }).sort((a, b) => b.hits - a.hits);
+    const top = scored.filter((s) => s.hits > 0).slice(0, 3);
+    const picked = top.length ? top : scored.slice(0, 2);
+    const first = picked[0].f;
+    const item = itemById(itemId);
+    return {
+      candidates: picked.map((s, i) => ({
+        faultId: s.f.id,
+        likelihood: top.length ? i === 0 ? "high" : "medium" : "low",
+        reason: top.length ? `\uC785\uB825\uD55C \uC99D\uC0C1\uC774 \u2018${s.matched}\u2019 \uC99D\uC0C1\uACFC \uBE44\uC2B7\uD574\uC694.` : "\uC99D\uC0C1 \uC815\uBCF4\uAC00 \uC801\uC5B4 \uD754\uD55C \uC6D0\uC778\uC744 \uBCF4\uC5EC \uB4DC\uB824\uC694."
+      })),
+      unsure: top.length === 0,
+      route: fallbackRoute(item.category, first.diy, !!first.safety),
+      observation: audioSummary ? `\uB3D9\uC601\uC0C1 \uC18C\uB9AC \uBD84\uC11D: ${audioSummary}` : "",
+      mode: "demo"
+    };
+  }
+  return __toCommonJS(entry_exports);
+})();
+
+</script>
+<script>
+// HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
+{
+const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose } = window.FX;
+
+const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
-  appliance: ["전원이 안 켜져요","소리가 안 나요","금방 꺼져요","소음이 커요","안 데워져요"],
-  clothing: ["지퍼가 벌어져요","구멍이 났어요","밑창이 떨어졌어요","단추가 떨어졌어요","끈이 끊어졌어요"],
+  appliance: ["전원이 안 켜져요", "이상한 소리가 나요", "금방 꺼져요", "소리가 안 나요", "안 데워져요"],
+  clothing: ["지퍼가 벌어져요", "구멍이 났어요", "밑창이 떨어졌어요", "단추가 떨어졌어요", "끈이 끊어졌어요"],
 };
 const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" };
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
-const VERDICT = {
-  diy: ["직접 고쳐 보세요", "간단한 손질로 해결될 가능성이 높아요."],
-  repair: ["고치는 게 이득이에요", "수리비가 새 제품 가격보다 훨씬 적어요."],
-  replace: ["바꾸는 걸 추천해요", "오래된 제품이고 수리비 부담이 커요."],
-  consider: ["고민해 볼 만해요", "수리와 교체 비용이 비슷해요. 아래 비교를 확인하세요."],
-};
+const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점·수선집에 맡기세요", diy: "직접 고쳐 볼 수 있어요" };
 
-// 결론 규칙 (PRD F3): AI가 아니라 코드가 계산
-function decide(f, item, age) {
-  const newMid = (item.newPriceMin + item.newPriceMax) / 2;
-  if (f.diy === "easy" && f.repairMax <= newMid * 0.2) return "diy";
-  if (age === "gt5" && f.repairMax >= newMid * 0.3) return "replace";
-  if (f.repairMax <= newMid * 0.4) return "repair";
-  return "consider";
-}
+const won = (n) => (n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${Math.round(n / 1000) / 10}만원`);
+const range = (a, b) => (a === b ? won(a) : `${won(a)} ~ ${won(b)}`);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const link = (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>${l.tel ? ` · <a href="tel:${l.tel}">전화 ${l.tel}</a>` : ""}`;
+const linkList = (ls) => `<ul class="links">${ls.map((l) => `<li>${link(l)}</li>`).join("")}</ul>`;
 
-// 데모 진단: 증상 키워드로 고장 유형 고르기 (실제 서비스에서는 AI가 사진+증상으로 고름)
-function diagnose(itemId, symptom) {
-  const text = symptom.replace(/\s/g, "");
-  const scored = FAULTS.filter(f => f.itemId === itemId).map(f => {
-    const m = f.symptoms.filter(s => s.split(" ").some(w => w.length >= 2 && text.includes(w)));
-    return { f, hits: m.length, matched: m[0] || f.symptoms[0] };
-  }).sort((a, b) => b.hits - a.hits);
-  const top = scored.filter(s => s.hits > 0).slice(0, 3);
-  const picked = top.length ? top : scored.slice(0, 2);
-  return picked.map((s, i) => ({
-    f: s.f,
-    likelihood: top.length ? (i === 0 ? "high" : "medium") : "low",
-    reason: top.length ? `입력한 증상이 ‘${s.matched}’ 증상과 비슷해요.` : "증상 정보가 적어 흔한 원인을 보여 드려요.",
-  }));
-}
-
-const won = n => n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${Math.round(n / 1000) / 10}만원`;
-const range = (a, b) => a === b ? won(a) : `${won(a)} ~ ${won(b)}`;
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-
-const S = { step: "home", category: "appliance", itemId: "", image: "", symptom: "", age: "1to3", results: null, voted: "" };
+const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", result: null, voted: "", error: "" };
 const main = document.getElementById("main");
-const set = patch => { Object.assign(S, patch); render(); };
-function reset(step = "home") { set({ step, itemId: "", image: "", symptom: "", results: null, voted: "" }); }
+const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
+const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", result: null, voted: "", error: "" });
+const n = (k) => (S.category === "appliance" ? k : k - 1);
 
 function render() {
   if (S.step === "home") {
     main.innerHTML = `<section class="hero">
       <h1>고칠까, 버릴까?</h1>
-      <p class="muted">고장 난 물건 사진 한 장이면 1분 안에 알려 드려요.</p>
-      <div class="actions"><button class="btn btn-primary" data-go="input">사진으로 진단하기</button></div>
-      <p class="small">지금은 소형 가전과 의류·신발을 진단할 수 있어요.</p>
-    </section>`;
+      <p>고장 난 물건을 사진이나 동영상으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
+      <button class="btn btn-primary" data-go="input">진단 시작하기</button>
+      <p class="small">지금은 소형 가전과 옷·신발·가방을 진단할 수 있어요.</p></section>`;
   } else if (S.step === "input") {
-    const items = ITEMS.filter(i => i.category === S.category);
+    const m = S.media;
     main.innerHTML = `<h1>무엇이 고장 났나요?</h1>
-      <div class="section"><div class="step">1. 종류</div>
+      <div class="section"><div class="step">1. 종류를 골라 주세요</div>
         <div class="grid">
           <button class="chip" data-cat="appliance" aria-pressed="${S.category === "appliance"}">소형 가전</button>
-          <button class="chip" data-cat="clothing" aria-pressed="${S.category === "clothing"}">의류·신발·가방</button>
+          <button class="chip" data-cat="clothing" aria-pressed="${S.category === "clothing"}">옷·신발·가방</button>
         </div>
-        <div class="grid">${items.map(i => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}">${i.name}</button>`).join("")}</div>
+        <div class="grid">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}">${i.name}</button>`).join(" ")}</div>
       </div>
-      <div class="section"><div class="step">2. 고장 난 부분 사진</div>
-        <label class="drop" for="file">${S.image ? `<img src="${S.image}" alt="올린 사진">` : `<span class="muted">눌러서 사진 찍기 또는 고르기</span>`}</label>
-        <input id="file" type="file" accept="image/*" capture="environment" hidden>
-        <p class="small">사진은 이 기기 안에서만 보여 주고 어디에도 보내지 않아요.</p>
+      ${S.category === "appliance" ? `<div class="section"><div class="step">2. 어느 회사 제품인가요?</div>
+        <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join(" ")}</div></div>` : ""}
+      <div class="section"><div class="step">${n(3)}. 사진이나 동영상을 올려 주세요</div>
+        <p class="small">이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요.</p>
+        <button class="drop" data-pick="1" ${S.preparing ? "disabled" : ""}>${S.preparing ? "동영상을 살펴보는 중이에요…" : m ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}</button>
+        <input id="file" type="file" accept="image/*,video/*" hidden>
+        ${m ? `<div class="preview">${m.kind === "video" ? `<video src="${m.previewUrl}" controls playsinline></video>` : `<img src="${m.previewUrl}" alt="올린 사진">`}
+          ${m.kind === "video" ? `<p class="small">장면 ${m.images.filter((x) => x.type === "image/jpeg").length}컷과 소리를 분석했어요. ${m.audioSummary ? "소리: " + esc(m.audioSummary) : "소리를 읽지 못했어요."}</p>
+          ${m.images.filter((x) => x.type === "image/png").map((x) => `<p class="small">${esc(x.label)}</p><img class="spec" src="data:image/png;base64,${x.data}" alt="소리 스펙트로그램">`).join("")}` : ""}</div>` : ""}
+        <p class="small">사진·동영상은 이 기기 안에서만 분석하고 어디에도 보내지 않아요.</p>
       </div>
-      <div class="section"><div class="step">3. 증상</div>
-        <div class="chips">${HINTS[S.category].map(h => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
-        <textarea id="symptom" maxlength="300" placeholder="예: 한쪽 이어폰만 소리가 안 나요">${esc(S.symptom)}</textarea>
+      <div class="section"><div class="step">${n(4)}. 어떤 증상인가요? (선택)</div>
+        <div class="chips">${HINTS[S.category].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join(" ")}</div>
+        <textarea id="symptom" maxlength="300" placeholder="예: 세탁기 탈수할 때 덜컹덜컹 소리가 나요">${esc(S.symptom)}</textarea>
       </div>
-      <div class="section"><div class="step">4. 산 지 얼마나 됐나요?</div>
-        <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join("")}</div>
+      <div class="section"><div class="step">${n(5)}. 산 지 얼마나 됐나요?</div>
+        <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join(" ")}</div>
       </div>
-      <div class="actions"><button class="btn btn-primary" id="run" ${S.itemId && (S.image || S.symptom) ? "" : "disabled"}>진단하기</button></div>`;
+      ${S.error ? `<p class="warn">${esc(S.error)}</p>` : ""}
+      <button class="btn btn-primary" id="run" ${S.itemId && !S.preparing && (S.media || S.symptom) ? "" : "disabled"}>진단하기</button>`;
   } else if (S.step === "loading") {
-    main.innerHTML = `<p class="spinner">사진을 살펴보고 있어요…</p>`;
+    main.innerHTML = `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`;
   } else {
-    const item = ITEMS.find(i => i.id === S.itemId);
-    const top = S.results[0].f;
-    const v = decide(top, item, S.age);
+    const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
+    const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: item.newPriceMin, newPriceMax: item.newPriceMax, age: S.age });
+    let next;
+    if (v === "replace") next = `<h2>바꾸신다면</h2><p>쓰던 가전은 무료로 가져가요.</p>${linkList([E_WASTE_PICKUP])}`;
+    else if (r.route === "diy") next = `<h2>${ROUTE_TITLE.diy}</h2>
+      ${top.supplies?.length ? `<p>이런 제품이 필요해요.</p><ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> — 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
+      <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 수리점에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
+    else next = `<h2>${ROUTE_TITLE[r.route]}</h2>${linkList(repairLinks(r.route, S.brand, item.id, item.category))}
+      ${item.category === "appliance" && S.brand === "other" && r.route === "service_center" ? `<p class="small">제조사를 고르시면 그 회사 서비스센터 전화번호를 바로 알려 드려요.</p>` : ""}`;
     main.innerHTML = `<section class="verdict">
         <div class="label">${item.name} 진단 결과</div>
-        <h1>${VERDICT[v][0]}</h1>
-        <p class="muted">${VERDICT[v][1]}</p>
-        <div class="compare">
-          <div class="cell"><div class="muted">예상 수리비</div><div class="num">${range(top.repairMin, top.repairMax)}</div></div>
-          <div class="cell"><div class="muted">새 제품 가격</div><div class="num">${range(item.newPriceMin, item.newPriceMax)}</div></div>
-        </div>
-        <p class="small">가격 기준: ${COST_SOURCE}, ${COST_DATE}</p>
-      </section>
-      <div class="section"><h2>예상 원인</h2><ul class="list">
-        ${S.results.map(c => `<li>
-          <div><span class="tag">${LIKELY[c.likelihood]}</span> · <span class="tag">${DIY[c.f.diy]}</span></div>
-          <div>${c.f.name}</div>
-          <div class="muted">${esc(c.reason)}</div>
-          <div>확인 방법: ${c.f.check}</div>
-          ${c.f.safety ? `<div class="warn">⚠️ ${c.f.safety}</div>` : ""}
-        </li>`).join("")}
-      </ul></div>
-      <div class="section notice small">AI 추정 결과는 참고용이며 실제 고장 원인과 다를 수 있어요. 이 HTML 프로토타입은 증상 키워드로만 추정해요.</div>
-      <div class="section"><div class="muted">결정에 도움이 됐나요?</div>
-        <div class="feedback">${["👍","👎"].map(x => `<button class="chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join("")}</div>
-        ${S.voted ? `<p class="small">의견 고마워요!</p>` : ""}
-      </div>
-      <div class="actions"><button class="btn btn-secondary" data-go="restart">다른 물건 진단하기</button></div>`;
+        <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
+        <div class="compare"><div class="cell">예상 수리비: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
+        <div class="cell">새 제품 가격: <strong>${range(item.newPriceMin, item.newPriceMax)}</strong></div></div>
+        <p class="small">가격 기준: ${COST_SOURCE}, ${COST_DATE}</p></section>
+      ${r.observation ? `<div class="section"><h2>분석 내용</h2><p>${esc(r.observation)}</p></div>` : ""}
+      <div class="section">${next}</div>
+      <div class="section"><h2>예상 원인</h2><ul class="list">${r.candidates.map((c) => {
+        const f = faultById(c.faultId);
+        return `<li><div><span class="tag">${LIKELY[c.likelihood]}</span> · <span class="tag">${DIY[f.diy]}</span></div>
+          <div><strong>${f.name}</strong></div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>
+          ${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`;
+      }).join("")}</ul></div>
+      <div class="section notice small">AI 추정 결과는 참고용이며 실제 고장 원인과 다를 수 있어요. 링크와 전화번호는 공식 정보를 다시 확인해 주세요. 이 HTML 프로토타입은 서버 없이 증상 키워드와 소리 분석 수치만 보여 줘요. 실제 AI 진단은 app/ 버전에 있어요.</div>
+      <div class="section"><div>결정에 도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join(" ")}</div>
+      ${S.voted ? `<p class="small">의견 고마워요!</p>` : ""}</div>
+      <button class="btn btn-secondary" data-go="restart">다른 물건 진단하기</button>`;
   }
-  window.scrollTo({ top: 0 });
 }
 
-main.addEventListener("click", e => {
+async function onFile(f) {
+  set({ preparing: true, error: "" });
+  try {
+    set({ media: f.type.startsWith("video/") ? await prepareVideo(f) : await preparePhoto(f), preparing: false });
+  } catch (e) {
+    set({ preparing: false, error: e?.message || "파일을 읽을 수 없어요." });
+  }
+}
+
+main.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
@@ -208,40 +511,43 @@ main.addEventListener("click", e => {
   else if (d.go === "restart") reset("input");
   else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
   else if (d.item) set({ itemId: d.item });
+  else if (d.brand) set({ brand: d.brand });
   else if (d.hint) set({ symptom: d.hint });
   else if (d.age) set({ age: d.age });
   else if (d.vote) set({ voted: d.vote });
+  else if (d.pick) document.getElementById("file").click();
   else if (b.id === "run") {
     set({ step: "loading" });
-    setTimeout(() => set({ step: "result", results: diagnose(S.itemId, S.symptom) }), 900);
+    setTimeout(() => set({ step: "result", result: demoDiagnose(S.itemId, S.symptom, S.media?.audioSummary) }), 900);
   }
 });
-main.addEventListener("input", e => {
+main.addEventListener("input", (e) => {
   if (e.target.id === "symptom") {
     S.symptom = e.target.value;
     const run = document.getElementById("run");
-    if (run) run.disabled = !(S.itemId && (S.image || S.symptom));
+    if (run) run.disabled = !(S.itemId && !S.preparing && (S.media || S.symptom));
   }
 });
-main.addEventListener("change", e => {
-  if (e.target.id === "file" && e.target.files[0]) {
-    const r = new FileReader();
-    r.onload = () => set({ image: r.result });
-    r.readAsDataURL(e.target.files[0]);
-  }
+main.addEventListener("change", (e) => {
+  if (e.target.id === "file" && e.target.files[0]) onFile(e.target.files[0]);
 });
+
 const root = document.getElementById("root");
 const easyBtn = document.getElementById("easyBtn");
 function applyEasy(on) {
   root.className = on ? "easy" : "";
-  easyBtn.textContent = on ? "기본 글씨" : "큰 글씨";
+  easyBtn.textContent = on ? "글씨 작게" : "글씨 크게";
   easyBtn.setAttribute("aria-pressed", on);
   try { localStorage.setItem("easy", on ? "1" : "0"); } catch (_) {}
 }
 easyBtn.onclick = () => applyEasy(root.className !== "easy");
 document.getElementById("brand").onclick = () => reset();
-try { applyEasy(localStorage.getItem("easy") === "1"); } catch (_) {}
+let easy = true;
+try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
+applyEasy(easy);
 render();
+}
+
 </script>
 </body>
 </html>

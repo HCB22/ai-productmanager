@@ -1,34 +1,44 @@
 import { NextResponse } from "next/server";
-import { diagnose, PROMPT_VERSION } from "@/lib/diagnose";
+import { diagnose, PROMPT_VERSION, type MediaInput } from "@/lib/diagnose";
 import { logEvent } from "@/lib/log";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
-const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+const TYPES = ["image/jpeg", "image/png"] as const;
+const MAX_TOTAL = 12_000_000;
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body.itemId !== "string") {
     return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
   }
-  const imageType = TYPES.find((t) => t === body.imageType);
-  if (typeof body.imageBase64 === "string" && body.imageBase64.length > 7_000_000) {
-    return NextResponse.json({ error: "사진이 너무 커요." }, { status: 413 });
+  const media: MediaInput[] = (Array.isArray(body.media) ? body.media : [])
+    .slice(0, 6)
+    .filter((m: unknown): m is MediaInput => {
+      const x = m as MediaInput;
+      return typeof x?.data === "string" && TYPES.includes(x.type) && typeof x.label === "string";
+    })
+    .map((m: MediaInput) => ({ data: m.data, type: m.type, label: m.label.slice(0, 120) }));
+  if (media.reduce((n, m) => n + m.data.length, 0) > MAX_TOTAL) {
+    return NextResponse.json({ error: "사진이나 동영상이 너무 커요." }, { status: 413 });
   }
   const started = Date.now();
   try {
     const result = await diagnose({
       itemId: body.itemId,
       symptom: String(body.symptom ?? "").slice(0, 300),
-      imageBase64: typeof body.imageBase64 === "string" ? body.imageBase64 : undefined,
-      imageType,
+      media,
+      audioSummary: typeof body.audioSummary === "string" ? body.audioSummary.slice(0, 400) : undefined,
     });
-    // 사진과 증상 원문은 저장하지 않음
+    // 사진·동영상과 증상 원문은 저장하지 않음
     await logEvent("diagnose", {
       item_id: body.itemId,
+      input_kind: body.kind === "video" ? "video" : "photo",
       fault_ids: result.candidates.map((c) => c.faultId),
       unsure: result.unsure,
+      route: result.route,
+      brand: typeof body.brand === "string" ? body.brand : null,
       mode: result.mode,
       age_band: body.age ?? null,
       prompt_version: PROMPT_VERSION,
