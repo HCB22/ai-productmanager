@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { diagnose, PROMPT_VERSION, type MediaInput } from "@/lib/diagnose";
 import { logEvent } from "@/lib/log";
+import { OWNERSHIPS } from "@/lib/ownership";
+
+const OWNERSHIP_IDS = OWNERSHIPS.map((o) => o.id);
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -44,6 +47,7 @@ export async function POST(req: Request) {
       age_band: body.age ?? null,
       product_name_given: typeof body.productName === "string" && body.productName.trim() !== "",
       price_given: typeof body.price === "number",
+      ownership: OWNERSHIP_IDS.find((o) => o === body.ownership) ?? "own",
       product_recognized: result.productGuess !== null,
       prompt_version: PROMPT_VERSION,
       latency_ms: Date.now() - started,
