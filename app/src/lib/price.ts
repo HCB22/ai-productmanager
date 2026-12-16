@@ -1,0 +1,33 @@
+// 새 제품 가격을 어디서 가져올지 정함: 사용자가 적은 가격 > AI가 제품 이름으로 추정한 가격 > 품목 평균표
+export type PriceSource = "user" | "ai" | "table";
+export interface PriceRange { min: number; max: number; source: PriceSource }
+
+// "3만", "3만원", "30,000", "3만5천", "35000원" 같은 입력을 원 단위 숫자로 바꿈. 못 읽으면 null
+export function parsePrice(raw: string): number | null {
+  const s = raw.replace(/[\s,원]/g, "");
+  if (!s) return null;
+  const m = s.match(/^(?:(\d+(?:\.\d+)?)만)?(?:(\d+)천)?(\d+)?$/);
+  if (!m || (!m[1] && !m[2] && !m[3])) return null;
+  const won = Math.round((m[1] ? parseFloat(m[1]) * 10000 : 0) + (m[2] ? parseInt(m[2]) * 1000 : 0) + (m[3] ? parseInt(m[3]) : 0));
+  return won >= 1000 && won <= 100_000_000 ? won : null;
+}
+
+export function pickPrice(
+  table: { newPriceMin: number; newPriceMax: number },
+  userPrice?: number | null,
+  aiGuess?: { min: number; max: number } | null,
+): PriceRange {
+  if (userPrice) return { min: userPrice, max: userPrice, source: "user" };
+  // AI 추정값이 품목 평균표와 너무 동떨어지면(1/3 미만, 3배 초과) 쓰지 않음
+  if (aiGuess && aiGuess.min > 0 && aiGuess.min <= aiGuess.max &&
+      aiGuess.min >= table.newPriceMin / 3 && aiGuess.max <= table.newPriceMax * 3) {
+    return { min: aiGuess.min, max: aiGuess.max, source: "ai" };
+  }
+  return { min: table.newPriceMin, max: table.newPriceMax, source: "table" };
+}
+
+export const PRICE_SOURCE_TEXT: Record<PriceSource, string> = {
+  user: "직접 적어 주신 가격",
+  ai: "제품 이름으로 AI가 추정한 가격",
+  table: "같은 종류 제품 평균 (예시값)",
+};

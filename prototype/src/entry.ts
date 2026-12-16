@@ -4,3 +4,4 @@ export { BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppi
 export { decide, VERDICT_TEXT } from "../../app/src/lib/verdict.ts";
 export { preparePhoto, prepareVideo } from "../../app/src/lib/media.ts";
 export { demoDiagnose } from "./demo.ts";
+export { parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "../../app/src/lib/price.ts";

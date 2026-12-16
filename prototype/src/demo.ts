@@ -24,6 +24,8 @@ export function demoDiagnose(itemId: string, symptom: string, audioSummary?: str
     unsure: top.length === 0,
     route: fallbackRoute(item.category, first.diy, !!first.safety),
     observation: audioSummary ? `동영상 소리 분석: ${audioSummary}` : "",
+    productGuess: null,
+    priceGuess: null,
     mode: "demo" as const,
   };
 }

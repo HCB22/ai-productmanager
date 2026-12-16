@@ -4,7 +4,7 @@ import { z } from "zod";
 import { faultById, faultsForItem, itemById, type FaultType } from "../data/faults";
 import { fallbackRoute, type RepairRoute } from "../data/repair-links";
 
-export const PROMPT_VERSION = "v2";
+export const PROMPT_VERSION = "v3";
 export const MODEL = "claude-opus-5-5";
 
 export interface Candidate {
@@ -18,6 +18,8 @@ export interface DiagnoseResult {
   unsure: boolean;
   route: RepairRoute;
   observation: string; // AI가 사진·동영상·소리에서 본 것 (쉬운 말 한두 문장)
+  productGuess: string | null; // AI가 사진에서 알아본 브랜드·모델 (모르면 null)
+  priceGuess: { min: number; max: number } | null; // 제품 이름으로 추정한 새 제품 가격 (모르면 null)
   mode: "ai" | "demo";
 }
 
@@ -34,6 +36,8 @@ const ResultSchema = z.object({
     .max(3),
   unsure: z.boolean(),
   route: z.enum(["service_center", "local_shop", "diy"]),
+  productGuess: z.string().nullable(),
+  priceGuess: z.object({ min: z.number().int(), max: z.number().int() }).nullable(),
 });
 
 const SYSTEM = `당신은 혼자 사는 어르신도 이해할 수 있게 고장 난 물건의 원인을 추정하는 수리 상담 도우미입니다.
@@ -43,6 +47,8 @@ const SYSTEM = `당신은 혼자 사는 어르신도 이해할 수 있게 고장
 - 사진·동영상이 해당 물건이 아니거나 근거가 부족하면 candidates를 비우고 unsure를 true로 합니다.
 - observation: 사진·장면·소리에서 실제로 본 것과 들은 것을 쉬운 한국어 한두 문장으로 씁니다. 전문 용어는 피합니다.
 - reason: 각 원인을 고른 근거를 쉬운 한국어 한 문장으로 씁니다. 확정 진단처럼 말하지 않습니다.
+- productGuess: 사진·장면에서 로고, 모양, 라벨로 브랜드·모델을 알아볼 수 있으면 "나이키 에어포스 1"처럼 짧게 씁니다. 사용자가 제품 이름을 적었으면 그것을 우선하되 사진과 확실히 다르면 사진에서 본 것을 씁니다. 모르면 null.
+- priceGuess: 제품 이름·모델명(사용자 입력 또는 productGuess)이 있고 그 제품(또는 같은 급의 후속 제품)을 지금 새로 사는 가격을 꽤 확신할 때만 원 단위 범위로 씁니다. 모르거나 제품 이름이 없으면 null. 지어내지 않습니다.
 - route: 가장 알맞은 수리처를 고릅니다. 감전·화재 위험, 내부 분해, 보증 수리가 필요하면 service_center, 동네 수리점·수선집이 알맞으면 local_shop, 안전하고 쉽게 직접 고칠 수 있으면 diy.`;
 
 function faultList(faults: FaultType[]) {
@@ -56,6 +62,7 @@ export async function diagnose(input: {
   symptom: string;
   media: MediaInput[];
   audioSummary?: string;
+  productName?: string;
 }): Promise<DiagnoseResult> {
   const item = itemById(input.itemId);
   if (!item) throw new Error("unknown item");
@@ -74,6 +81,7 @@ export async function diagnose(input: {
     type: "text",
     text: [
       `물건: ${item.name}`,
+      input.productName ? `제품 이름·모델명(사용자 입력): ${input.productName}` : "",
       `증상: ${input.symptom || "(입력 없음)"}`,
       input.audioSummary ? `소리 수치: ${input.audioSummary}` : "",
       `\n고장 유형 목록:\n${faultList(faults)}`,
@@ -93,7 +101,7 @@ export async function diagnose(input: {
 
   const out = res.parsed_output;
   if (res.stop_reason === "refusal" || !out) {
-    return { candidates: [], unsure: true, route: "service_center", observation: "", mode: "ai" };
+    return { candidates: [], unsure: true, route: "service_center", observation: "", productGuess: null, priceGuess: null, mode: "ai" };
   }
   const valid = new Set(faults.map((f) => f.id));
   const candidates = out.candidates.filter((c) => valid.has(c.faultId));
@@ -101,7 +109,7 @@ export async function diagnose(input: {
   // 위험한 고장인데 diy를 고르면 서비스센터로 바꿈 (안전 우선)
   let route = out.route;
   if (top && route === "diy" && (top.safety || top.diy === "pro")) route = fallbackRoute(item.category, top.diy, !!top.safety);
-  return { candidates, unsure: out.unsure || candidates.length === 0, route, observation: out.observation, mode: "ai" };
+  return { candidates, unsure: out.unsure || candidates.length === 0, route, observation: out.observation, productGuess: out.productGuess, priceGuess: out.priceGuess, mode: "ai" };
 }
 
 // API 키가 없을 때: 증상 키워드로 고장 유형을 고르는 데모 모드
@@ -126,6 +134,8 @@ export function demoDiagnose(faults: FaultType[], symptom: string, audioSummary?
     unsure: top.length === 0,
     route: fallbackRoute(item.category, first.diy, !!first.safety),
     observation: audioSummary ? `동영상 소리 분석: ${audioSummary}` : "",
+    productGuess: null,
+    priceGuess: null,
     mode: "demo",
   };
 }

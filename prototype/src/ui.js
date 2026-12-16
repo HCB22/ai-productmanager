@@ -1,6 +1,6 @@
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose } = window.FX;
+const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -17,11 +17,17 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const link = (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>${l.tel ? ` · <a href="tel:${l.tel}">전화 ${l.tel}</a>` : ""}`;
 const linkList = (ls) => `<ul class="links">${ls.map((l) => `<li>${link(l)}</li>`).join("")}</ul>`;
 
-const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", result: null, voted: "", error: "" };
+const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", result: null, voted: "", error: "" };
 const main = document.getElementById("main");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", result: null, voted: "", error: "" });
+const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", productName: "", priceText: "", result: null, voted: "", error: "" });
 const n = (k) => (S.category === "appliance" ? k : k - 1);
+
+function priceNote() {
+  if (!S.priceText) return "";
+  const p = parsePrice(S.priceText);
+  return p ? `<p class="small">${p.toLocaleString()}원으로 계산할게요.</p>` : `<p class="warn">가격을 읽지 못했어요. "3만원"이나 "30000"처럼 적어 주세요.</p>`;
+}
 
 function render() {
   if (S.step === "home") {
@@ -58,13 +64,20 @@ function render() {
       <div class="section"><div class="step">${n(5)}. 산 지 얼마나 됐나요?</div>
         <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join(" ")}</div>
       </div>
+      <div class="section"><div class="step">${n(6)}. 제품 이름과 산 가격 (선택, 건너뛰어도 돼요)</div>
+        <p class="small">AI가 사진에서 제품을 먼저 알아보려고 해요. 알고 계시면 적어 주세요. 가격을 적으면 그 가격으로 수리비와 비교해요.</p>
+        <label class="field">제품 이름·모델명<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="${S.category === "appliance" ? "예: 삼성 비스포크 제트 VS20A956" : "예: 나이키 에어포스 1"}"></label>
+        <label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
+        <div id="priceNote">${priceNote()}</div>
+      </div>
       ${S.error ? `<p class="warn">${esc(S.error)}</p>` : ""}
       <button class="btn btn-primary" id="run" ${S.itemId && !S.preparing && (S.media || S.symptom) ? "" : "disabled"}>진단하기</button>`;
   } else if (S.step === "loading") {
     main.innerHTML = `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`;
   } else {
     const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
-    const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: item.newPriceMin, newPriceMax: item.newPriceMax, age: S.age });
+    const price = pickPrice(item, parsePrice(S.priceText), r.priceGuess);
+    const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
     let next;
     if (v === "replace") next = `<h2>바꾸신다면</h2><p>${REPLACE_NOTE[item.category]}</p>${linkList(replaceLinks(item.category))}`;
     else if (r.route === "diy") next = `<h2>${ROUTE_TITLE.diy}</h2>
@@ -76,8 +89,12 @@ function render() {
         <div class="label">${item.name} 진단 결과</div>
         <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
         <div class="compare"><div class="cell">예상 수리비: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
-        <div class="cell">새 제품 가격: <strong>${range(item.newPriceMin, item.newPriceMax)}</strong></div></div>
-        <p class="small">가격 기준: ${COST_SOURCE}, ${COST_DATE}</p></section>
+        <div class="cell">${price.source === "user" ? "산 가격" : "새 제품 가격"}: <strong>${range(price.min, price.max)}</strong></div></div>
+        <p class="small">제품 가격: ${PRICE_SOURCE_TEXT[price.source]} · 수리비: ${COST_SOURCE}, ${COST_DATE}</p></section>
+      <div class="section"><h2>어떤 제품인가요?</h2>
+        ${r.productGuess ? `<p>AI가 알아본 제품: <strong>${esc(r.productGuess)}</strong> (추정)</p>` : S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : `<p>이 프로토타입은 사진으로 제품을 알아보지 않아요. 실제 앱에서는 AI가 사진 속 로고·모양으로 제품을 먼저 알아봐요.</p>`}
+        <p class="small">틀렸거나 산 가격을 알면 고쳐서 다시 진단해 보세요. 더 정확해져요.</p>
+        <button class="btn btn-secondary" data-go="retry">제품 이름·가격 고쳐서 다시 진단</button></div>
       ${r.observation ? `<div class="section"><h2>분석 내용</h2><p>${esc(r.observation)}</p></div>` : ""}
       <div class="section">${next}</div>
       <div class="section"><h2>예상 원인</h2><ul class="list">${r.candidates.map((c) => {
@@ -108,6 +125,7 @@ main.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.go === "input") set({ step: "input" });
   else if (d.go === "restart") reset("input");
+  else if (d.go === "retry") set({ step: "input", result: null, voted: "" });
   else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
   else if (d.item) set({ itemId: d.item });
   else if (d.brand) set({ brand: d.brand });
@@ -121,6 +139,8 @@ main.addEventListener("click", (e) => {
   }
 });
 main.addEventListener("input", (e) => {
+  if (e.target.id === "productName") S.productName = e.target.value;
+  if (e.target.id === "priceText") { S.priceText = e.target.value; document.getElementById("priceNote").innerHTML = priceNote(); }
   if (e.target.id === "symptom") {
     S.symptom = e.target.value;
     const run = document.getElementById("run");
