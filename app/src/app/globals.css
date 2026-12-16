@@ -9,3 +9,7 @@
 .field { display: block; margin: 8px 0; }
 .field input { display: block; width: 100%; max-width: 420px; font: inherit; padding: 8px; margin-top: 4px; }
 .quote { border-left: 4px solid #ccc; padding: 4px 12px; }
+
+/* 휴대폰 노치·홈 바 영역 피하기 (앱으로 설치했을 때) */
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); }
+.nav { padding-top: env(safe-area-inset-top); }
