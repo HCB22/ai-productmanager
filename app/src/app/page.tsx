@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, type Category } from "@/data/faults";
-import { BRANDS, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { BRANDS, REPLACE_NOTE, SERVICE_CENTERS, replaceLinks, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
+import { buildShareText, shareText } from "@/lib/share";
 import { decide, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
 import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
@@ -27,7 +29,13 @@ const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_s
 const won = (n: number) => (n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${(Math.round(n / 1000) / 10).toLocaleString()}만원`);
 const range = (a: number, b: number) => (a === b ? won(a) : `${won(a)} ~ ${won(b)}`);
 
-function send(kind: "helpful" | "next_action", body: Record<string, string>) {
+const SHARE_RESULT = {
+  share: "보냈어요.",
+  copy: "글을 복사했어요. 카카오톡이나 문자 창에 길게 눌러 붙여 넣어 주세요.",
+  fail: "보내기가 안 돼요. 화면을 캡처해서 보내 주세요.",
+} as const;
+
+function send(kind: "helpful" | "next_action" | "share", body: Record<string, string>) {
   fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, ...body }) }).catch(() => {});
 }
 
@@ -61,6 +69,9 @@ export default function Home() {
   const [result, setResult] = useState<DiagnoseResult | null>(null);
   const [error, setError] = useState("");
   const [voted, setVoted] = useState("");
+  const [ownership, setOwnership] = useState<Ownership>("own");
+  const [shared, setShared] = useState<"" | keyof typeof SHARE_RESULT>("");
+  const [copiedMsg, setCopiedMsg] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -84,6 +95,9 @@ export default function Home() {
     setResult(null);
     setError("");
     setVoted("");
+    setOwnership("own");
+    setShared("");
+    setCopiedMsg(false);
   };
 
   async function onFile(f: File) {
@@ -107,7 +121,7 @@ export default function Home() {
       const res = await fetch("/api/diagnose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId, symptom, age, brand, productName, price: userPrice ?? undefined, kind: media?.kind, media: media?.images ?? [], audioSummary: media?.audioSummary }),
+        body: JSON.stringify({ itemId, symptom, age, brand, productName, price: userPrice ?? undefined, ownership: effectiveOwnership(category, ownership), kind: media?.kind, media: media?.images ?? [], audioSummary: media?.audioSummary }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
@@ -125,6 +139,36 @@ export default function Home() {
   const verdict: Verdict | null =
     item && top && price ? decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
   const track = (label: string) => send("next_action", { itemId, verdict: verdict ?? "unsure", value: label });
+
+  // 소유 형태는 결론 규칙보다 먼저 (월세 옵션 → 집주인, 렌탈 → 렌탈 회사 AS·직접 고치기 숨김)
+  const own = item ? effectiveOwnership(item.category, ownership) : "own";
+  const notice = own === "own" ? null : OWNERSHIP_NOTICE[own];
+  const route = result ? routeFor(result.route, own) : "service_center";
+  const shownVerdict: Verdict | null = verdict === "diy" && own === "rental_sub" ? "repair" : verdict;
+
+  async function onShare() {
+    if (!item) return;
+    const center = route === "service_center" && item.category === "appliance" && brand !== "other" ? SERVICE_CENTERS[brand] : undefined;
+    const contact =
+      own === "rental_option" ? { name: "집주인" }
+      : own === "rental_sub" ? { name: "렌탈 회사 고객센터 (계약서·앱에 있어요)" }
+      : center ? { name: center.name, tel: center.tel }
+      : undefined;
+    const text = buildShareText({
+      itemName: item.name,
+      symptom,
+      title: notice?.title ?? (shownVerdict ? VERDICT_TEXT[shownVerdict].title : "판단하기 어려워요"),
+      repairRange: top ? range(top.repairMin, top.repairMax) : undefined,
+      priceLabel: price?.source === "user" ? "산 가격" : "새 제품 가격",
+      priceRange: price ? range(price.min, price.max) : undefined,
+      cause: top?.name,
+      contact,
+    });
+    const r = await shareText(text);
+    if (r === "cancel") return;
+    setShared(r);
+    if (r !== "fail") send("share", { itemId, verdict: verdict ?? "unsure", value: r });
+  }
 
   return (
     <div className={easy ? "easy" : ""}>
@@ -175,8 +219,20 @@ export default function Home() {
               </div>
             )}
 
+            {category === "appliance" && (
+              <div className="section">
+                <div className="step">3. 이 물건은요?</div>
+                <div className="chips">
+                  {OWNERSHIPS.map((o) => (
+                    <button key={o.id} className="chip" aria-pressed={ownership === o.id} onClick={() => setOwnership(o.id)}>{o.label}</button>
+                  ))}
+                </div>
+                <p className="small">월세 집에 딸린 가전이나 렌탈 제품이면 먼저 연락할 곳이 달라요.</p>
+              </div>
+            )}
+
             <div className="section">
-              <div className="step">{category === "appliance" ? "3" : "2"}. 사진이나 동영상을 올려 주세요</div>
+              <div className="step">{category === "appliance" ? "4" : "2"}. 사진이나 동영상을 올려 주세요</div>
               <p className="small">{category === "clothing" ? "옷·신발·가방은 망가진 곳이 잘 보이게 사진 한 장이면 충분해요." : "이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요."}</p>
               <button className="drop" onClick={() => fileRef.current?.click()} disabled={preparing}>
                 {preparing ? "동영상을 살펴보는 중이에요…" : media ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}
@@ -198,7 +254,7 @@ export default function Home() {
             </div>
 
             <div className="section">
-              <div className="step">{category === "appliance" ? "4" : "3"}. 어떤 증상인가요? (선택)</div>
+              <div className="step">{category === "appliance" ? "5" : "3"}. 어떤 증상인가요? (선택)</div>
               <div className="chips">
                 {SYMPTOM_HINTS[category].map((h) => (
                   <button key={h} className="chip" aria-pressed={symptom === h} onClick={() => setSymptom(h)}>{h}</button>
@@ -208,7 +264,7 @@ export default function Home() {
             </div>
 
             <div className="section">
-              <div className="step">{category === "appliance" ? "5" : "4"}. 산 지 얼마나 됐나요?</div>
+              <div className="step">{category === "appliance" ? "6" : "4"}. 산 지 얼마나 됐나요?</div>
               <div className="chips">
                 {AGES.map((a) => (
                   <button key={a.id} className="chip" aria-pressed={age === a.id} onClick={() => setAge(a.id)}>{a.label}</button>
@@ -217,7 +273,7 @@ export default function Home() {
             </div>
 
             <div className="section">
-              <div className="step">{category === "appliance" ? "6" : "5"}. 제품 이름과 산 가격 (선택, 건너뛰어도 돼요)</div>
+              <div className="step">{category === "appliance" ? "7" : "5"}. 제품 이름과 산 가격 (선택, 건너뛰어도 돼요)</div>
               <p className="small">AI가 사진에서 제품을 먼저 알아보려고 해요. 알고 계시면 적어 주세요. 가격을 적으면 그 가격으로 수리비와 비교해요.</p>
               <label className="field">
                 제품 이름·모델명
@@ -242,11 +298,21 @@ export default function Home() {
 
         {step === "result" && result && item && (
           <>
-            {verdict && top ? (
+            {shownVerdict && top ? (
               <section className="verdict">
                 <div className="label">{item.name} 진단 결과</div>
-                <h1>{VERDICT_TEXT[verdict].title}</h1>
-                <p>{VERDICT_TEXT[verdict].sub}</p>
+                {notice ? (
+                  <>
+                    <h1>{notice.title}</h1>
+                    <p>{notice.body}</p>
+                    <p className="small">비용만 보면: {VERDICT_TEXT[shownVerdict].title}</p>
+                  </>
+                ) : (
+                  <>
+                    <h1>{VERDICT_TEXT[shownVerdict].title}</h1>
+                    <p>{VERDICT_TEXT[shownVerdict].sub}</p>
+                  </>
+                )}
                 <div className="compare">
                   <div className="cell">예상 수리비: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
                   <div className="cell">{price!.source === "user" ? "산 가격" : "새 제품 가격"}: <strong>{range(price!.min, price!.max)}</strong></div>
@@ -255,9 +321,27 @@ export default function Home() {
               </section>
             ) : (
               <section className="verdict">
-                <h1>판단하기 어려워요</h1>
-                <p>사진이나 동영상만으로는 원인을 찾기 어려워요. 서비스센터 점검을 권해요.</p>
+                <h1>{notice ? notice.title : "판단하기 어려워요"}</h1>
+                <p>{notice ? notice.body : "사진이나 동영상만으로는 원인을 찾기 어려워요. 서비스센터 점검을 권해요."}</p>
               </section>
+            )}
+
+            <div className="section share">
+              <button className="btn btn-primary" onClick={onShare}>자녀·가족에게 결과 보내기</button>
+              <p className="small">카카오톡이나 문자로 결과를 글로 보내요. 사진은 보내지 않아요.</p>
+              {shared && <p className={shared === "fail" ? "warn" : "small"} role="status">{SHARE_RESULT[shared]}</p>}
+            </div>
+
+            {own === "rental_option" && (
+              <div className="section">
+                <h2>집주인에게 보낼 문자 예시</h2>
+                <p className="quote">{landlordMessage(item.name, symptom)}</p>
+                <button className="btn btn-secondary" onClick={() => {
+                  navigator.clipboard?.writeText(landlordMessage(item.name, symptom)).then(() => setCopiedMsg(true), () => {});
+                  track("landlord_message_copy");
+                }}>문자 복사하기</button>
+                {copiedMsg && <p className="small" role="status">복사했어요. 문자 창에 붙여 넣어 주세요.</p>}
+              </div>
             )}
 
             <div className="section">
@@ -270,7 +354,7 @@ export default function Home() {
                 <p>{result.mode === "ai" ? "사진만으로는 어떤 제품인지 알아보지 못했어요." : "데모 모드에서는 사진으로 제품을 알아보지 않아요."}</p>
               )}
               <p className="small">틀렸거나 산 가격을 알면 고쳐서 다시 진단해 보세요. 더 정확해져요.</p>
-              <button className="btn btn-secondary" onClick={() => { setResult(null); setVoted(""); setStep("input"); }}>제품 이름·가격 고쳐서 다시 진단</button>
+              <button className="btn btn-secondary" onClick={() => { setResult(null); setVoted(""); setShared(""); setCopiedMsg(false); setStep("input"); }}>제품 이름·가격 고쳐서 다시 진단</button>
             </div>
 
             {result.observation && (
@@ -281,13 +365,20 @@ export default function Home() {
             )}
 
             <div className="section">
-              <h2>{verdict === "replace" ? "바꾸신다면" : ROUTE_TITLE[result.route]}</h2>
-              {verdict === "replace" ? (
+              <h2>
+                {own === "rental_option" ? "집주인이 직접 맡기라고 하면"
+                  : verdict === "replace" && own === "own" ? "바꾸신다면"
+                  : ROUTE_TITLE[route]}
+              </h2>
+              {own === "rental_sub" && (
+                <p className="small">삼성·LG 같은 제조사 구독이면 아래 서비스센터로, 다른 렌탈 회사면 그 회사 고객센터로 연락하세요.</p>
+              )}
+              {verdict === "replace" && own === "own" ? (
                 <>
                   <p>{REPLACE_NOTE[item.category]}</p>
                   <LinkList links={replaceLinks(item.category)} onClick={track} />
                 </>
-              ) : result.route === "diy" && top ? (
+              ) : route === "diy" && top ? (
                 <>
                   {top.supplies?.length ? (
                     <>
@@ -306,9 +397,9 @@ export default function Home() {
                   <LinkList links={repairLinks("local_shop", brand, item.id, item.category)} onClick={track} />
                 </>
               ) : (
-                <LinkList links={repairLinks(result.route, brand, item.id, item.category)} onClick={track} />
+                <LinkList links={repairLinks(route, brand, item.id, item.category)} onClick={track} />
               )}
-              {category === "appliance" && brand === "other" && result.route === "service_center" && (
+              {category === "appliance" && brand === "other" && route === "service_center" && (
                 <p className="small">제조사를 고르시면 그 회사 서비스센터 전화번호를 바로 알려 드려요.</p>
               )}
             </div>

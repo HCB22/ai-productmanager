@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { logEvent } from "@/lib/log";
 
-const KINDS = ["helpful", "next_action"] as const;
+// share: 자녀·가족에게 결과 보내기 (value: share = 공유 창으로 보냄, copy = 글 복사)
+const KINDS = ["helpful", "next_action", "share"] as const;
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
