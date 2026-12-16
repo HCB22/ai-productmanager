@@ -1,0 +1,3 @@
+module.exports=[(()=>{"use strict";return[24951,(a,b,c)=>{b.exports=a.r(18622)},7997,(a,b,c)=>{b.exports=a.r(24951).vendored["react-rsc"].ReactJsxRuntime},27572,a=>{var b=a.i(7997);a.s(["default",0,function({children:a}){return(0,b.jsx)("html",{lang:"ko",children:(0,b.jsx)("body",{children:a})})},"metadata",0,{title:"고칠까 버릴까 · 고장 물건 수리 판단 AI",description:"고장 난 물건 사진 한 장으로 고칠지 바꿀지 1분 안에 결정하세요."},"viewport",0,{width:"device-width",initialScale:1}])}]})(),18622,(a,b,c)=>{b.exports=a.x("next/dist/compiled/next-server/app-page-turbo.runtime.prod.js",()=>require("next/dist/compiled/next-server/app-page-turbo.runtime.prod.js"))},50645,function(a){a.n(a.i(27572))}];
+
+//# sourceMappingURL=%5Broot-of-the-server%5D__0-43bkul252ly._.js.map
