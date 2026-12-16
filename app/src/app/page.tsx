@@ -208,7 +208,7 @@ export default function Home() {
                     return (
                       <li key={c.faultId}>
                         <div>
-                          <span className="tag">{LIKELY[c.likelihood]}</span>
+                          <span className="tag">{LIKELY[c.likelihood]}</span>{" · "}
                           <span className="tag">{DIY[f.diy]}</span>
                         </div>
                         <div>{f.name}</div>
