@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, type Category } from "@/data/faults";
-import { BRANDS, E_WASTE_PICKUP, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { BRANDS, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
 import { decide, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
 import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
@@ -169,7 +169,7 @@ export default function Home() {
 
             <div className="section">
               <div className="step">{category === "appliance" ? "3" : "2"}. 사진이나 동영상을 올려 주세요</div>
-              <p className="small">이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요.</p>
+              <p className="small">{category === "clothing" ? "옷·신발·가방은 망가진 곳이 잘 보이게 사진 한 장이면 충분해요." : "이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요."}</p>
               <button className="drop" onClick={() => fileRef.current?.click()} disabled={preparing}>
                 {preparing ? "동영상을 살펴보는 중이에요…" : media ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}
               </button>
@@ -246,8 +246,8 @@ export default function Home() {
               <h2>{verdict === "replace" ? "바꾸신다면" : ROUTE_TITLE[result.route]}</h2>
               {verdict === "replace" ? (
                 <>
-                  <p>쓰던 가전은 무료로 가져가요.</p>
-                  <LinkList links={[E_WASTE_PICKUP]} onClick={track} />
+                  <p>{REPLACE_NOTE[item.category]}</p>
+                  <LinkList links={replaceLinks(item.category)} onClick={track} />
                 </>
               ) : result.route === "diy" && top ? (
                 <>
@@ -264,7 +264,7 @@ export default function Home() {
                     </>
                   ) : null}
                   <p>방법: {top.check}</p>
-                  <p className="small">직접 하기 어려우면 근처 수리점에 맡기세요.</p>
+                  <p className="small">직접 하기 어려우면 근처 {item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>
                   <LinkList links={repairLinks("local_shop", brand, item.id, item.category)} onClick={track} />
                 </>
               ) : (

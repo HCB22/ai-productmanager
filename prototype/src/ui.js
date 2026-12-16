@@ -1,6 +1,6 @@
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose } = window.FX;
+const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -43,7 +43,7 @@ function render() {
       ${S.category === "appliance" ? `<div class="section"><div class="step">2. 어느 회사 제품인가요?</div>
         <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join(" ")}</div></div>` : ""}
       <div class="section"><div class="step">${n(3)}. 사진이나 동영상을 올려 주세요</div>
-        <p class="small">이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요.</p>
+        <p class="small">${S.category === "clothing" ? "옷·신발·가방은 망가진 곳이 잘 보이게 사진 한 장이면 충분해요." : "이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요."}</p>
         <button class="drop" data-pick="1" ${S.preparing ? "disabled" : ""}>${S.preparing ? "동영상을 살펴보는 중이에요…" : m ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}</button>
         <input id="file" type="file" accept="image/*,video/*" hidden>
         ${m ? `<div class="preview">${m.kind === "video" ? `<video src="${m.previewUrl}" controls playsinline></video>` : `<img src="${m.previewUrl}" alt="올린 사진">`}
@@ -66,10 +66,10 @@ function render() {
     const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
     const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: item.newPriceMin, newPriceMax: item.newPriceMax, age: S.age });
     let next;
-    if (v === "replace") next = `<h2>바꾸신다면</h2><p>쓰던 가전은 무료로 가져가요.</p>${linkList([E_WASTE_PICKUP])}`;
+    if (v === "replace") next = `<h2>바꾸신다면</h2><p>${REPLACE_NOTE[item.category]}</p>${linkList(replaceLinks(item.category))}`;
     else if (r.route === "diy") next = `<h2>${ROUTE_TITLE.diy}</h2>
       ${top.supplies?.length ? `<p>이런 제품이 필요해요.</p><ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> — 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
-      <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 수리점에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
+      <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
     else next = `<h2>${ROUTE_TITLE[r.route]}</h2>${linkList(repairLinks(r.route, S.brand, item.id, item.category))}
       ${item.category === "appliance" && S.brand === "other" && r.route === "service_center" ? `<p class="small">제조사를 고르시면 그 회사 서비스센터 전화번호를 바로 알려 드려요.</p>` : ""}`;
     main.innerHTML = `<section class="verdict">
