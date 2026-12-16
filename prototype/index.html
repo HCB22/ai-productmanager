@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고칠까 버릴까 · 고장 물건 수리 판단 AI</title>
+<style>
+/* 프로젝트 디자인 지침: 절제된 미니멀, 강조색은 주요 CTA에만, 굵기 400/500, 0.33s 색 전환 */
+:root {
+  --bg: #ffffff;
+  --surface: #f4f4f4;
+  --accent: #3e6ae1;
+  --title: #171a20;
+  --body: #393c41;
+  --tertiary: #5c5e62;
+  --placeholder: #8e8e8e;
+  --line: #eeeeee;
+  --line-strong: #d0d1d2;
+  --good: #1f7a3d; /* 의미색: 접근성 예외 */
+  --warn: #b3261e;
+  --fs-body: 14px;
+  --fs-title: 40px;
+  --fs-product: 17px;
+  --btn-h: 40px;
+}
+.easy {
+  --fs-body: 18px;
+  --fs-title: 44px;
+  --fs-product: 22px;
+  --btn-h: 56px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--body); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif;
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: 1.43;
+  word-break: keep-all;
+}
+button, input, textarea { font: inherit; color: inherit; }
+
+.nav {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px; padding: 0 24px;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.brand { font-size: 14px; font-weight: 500; color: var(--title); background: none; border: 0; cursor: pointer; padding: 0; }
+.toggle {
+  height: 32px; padding: 0 12px; border-radius: 4px; border: 0;
+  background: transparent; color: var(--body); font-size: 14px; font-weight: 500; cursor: pointer;
+  transition: background-color 0.33s;
+}
+.toggle:hover, .toggle[aria-pressed="true"] { background: var(--surface); }
+
+main { max-width: 640px; margin: 0 auto; padding: 48px 24px 96px; }
+.hero { text-align: center; padding: 64px 0 48px; }
+h1 { font-size: var(--fs-title); font-weight: 500; color: var(--title); margin: 0 0 16px; line-height: 1.2; }
+h2 { font-size: var(--fs-product); font-weight: 500; color: var(--title); margin: 0 0 8px; }
+.muted { color: var(--tertiary); }
+.small { font-size: 12px; color: var(--tertiary); }
+.easy .small { font-size: 15px; }
+
+.actions { display: flex; gap: 16px; justify-content: center; margin-top: 32px; }
+.btn {
+  height: var(--btn-h); min-width: 160px; padding: 0 24px; border-radius: 4px; border: 0;
+  font-size: 14px; font-weight: 500; cursor: pointer;
+  transition: background-color 0.33s, color 0.33s;
+}
+.easy .btn { font-size: 18px; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #3457b1; }
+.btn-primary:disabled { background: var(--line-strong); cursor: default; }
+.btn-secondary { background: var(--bg); color: var(--body); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.btn-secondary:hover { background: var(--surface); }
+
+.section { margin-top: 40px; }
+.step { font-size: 12px; color: var(--tertiary); margin-bottom: 8px; }
+.easy .step { font-size: 15px; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.chip {
+  min-height: var(--btn-h); padding: 8px 16px; border-radius: 4px; border: 0; text-align: left;
+  background: var(--surface); color: var(--body); cursor: pointer;
+  transition: background-color 0.33s, color 0.33s;
+}
+.chip:hover { background: #e8e8e8; }
+.chip[aria-pressed="true"] { background: var(--title); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips .chip { min-height: 32px; padding: 4px 12px; }
+.easy .chips .chip { min-height: 48px; padding: 8px 16px; }
+
+.drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 200px; border-radius: 12px; background: var(--surface); cursor: pointer; overflow: hidden;
+  transition: background-color 0.33s;
+}
+.drop:hover { background: #ececec; }
+.drop img { width: 100%; max-height: 320px; object-fit: contain; display: block; }
+textarea {
+  width: 100%; min-height: 88px; padding: 12px; border-radius: 4px; border: 0;
+  background: var(--surface); resize: vertical; outline: none;
+  transition: background-color 0.33s;
+}
+textarea::placeholder { color: var(--placeholder); }
+textarea:focus { background: #ececec; }
+
+.verdict { text-align: center; padding: 40px 0 32px; }
+.verdict .label { font-size: 14px; font-weight: 500; color: var(--tertiary); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
+.cell { background: var(--surface); padding: 24px 16px; border-radius: 4px; text-align: center; }
+.cell .num { font-size: var(--fs-product); font-weight: 500; color: var(--title); margin-top: 4px; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.tag { display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 4px; background: var(--surface); color: var(--body); margin-right: 8px; }
+.easy .tag { font-size: 15px; }
+.warn { color: var(--warn); }
+.notice { background: var(--surface); padding: 16px; border-radius: 4px; }
+.feedback { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 16px; }
+.spinner { text-align: center; padding: 96px 0; color: var(--tertiary); }
+footer { text-align: center; padding: 32px 24px; font-size: 12px; color: var(--tertiary); }
+
+@media (max-width: 767px) {
+  .easy .compare { grid-template-columns: 1fr; }
+  h1 { font-size: 32px; }
+  .easy h1 { font-size: 36px; }
+  .actions { flex-direction: column; }
+  .btn { width: 100%; }
+  .hero { padding: 32px 0; }
+}
+</style>
+</head>
+<body>
+<div id="root">
+  <nav class="nav">
+    <button class="brand" id="brand">고칠까 버릴까</button>
+    <button class="toggle" id="easyBtn" aria-pressed="false">큰 글씨</button>
+  </nav>
+  <main id="main"></main>
+  <footer>고칠까 버릴까 · AI 프로덕트 매니저 과정 팀 프로젝트 · HTML 프로토타입</footer>
+</div>
+<script>
+// ⚠️ 수리비·새 제품 가격은 팀 검수 전 예시값입니다.
+const COST_SOURCE = "팀 조사 예시값 (검수 전)";
+const COST_DATE = "2026-12-16";
+const ITEMS = [
+  { id: "earbuds", category: "appliance", name: "무선 이어폰", newPriceMin: 50000, newPriceMax: 250000 },
+  { id: "kettle", category: "appliance", name: "전기포트", newPriceMin: 20000, newPriceMax: 60000 },
+  { id: "microwave", category: "appliance", name: "전자레인지", newPriceMin: 90000, newPriceMax: 250000 },
+  { id: "hairdryer", category: "appliance", name: "드라이기", newPriceMin: 20000, newPriceMax: 150000 },
+  { id: "vacuum", category: "appliance", name: "무선 청소기", newPriceMin: 150000, newPriceMax: 700000 },
+  { id: "padding", category: "clothing", name: "패딩·점퍼", newPriceMin: 80000, newPriceMax: 400000 },
+  { id: "jeans", category: "clothing", name: "청바지·바지", newPriceMin: 30000, newPriceMax: 150000 },
+  { id: "shirt", category: "clothing", name: "셔츠·니트", newPriceMin: 20000, newPriceMax: 120000 },
+  { id: "sneakers", category: "clothing", name: "운동화", newPriceMin: 60000, newPriceMax: 250000 },
+  { id: "bag", category: "clothing", name: "가방", newPriceMin: 40000, newPriceMax: 300000 },
+];
+
+
+const ELEC = "전기 제품 내부 분해는 감전·화재 위험이 있어요. 전문가에게 맡기세요.";
+
+const FAULTS = [
+  // 무선 이어폰
+  { id: "earbuds-one-side", itemId: "earbuds", name: "한쪽 유닛 배터리·스피커 고장", symptoms: ["한쪽만 안 들림", "한쪽 소리 작음"], check: "케이스에 넣고 초기화(페어링 재설정)해도 같은지 확인", diy: "pro", repairMin: 30000, repairMax: 90000 },
+  { id: "earbuds-mesh", itemId: "earbuds", name: "스피커망 이물질 막힘", symptoms: ["소리 작음", "먹먹함"], check: "스피커망에 귀지·먼지가 보이는지 확인", diy: "easy", repairMin: 0, repairMax: 10000 },
+  { id: "earbuds-case", itemId: "earbuds", name: "충전 케이스 접점 불량", symptoms: ["충전 안 됨", "케이스 불 안 들어옴"], check: "케이스 안쪽 금속 접점을 마른 면봉으로 닦아 보기", diy: "easy", repairMin: 0, repairMax: 60000 },
+  // 전기포트
+  { id: "kettle-switch", itemId: "kettle", name: "전원 스위치 고장", symptoms: ["스위치 안 눌림", "전원 안 켜짐"], check: "다른 콘센트에 꽂아도 같은지 확인", diy: "pro", repairMin: 10000, repairMax: 25000, safety: ELEC },
+  { id: "kettle-scale", itemId: "kettle", name: "물때(석회) 쌓임", symptoms: ["소음", "늦게 끓음", "하얀 가루"], check: "내부 바닥에 하얀 물때가 있는지 확인 (구연산 세척)", diy: "easy", repairMin: 0, repairMax: 3000 },
+  { id: "kettle-leak", itemId: "kettle", name: "바닥 누수", symptoms: ["물 샘", "바닥 젖음"], check: "물을 넣고 휴지 위에 올려 어디서 새는지 확인", diy: "pro", repairMin: 15000, repairMax: 30000, safety: ELEC },
+  // 전자레인지
+  { id: "microwave-magnetron", itemId: "microwave", name: "마그네트론 고장", symptoms: ["안 데워짐", "돌아가는데 안 뜨거움"], check: "물 한 컵을 1분 돌려 온도가 오르는지 확인", diy: "pro", repairMin: 60000, repairMax: 120000, safety: "전자레인지 내부에는 전원을 꺼도 고전압이 남아 있어요. 절대 분해하지 마세요." },
+  { id: "microwave-turntable", itemId: "microwave", name: "회전 접시 모터·롤러 고장", symptoms: ["접시 안 돎", "덜컹거림"], check: "접시와 롤러를 빼서 다시 끼워 보기", diy: "easy", repairMin: 0, repairMax: 30000 },
+  { id: "microwave-door", itemId: "microwave", name: "문 스위치(도어 래치) 고장", symptoms: ["작동 안 함", "문 닫아도 시작 안 됨"], check: "문을 세게 닫았을 때만 작동하는지 확인", diy: "pro", repairMin: 30000, repairMax: 60000, safety: ELEC },
+  // 드라이기
+  { id: "hairdryer-cord", itemId: "hairdryer", name: "전선 단선", symptoms: ["가끔 꺼짐", "선 움직이면 켜짐"], check: "선을 구부릴 때 꺼지는지 확인 (확인 후 바로 사용 중지)", diy: "pro", repairMin: 15000, repairMax: 30000, safety: ELEC },
+  { id: "hairdryer-filter", itemId: "hairdryer", name: "흡입구 필터 먼지 막힘", symptoms: ["뜨거운 냄새", "바람 약함", "자동 꺼짐"], check: "뒤쪽 흡입구에 먼지가 쌓였는지 확인", diy: "easy", repairMin: 0, repairMax: 0 },
+  { id: "hairdryer-heater", itemId: "hairdryer", name: "히터 열선 고장", symptoms: ["찬바람만 나옴"], check: "온도 버튼을 바꿔도 찬바람인지 확인", diy: "pro", repairMin: 20000, repairMax: 40000, safety: ELEC },
+  // 무선 청소기
+  { id: "vacuum-battery", itemId: "vacuum", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "사용 시간 짧음"], check: "완충 후 사용 시간이 처음보다 절반 이하인지 확인", diy: "easy", repairMin: 50000, repairMax: 150000 },
+  { id: "vacuum-brush", itemId: "vacuum", name: "브러시 머리카락 엉킴", symptoms: ["브러시 안 돎", "흡입 약함"], check: "헤드를 분리해 브러시에 머리카락이 감겼는지 확인", diy: "easy", repairMin: 0, repairMax: 40000 },
+  { id: "vacuum-filter", itemId: "vacuum", name: "필터 막힘", symptoms: ["흡입 약함", "소음 큼"], check: "먼지통 필터를 빼서 물세척 후 완전히 말리기", diy: "easy", repairMin: 0, repairMax: 25000 },
+  // 패딩
+  { id: "padding-zipper-slider", itemId: "padding", name: "지퍼 슬라이더(고리) 벌어짐", symptoms: ["지퍼 올려도 벌어짐"], check: "슬라이더 양옆을 펜치로 살짝 조여 보기", diy: "easy", repairMin: 5000, repairMax: 10000 },
+  { id: "padding-zipper-full", itemId: "padding", name: "지퍼 전체 교체 필요", symptoms: ["이가 빠짐", "지퍼 끊어짐"], check: "지퍼 이빨이 빠지거나 부러졌는지 확인", diy: "pro", repairMin: 15000, repairMax: 35000 },
+  { id: "padding-tear", itemId: "padding", name: "겉감 찢어짐·털 빠짐", symptoms: ["구멍", "털 빠짐"], check: "찢어진 길이가 3cm 이하면 수선 패치로 가능", diy: "easy", repairMin: 3000, repairMax: 20000 },
+  // 청바지
+  { id: "jeans-knee", itemId: "jeans", name: "무릎·허벅지 구멍", symptoms: ["구멍", "해짐"], check: "구멍 주변 원단이 얇아졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 20000 },
+  { id: "jeans-hem", itemId: "jeans", name: "밑단 해짐·기장 수선", symptoms: ["밑단 뜯어짐", "길이"], check: "밑단 실밥이 풀렸는지 확인", diy: "normal", repairMin: 5000, repairMax: 10000 },
+  { id: "jeans-button", itemId: "jeans", name: "단추·리벳 빠짐", symptoms: ["단추 떨어짐"], check: "떨어진 단추가 있는지 확인", diy: "normal", repairMin: 3000, repairMax: 7000 },
+  // 셔츠·니트
+  { id: "shirt-button", itemId: "shirt", name: "단추 떨어짐", symptoms: ["단추 없음"], check: "여분 단추가 안쪽 라벨에 달려 있는지 확인", diy: "easy", repairMin: 1000, repairMax: 3000 },
+  { id: "shirt-seam", itemId: "shirt", name: "솔기(박음질) 뜯어짐", symptoms: ["옆선 터짐", "겨드랑이 구멍"], check: "원단은 멀쩡하고 실만 풀렸는지 확인", diy: "easy", repairMin: 3000, repairMax: 8000 },
+  { id: "shirt-pilling", itemId: "shirt", name: "보풀", symptoms: ["보풀", "털뭉침"], check: "보풀 제거기로 한 부분만 시험해 보기", diy: "easy", repairMin: 0, repairMax: 5000 },
+  // 운동화
+  { id: "sneakers-sole", itemId: "sneakers", name: "밑창 떨어짐", symptoms: ["밑창 벌어짐", "입 벌림"], check: "밑창이 앞코만 떨어졌는지 전체인지 확인", diy: "normal", repairMin: 10000, repairMax: 30000 },
+  { id: "sneakers-heel", itemId: "sneakers", name: "뒤꿈치 안감 해짐", symptoms: ["뒤꿈치 구멍", "안감 찢어짐"], check: "안쪽 뒤꿈치 천이 찢어졌는지 확인", diy: "pro", repairMin: 10000, repairMax: 25000 },
+  { id: "sneakers-wear", itemId: "sneakers", name: "밑창 마모", symptoms: ["밑창 닳음", "미끄러움"], check: "밑창 무늬가 거의 없어졌는지 확인", diy: "pro", repairMin: 30000, repairMax: 60000 },
+  // 가방
+  { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 10000, repairMax: 30000 },
+  { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 25000 },
+];
+
+
+const AGES = [["lt1","1년 미만"],["1to3","1~3년"],["3to5","3~5년"],["gt5","5년 이상"]];
+const HINTS = {
+  appliance: ["전원이 안 켜져요","소리가 안 나요","금방 꺼져요","소음이 커요","안 데워져요"],
+  clothing: ["지퍼가 벌어져요","구멍이 났어요","밑창이 떨어졌어요","단추가 떨어졌어요","끈이 끊어졌어요"],
+};
+const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" };
+const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
+const VERDICT = {
+  diy: ["직접 고쳐 보세요", "간단한 손질로 해결될 가능성이 높아요."],
+  repair: ["고치는 게 이득이에요", "수리비가 새 제품 가격보다 훨씬 적어요."],
+  replace: ["바꾸는 걸 추천해요", "오래된 제품이고 수리비 부담이 커요."],
+  consider: ["고민해 볼 만해요", "수리와 교체 비용이 비슷해요. 아래 비교를 확인하세요."],
+};
+
+// 결론 규칙 (PRD F3): AI가 아니라 코드가 계산
+function decide(f, item, age) {
+  const newMid = (item.newPriceMin + item.newPriceMax) / 2;
+  if (f.diy === "easy" && f.repairMax <= newMid * 0.2) return "diy";
+  if (age === "gt5" && f.repairMax >= newMid * 0.3) return "replace";
+  if (f.repairMax <= newMid * 0.4) return "repair";
+  return "consider";
+}
+
+// 데모 진단: 증상 키워드로 고장 유형 고르기 (실제 서비스에서는 AI가 사진+증상으로 고름)
+function diagnose(itemId, symptom) {
+  const text = symptom.replace(/\s/g, "");
+  const scored = FAULTS.filter(f => f.itemId === itemId).map(f => {
+    const m = f.symptoms.filter(s => s.split(" ").some(w => w.length >= 2 && text.includes(w)));
+    return { f, hits: m.length, matched: m[0] || f.symptoms[0] };
+  }).sort((a, b) => b.hits - a.hits);
+  const top = scored.filter(s => s.hits > 0).slice(0, 3);
+  const picked = top.length ? top : scored.slice(0, 2);
+  return picked.map((s, i) => ({
+    f: s.f,
+    likelihood: top.length ? (i === 0 ? "high" : "medium") : "low",
+    reason: top.length ? `입력한 증상이 ‘${s.matched}’ 증상과 비슷해요.` : "증상 정보가 적어 흔한 원인을 보여 드려요.",
+  }));
+}
+
+const won = n => n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${Math.round(n / 1000) / 10}만원`;
+const range = (a, b) => a === b ? won(a) : `${won(a)} ~ ${won(b)}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+
+const S = { step: "home", category: "appliance", itemId: "", image: "", symptom: "", age: "1to3", results: null, voted: "" };
+const main = document.getElementById("main");
+const set = patch => { Object.assign(S, patch); render(); };
+function reset(step = "home") { set({ step, itemId: "", image: "", symptom: "", results: null, voted: "" }); }
+
+function render() {
+  if (S.step === "home") {
+    main.innerHTML = `<section class="hero">
+      <h1>고칠까, 버릴까?</h1>
+      <p class="muted">고장 난 물건 사진 한 장이면 1분 안에 알려 드려요.</p>
+      <div class="actions"><button class="btn btn-primary" data-go="input">사진으로 진단하기</button></div>
+      <p class="small" style="margin-top:48px">지금은 소형 가전과 의류·신발을 진단할 수 있어요.</p>
+    </section>`;
+  } else if (S.step === "input") {
+    const items = ITEMS.filter(i => i.category === S.category);
+    main.innerHTML = `<h1>무엇이 고장 났나요?</h1>
+      <div class="section"><div class="step">1. 종류</div>
+        <div class="grid">
+          <button class="chip" data-cat="appliance" aria-pressed="${S.category === "appliance"}">소형 가전</button>
+          <button class="chip" data-cat="clothing" aria-pressed="${S.category === "clothing"}">의류·신발·가방</button>
+        </div>
+        <div class="grid" style="margin-top:8px">${items.map(i => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}">${i.name}</button>`).join("")}</div>
+      </div>
+      <div class="section"><div class="step">2. 고장 난 부분 사진</div>
+        <label class="drop" for="file">${S.image ? `<img src="${S.image}" alt="올린 사진">` : `<span class="muted">눌러서 사진 찍기 또는 고르기</span>`}</label>
+        <input id="file" type="file" accept="image/*" capture="environment" hidden>
+        <p class="small">사진은 이 기기 안에서만 보여 주고 어디에도 보내지 않아요.</p>
+      </div>
+      <div class="section"><div class="step">3. 증상</div>
+        <div class="chips" style="margin-bottom:8px">${HINTS[S.category].map(h => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
+        <textarea id="symptom" maxlength="300" placeholder="예: 한쪽 이어폰만 소리가 안 나요">${esc(S.symptom)}</textarea>
+      </div>
+      <div class="section"><div class="step">4. 산 지 얼마나 됐나요?</div>
+        <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join("")}</div>
+      </div>
+      <div class="actions"><button class="btn btn-primary" id="run" ${S.itemId && (S.image || S.symptom) ? "" : "disabled"}>진단하기</button></div>`;
+  } else if (S.step === "loading") {
+    main.innerHTML = `<p class="spinner">사진을 살펴보고 있어요…</p>`;
+  } else {
+    const item = ITEMS.find(i => i.id === S.itemId);
+    const top = S.results[0].f;
+    const v = decide(top, item, S.age);
+    main.innerHTML = `<section class="verdict">
+        <div class="label">${item.name} 진단 결과</div>
+        <h1>${VERDICT[v][0]}</h1>
+        <p class="muted">${VERDICT[v][1]}</p>
+        <div class="compare">
+          <div class="cell"><div class="muted">예상 수리비</div><div class="num">${range(top.repairMin, top.repairMax)}</div></div>
+          <div class="cell"><div class="muted">새 제품 가격</div><div class="num">${range(item.newPriceMin, item.newPriceMax)}</div></div>
+        </div>
+        <p class="small">가격 기준: ${COST_SOURCE}, ${COST_DATE}</p>
+      </section>
+      <div class="section"><h2>예상 원인</h2><ul class="list">
+        ${S.results.map(c => `<li>
+          <div style="margin-bottom:4px"><span class="tag">${LIKELY[c.likelihood]}</span><span class="tag">${DIY[c.f.diy]}</span></div>
+          <div style="color:var(--title);font-weight:500">${c.f.name}</div>
+          <div class="muted">${esc(c.reason)}</div>
+          <div>확인 방법: ${c.f.check}</div>
+          ${c.f.safety ? `<div class="warn">⚠️ ${c.f.safety}</div>` : ""}
+        </li>`).join("")}
+      </ul></div>
+      <div class="section notice small">AI 추정 결과는 참고용이며 실제 고장 원인과 다를 수 있어요. 이 HTML 프로토타입은 증상 키워드로만 추정해요.</div>
+      <div class="section" style="text-align:center"><div class="muted">결정에 도움이 됐나요?</div>
+        <div class="feedback">${["👍","👎"].map(x => `<button class="chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join("")}</div>
+        ${S.voted ? `<p class="small">의견 고마워요!</p>` : ""}
+      </div>
+      <div class="actions"><button class="btn btn-secondary" data-go="restart">다른 물건 진단하기</button></div>`;
+  }
+  window.scrollTo({ top: 0 });
+}
+
+main.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.go === "input") set({ step: "input" });
+  else if (d.go === "restart") reset("input");
+  else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
+  else if (d.item) set({ itemId: d.item });
+  else if (d.hint) set({ symptom: d.hint });
+  else if (d.age) set({ age: d.age });
+  else if (d.vote) set({ voted: d.vote });
+  else if (b.id === "run") {
+    set({ step: "loading" });
+    setTimeout(() => set({ step: "result", results: diagnose(S.itemId, S.symptom) }), 900);
+  }
+});
+main.addEventListener("input", e => {
+  if (e.target.id === "symptom") {
+    S.symptom = e.target.value;
+    const run = document.getElementById("run");
+    if (run) run.disabled = !(S.itemId && (S.image || S.symptom));
+  }
+});
+main.addEventListener("change", e => {
+  if (e.target.id === "file" && e.target.files[0]) {
+    const r = new FileReader();
+    r.onload = () => set({ image: r.result });
+    r.readAsDataURL(e.target.files[0]);
+  }
+});
+const root = document.getElementById("root");
+const easyBtn = document.getElementById("easyBtn");
+function applyEasy(on) {
+  root.className = on ? "easy" : "";
+  easyBtn.textContent = on ? "기본 글씨" : "큰 글씨";
+  easyBtn.setAttribute("aria-pressed", on);
+  try { localStorage.setItem("easy", on ? "1" : "0"); } catch (_) {}
+}
+easyBtn.onclick = () => applyEasy(root.className !== "easy");
+document.getElementById("brand").onclick = () => reset();
+try { applyEasy(localStorage.getItem("easy") === "1"); } catch (_) {}
+render();
+</script>
+</body>
+</html>

@@ -52,6 +52,7 @@ AI 프로덕트 매니저 과정 15일 팀 프로젝트 (2026.12.15 ~ 2027.01.06
 | 발표 자료 | `docs/presentation/` | ⬜ |
 
 ## 🔗 링크
+- 🧪 HTML 프로토타입: [prototype/index.html](prototype/index.html)
 - 🌐 배포 URL: (추가 예정)
 
 ## ⚠️ 유의사항
