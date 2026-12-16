@@ -13,6 +13,9 @@
 .easy { font-size: 1.3em; }
 .easy button { font-size: 1em; padding: 0.5em 1em; }
 .preview video, .preview img { max-width: 100%; max-height: 320px; }
+
+.field { display: block; margin: 8px 0; }
+.field input { display: block; width: 100%; max-width: 420px; font: inherit; padding: 8px; margin-top: 4px; }
 .spec { max-width: 100%; }
 
 </style>
@@ -55,6 +58,8 @@ var FX = (() => {
     E_WASTE_PICKUP: () => E_WASTE_PICKUP,
     FAULTS: () => FAULTS,
     ITEMS: () => ITEMS,
+    PRICE_SOURCE_TEXT: () => PRICE_SOURCE_TEXT,
+    REPLACE_NOTE: () => REPLACE_NOTE,
     VERDICT_TEXT: () => VERDICT_TEXT,
     decide: () => decide,
     demoDiagnose: () => demoDiagnose,
@@ -62,9 +67,12 @@ var FX = (() => {
     faultById: () => faultById,
     faultsForItem: () => faultsForItem,
     itemById: () => itemById,
+    parsePrice: () => parsePrice,
+    pickPrice: () => pickPrice,
     preparePhoto: () => preparePhoto,
     prepareVideo: () => prepareVideo,
     repairLinks: () => repairLinks,
+    replaceLinks: () => replaceLinks,
     shoppingLinks: () => shoppingLinks
   });
 
@@ -144,6 +152,11 @@ var FX = (() => {
     dyson: { name: "\uB2E4\uC774\uC2A8 \uACE0\uAC1D\uC9C0\uC6D0", url: "https://www.dyson.co.kr/support" }
   };
   var E_WASTE_PICKUP = { label: "\uD3D0\uAC00\uC804 \uBB34\uC0C1 \uBC29\uBB38\uC218\uAC70 \uC608\uC57D", url: "https://www.15990903.or.kr", tel: "1599-0903" };
+  var CLOTHING_DONATION = [
+    { label: "\uC544\uB984\uB2E4\uC6B4\uAC00\uAC8C \uBB3C\uD488 \uAE30\uC99D (\uBC29\uBB38\uC218\uAC70 \uAC00\uB2A5)", url: "https://www.beautifulstore.org" },
+    { label: "\uAD7F\uC70C\uC2A4\uD1A0\uC5B4 \uBB3C\uD488 \uAE30\uC99D", url: "https://www.goodwillstore.org" },
+    { label: "\uC637\uCE94 \uD5CC\uC637 \uAE30\uBD80 (\uD0DD\uBC30\xB7\uBC29\uBB38\uC218\uAC70)", url: "https://www.otcan.org" }
+  ];
   var SHOP_QUERY = {
     earbuds: "\uC774\uC5B4\uD3F0 \uC218\uB9AC",
     kettle: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
@@ -153,7 +166,7 @@ var FX = (() => {
     padding: "\uC637 \uC218\uC120",
     jeans: "\uC637 \uC218\uC120",
     shirt: "\uC637 \uC218\uC120",
-    sneakers: "\uC2E0\uBC1C \uC218\uC120",
+    sneakers: "\uAD6C\uB450 \uC218\uC120",
     bag: "\uAC00\uBC29 \uC218\uC120"
   };
   function mapLinks(itemId) {
@@ -175,6 +188,19 @@ var FX = (() => {
     if (category === "clothing") return "local_shop";
     return "service_center";
   }
+  function replaceLinks(category) {
+    if (category === "appliance") return [E_WASTE_PICKUP];
+    const q = encodeURIComponent("\uB0B4 \uC8FC\uBCC0 \uC758\uB958\uC218\uAC70\uD568");
+    return [
+      ...CLOTHING_DONATION,
+      { label: `\uCE74\uCE74\uC624\uB9F5\uC5D0\uC11C "\uC758\uB958\uC218\uAC70\uD568" \uCC3E\uAE30`, url: `https://map.kakao.com/?q=${q}` },
+      { label: `\uB124\uC774\uBC84 \uC9C0\uB3C4\uC5D0\uC11C "\uC758\uB958\uC218\uAC70\uD568" \uCC3E\uAE30`, url: `https://map.naver.com/p/search/${q}` }
+    ];
+  }
+  var REPLACE_NOTE = {
+    appliance: "\uC4F0\uB358 \uAC00\uC804\uC740 \uBB34\uB8CC\uB85C \uAC00\uC838\uAC00\uC694.",
+    clothing: "\uBC84\uB9AC\uC9C0 \uB9D0\uACE0 \uAE30\uBD80\uD574 \uC8FC\uC138\uC694. \uAE68\uB057\uD558\uBA74 \uB2E4\uC2DC \uC785\uC744 \uBD84\uAED8 \uAC00\uACE0, \uAE30\uBD80\uAE08 \uC601\uC218\uC99D\uB3C4 \uBC1B\uC744 \uC218 \uC788\uC5B4\uC694. \uB9CE\uC774 \uB0A1\uC558\uC73C\uBA74 \uC758\uB958\uC218\uAC70\uD568\uC5D0 \uB123\uC5B4 \uC8FC\uC138\uC694."
+  };
   function repairLinks(route, brand, itemId, category) {
     if (route === "service_center" && category === "appliance" && brand !== "other") {
       const c = SERVICE_CENTERS[brand];
@@ -187,12 +213,13 @@ var FX = (() => {
   var VERDICT_TEXT = {
     diy: { title: "\uC9C1\uC811 \uACE0\uCCD0 \uBCF4\uC138\uC694", sub: "\uAC04\uB2E8\uD55C \uC190\uC9C8\uB85C \uD574\uACB0\uB420 \uAC00\uB2A5\uC131\uC774 \uB192\uC544\uC694." },
     repair: { title: "\uACE0\uCE58\uB294 \uAC8C \uC774\uB4DD\uC774\uC5D0\uC694", sub: "\uC218\uB9AC\uBE44\uAC00 \uC0C8 \uC81C\uD488 \uAC00\uACA9\uBCF4\uB2E4 \uD6E8\uC52C \uC801\uC5B4\uC694." },
-    replace: { title: "\uBC14\uAFB8\uB294 \uAC78 \uCD94\uCC9C\uD574\uC694", sub: "\uC624\uB798\uB41C \uC81C\uD488\uC774\uACE0 \uC218\uB9AC\uBE44 \uBD80\uB2F4\uC774 \uCEE4\uC694." },
+    replace: { title: "\uBC14\uAFB8\uB294 \uAC78 \uCD94\uCC9C\uD574\uC694", sub: "\uC0C8 \uC81C\uD488 \uAC12\uC5D0 \uBE44\uD574 \uC218\uB9AC\uBE44 \uBD80\uB2F4\uC774 \uCEE4\uC694." },
     consider: { title: "\uACE0\uBBFC\uD574 \uBCFC \uB9CC\uD574\uC694", sub: "\uC218\uB9AC\uC640 \uAD50\uCCB4 \uBE44\uC6A9\uC774 \uBE44\uC2B7\uD574\uC694. \uC544\uB798 \uBE44\uAD50\uB97C \uD655\uC778\uD558\uC138\uC694." }
   };
   function decide(v) {
     const newMid = (v.newPriceMin + v.newPriceMax) / 2;
     if (v.diy === "easy" && v.repairMax <= newMid * 0.2) return "diy";
+    if (v.repairMax >= newMid * 0.6) return "replace";
     if (v.age === "gt5" && v.repairMax >= newMid * 0.3) return "replace";
     if (v.repairMax <= newMid * 0.4) return "repair";
     return "consider";
@@ -391,9 +418,33 @@ var FX = (() => {
       unsure: top.length === 0,
       route: fallbackRoute(item.category, first.diy, !!first.safety),
       observation: audioSummary ? `\uB3D9\uC601\uC0C1 \uC18C\uB9AC \uBD84\uC11D: ${audioSummary}` : "",
+      productGuess: null,
+      priceGuess: null,
       mode: "demo"
     };
   }
+
+  // app/src/lib/price.ts
+  function parsePrice(raw) {
+    const s = raw.replace(/[\s,원]/g, "");
+    if (!s) return null;
+    const m = s.match(/^(?:(\d+(?:\.\d+)?)만)?(?:(\d+)천)?(\d+)?$/);
+    if (!m || !m[1] && !m[2] && !m[3]) return null;
+    const won = Math.round((m[1] ? parseFloat(m[1]) * 1e4 : 0) + (m[2] ? parseInt(m[2]) * 1e3 : 0) + (m[3] ? parseInt(m[3]) : 0));
+    return won >= 1e3 && won <= 1e8 ? won : null;
+  }
+  function pickPrice(table, userPrice, aiGuess) {
+    if (userPrice) return { min: userPrice, max: userPrice, source: "user" };
+    if (aiGuess && aiGuess.min > 0 && aiGuess.min <= aiGuess.max && aiGuess.min >= table.newPriceMin / 3 && aiGuess.max <= table.newPriceMax * 3) {
+      return { min: aiGuess.min, max: aiGuess.max, source: "ai" };
+    }
+    return { min: table.newPriceMin, max: table.newPriceMax, source: "table" };
+  }
+  var PRICE_SOURCE_TEXT = {
+    user: "\uC9C1\uC811 \uC801\uC5B4 \uC8FC\uC2E0 \uAC00\uACA9",
+    ai: "\uC81C\uD488 \uC774\uB984\uC73C\uB85C AI\uAC00 \uCD94\uC815\uD55C \uAC00\uACA9",
+    table: "\uAC19\uC740 \uC885\uB958 \uC81C\uD488 \uD3C9\uADE0 (\uC608\uC2DC\uAC12)"
+  };
   return __toCommonJS(entry_exports);
 })();
 
@@ -401,7 +452,7 @@ var FX = (() => {
 <script>
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose } = window.FX;
+const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -418,11 +469,17 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const link = (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>${l.tel ? ` · <a href="tel:${l.tel}">전화 ${l.tel}</a>` : ""}`;
 const linkList = (ls) => `<ul class="links">${ls.map((l) => `<li>${link(l)}</li>`).join("")}</ul>`;
 
-const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", result: null, voted: "", error: "" };
+const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", result: null, voted: "", error: "" };
 const main = document.getElementById("main");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", result: null, voted: "", error: "" });
+const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", productName: "", priceText: "", result: null, voted: "", error: "" });
 const n = (k) => (S.category === "appliance" ? k : k - 1);
+
+function priceNote() {
+  if (!S.priceText) return "";
+  const p = parsePrice(S.priceText);
+  return p ? `<p class="small">${p.toLocaleString()}원으로 계산할게요.</p>` : `<p class="warn">가격을 읽지 못했어요. "3만원"이나 "30000"처럼 적어 주세요.</p>`;
+}
 
 function render() {
   if (S.step === "home") {
@@ -444,7 +501,7 @@ function render() {
       ${S.category === "appliance" ? `<div class="section"><div class="step">2. 어느 회사 제품인가요?</div>
         <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join(" ")}</div></div>` : ""}
       <div class="section"><div class="step">${n(3)}. 사진이나 동영상을 올려 주세요</div>
-        <p class="small">이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요.</p>
+        <p class="small">${S.category === "clothing" ? "옷·신발·가방은 망가진 곳이 잘 보이게 사진 한 장이면 충분해요." : "이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요."}</p>
         <button class="drop" data-pick="1" ${S.preparing ? "disabled" : ""}>${S.preparing ? "동영상을 살펴보는 중이에요…" : m ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}</button>
         <input id="file" type="file" accept="image/*,video/*" hidden>
         ${m ? `<div class="preview">${m.kind === "video" ? `<video src="${m.previewUrl}" controls playsinline></video>` : `<img src="${m.previewUrl}" alt="올린 사진">`}
@@ -459,26 +516,37 @@ function render() {
       <div class="section"><div class="step">${n(5)}. 산 지 얼마나 됐나요?</div>
         <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join(" ")}</div>
       </div>
+      <div class="section"><div class="step">${n(6)}. 제품 이름과 산 가격 (선택, 건너뛰어도 돼요)</div>
+        <p class="small">AI가 사진에서 제품을 먼저 알아보려고 해요. 알고 계시면 적어 주세요. 가격을 적으면 그 가격으로 수리비와 비교해요.</p>
+        <label class="field">제품 이름·모델명<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="${S.category === "appliance" ? "예: 삼성 비스포크 제트 VS20A956" : "예: 나이키 에어포스 1"}"></label>
+        <label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
+        <div id="priceNote">${priceNote()}</div>
+      </div>
       ${S.error ? `<p class="warn">${esc(S.error)}</p>` : ""}
       <button class="btn btn-primary" id="run" ${S.itemId && !S.preparing && (S.media || S.symptom) ? "" : "disabled"}>진단하기</button>`;
   } else if (S.step === "loading") {
     main.innerHTML = `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`;
   } else {
     const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
-    const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: item.newPriceMin, newPriceMax: item.newPriceMax, age: S.age });
+    const price = pickPrice(item, parsePrice(S.priceText), r.priceGuess);
+    const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
     let next;
-    if (v === "replace") next = `<h2>바꾸신다면</h2><p>쓰던 가전은 무료로 가져가요.</p>${linkList([E_WASTE_PICKUP])}`;
+    if (v === "replace") next = `<h2>바꾸신다면</h2><p>${REPLACE_NOTE[item.category]}</p>${linkList(replaceLinks(item.category))}`;
     else if (r.route === "diy") next = `<h2>${ROUTE_TITLE.diy}</h2>
       ${top.supplies?.length ? `<p>이런 제품이 필요해요.</p><ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> — 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
-      <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 수리점에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
+      <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
     else next = `<h2>${ROUTE_TITLE[r.route]}</h2>${linkList(repairLinks(r.route, S.brand, item.id, item.category))}
       ${item.category === "appliance" && S.brand === "other" && r.route === "service_center" ? `<p class="small">제조사를 고르시면 그 회사 서비스센터 전화번호를 바로 알려 드려요.</p>` : ""}`;
     main.innerHTML = `<section class="verdict">
         <div class="label">${item.name} 진단 결과</div>
         <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
         <div class="compare"><div class="cell">예상 수리비: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
-        <div class="cell">새 제품 가격: <strong>${range(item.newPriceMin, item.newPriceMax)}</strong></div></div>
-        <p class="small">가격 기준: ${COST_SOURCE}, ${COST_DATE}</p></section>
+        <div class="cell">${price.source === "user" ? "산 가격" : "새 제품 가격"}: <strong>${range(price.min, price.max)}</strong></div></div>
+        <p class="small">제품 가격: ${PRICE_SOURCE_TEXT[price.source]} · 수리비: ${COST_SOURCE}, ${COST_DATE}</p></section>
+      <div class="section"><h2>어떤 제품인가요?</h2>
+        ${r.productGuess ? `<p>AI가 알아본 제품: <strong>${esc(r.productGuess)}</strong> (추정)</p>` : S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : `<p>이 프로토타입은 사진으로 제품을 알아보지 않아요. 실제 앱에서는 AI가 사진 속 로고·모양으로 제품을 먼저 알아봐요.</p>`}
+        <p class="small">틀렸거나 산 가격을 알면 고쳐서 다시 진단해 보세요. 더 정확해져요.</p>
+        <button class="btn btn-secondary" data-go="retry">제품 이름·가격 고쳐서 다시 진단</button></div>
       ${r.observation ? `<div class="section"><h2>분석 내용</h2><p>${esc(r.observation)}</p></div>` : ""}
       <div class="section">${next}</div>
       <div class="section"><h2>예상 원인</h2><ul class="list">${r.candidates.map((c) => {
@@ -509,6 +577,7 @@ main.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.go === "input") set({ step: "input" });
   else if (d.go === "restart") reset("input");
+  else if (d.go === "retry") set({ step: "input", result: null, voted: "" });
   else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
   else if (d.item) set({ itemId: d.item });
   else if (d.brand) set({ brand: d.brand });
@@ -522,6 +591,8 @@ main.addEventListener("click", (e) => {
   }
 });
 main.addEventListener("input", (e) => {
+  if (e.target.id === "productName") S.productName = e.target.value;
+  if (e.target.id === "priceText") { S.priceText = e.target.value; document.getElementById("priceNote").innerHTML = priceNote(); }
   if (e.target.id === "symptom") {
     S.symptom = e.target.value;
     const run = document.getElementById("run");

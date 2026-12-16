@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, type Category } from "@/data/faults";
-import { BRANDS, E_WASTE_PICKUP, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { BRANDS, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
 import { decide, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
 import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
+import { parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "@/lib/price";
 
 type Step = "home" | "input" | "loading" | "result";
 
@@ -55,6 +56,8 @@ export default function Home() {
   const [preparing, setPreparing] = useState(false);
   const [symptom, setSymptom] = useState("");
   const [age, setAge] = useState<AgeBand>("1to3");
+  const [productName, setProductName] = useState("");
+  const [priceText, setPriceText] = useState("");
   const [result, setResult] = useState<DiagnoseResult | null>(null);
   const [error, setError] = useState("");
   const [voted, setVoted] = useState("");
@@ -76,6 +79,8 @@ export default function Home() {
     setItemId("");
     setMedia(null);
     setSymptom("");
+    setProductName("");
+    setPriceText("");
     setResult(null);
     setError("");
     setVoted("");
@@ -93,6 +98,8 @@ export default function Home() {
     }
   }
 
+  const userPrice = parsePrice(priceText);
+
   async function run() {
     setStep("loading");
     setError("");
@@ -100,7 +107,7 @@ export default function Home() {
       const res = await fetch("/api/diagnose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId, symptom, age, brand, kind: media?.kind, media: media?.images ?? [], audioSummary: media?.audioSummary }),
+        body: JSON.stringify({ itemId, symptom, age, brand, productName, price: userPrice ?? undefined, kind: media?.kind, media: media?.images ?? [], audioSummary: media?.audioSummary }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
@@ -114,8 +121,9 @@ export default function Home() {
 
   const item = itemById(itemId);
   const top = result?.candidates[0] ? faultById(result.candidates[0].faultId) : undefined;
+  const price = item ? pickPrice(item, userPrice, result?.priceGuess) : null;
   const verdict: Verdict | null =
-    item && top ? decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: item.newPriceMin, newPriceMax: item.newPriceMax, age }) : null;
+    item && top && price ? decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
   const track = (label: string) => send("next_action", { itemId, verdict: verdict ?? "unsure", value: label });
 
   return (
@@ -169,7 +177,7 @@ export default function Home() {
 
             <div className="section">
               <div className="step">{category === "appliance" ? "3" : "2"}. 사진이나 동영상을 올려 주세요</div>
-              <p className="small">이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요.</p>
+              <p className="small">{category === "clothing" ? "옷·신발·가방은 망가진 곳이 잘 보이게 사진 한 장이면 충분해요." : "이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요."}</p>
               <button className="drop" onClick={() => fileRef.current?.click()} disabled={preparing}>
                 {preparing ? "동영상을 살펴보는 중이에요…" : media ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}
               </button>
@@ -208,6 +216,23 @@ export default function Home() {
               </div>
             </div>
 
+            <div className="section">
+              <div className="step">{category === "appliance" ? "6" : "5"}. 제품 이름과 산 가격 (선택, 건너뛰어도 돼요)</div>
+              <p className="small">AI가 사진에서 제품을 먼저 알아보려고 해요. 알고 계시면 적어 주세요. 가격을 적으면 그 가격으로 수리비와 비교해요.</p>
+              <label className="field">
+                제품 이름·모델명
+                <input type="text" maxLength={80} value={productName} onChange={(e) => setProductName(e.target.value)}
+                  placeholder={category === "appliance" ? "예: 삼성 비스포크 제트 VS20A956" : "예: 나이키 에어포스 1"} />
+              </label>
+              <label className="field">
+                산 가격
+                <input type="text" inputMode="numeric" maxLength={12} value={priceText} onChange={(e) => setPriceText(e.target.value)} placeholder="예: 3만원" />
+              </label>
+              {priceText && (userPrice
+                ? <p className="small">{userPrice.toLocaleString()}원으로 계산할게요.</p>
+                : <p className="warn">가격을 읽지 못했어요. "3만원"이나 "30000"처럼 적어 주세요.</p>)}
+            </div>
+
             {error && <p className="warn">{error}</p>}
             <button className="btn btn-primary" disabled={!itemId || preparing || (!media && !symptom)} onClick={run}>진단하기</button>
           </>
@@ -224,9 +249,9 @@ export default function Home() {
                 <p>{VERDICT_TEXT[verdict].sub}</p>
                 <div className="compare">
                   <div className="cell">예상 수리비: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
-                  <div className="cell">새 제품 가격: <strong>{range(item.newPriceMin, item.newPriceMax)}</strong></div>
+                  <div className="cell">{price!.source === "user" ? "산 가격" : "새 제품 가격"}: <strong>{range(price!.min, price!.max)}</strong></div>
                 </div>
-                <p className="small">가격 기준: {COST_SOURCE}, {COST_DATE}</p>
+                <p className="small">제품 가격: {PRICE_SOURCE_TEXT[price!.source]} · 수리비: {COST_SOURCE}, {COST_DATE}</p>
               </section>
             ) : (
               <section className="verdict">
@@ -234,6 +259,19 @@ export default function Home() {
                 <p>사진이나 동영상만으로는 원인을 찾기 어려워요. 서비스센터 점검을 권해요.</p>
               </section>
             )}
+
+            <div className="section">
+              <h2>어떤 제품인가요?</h2>
+              {result.productGuess ? (
+                <p>AI가 알아본 제품: <strong>{result.productGuess}</strong> (추정)</p>
+              ) : productName ? (
+                <p>적어 주신 제품: <strong>{productName}</strong></p>
+              ) : (
+                <p>{result.mode === "ai" ? "사진만으로는 어떤 제품인지 알아보지 못했어요." : "데모 모드에서는 사진으로 제품을 알아보지 않아요."}</p>
+              )}
+              <p className="small">틀렸거나 산 가격을 알면 고쳐서 다시 진단해 보세요. 더 정확해져요.</p>
+              <button className="btn btn-secondary" onClick={() => { setResult(null); setVoted(""); setStep("input"); }}>제품 이름·가격 고쳐서 다시 진단</button>
+            </div>
 
             {result.observation && (
               <div className="section">
@@ -246,8 +284,8 @@ export default function Home() {
               <h2>{verdict === "replace" ? "바꾸신다면" : ROUTE_TITLE[result.route]}</h2>
               {verdict === "replace" ? (
                 <>
-                  <p>쓰던 가전은 무료로 가져가요.</p>
-                  <LinkList links={[E_WASTE_PICKUP]} onClick={track} />
+                  <p>{REPLACE_NOTE[item.category]}</p>
+                  <LinkList links={replaceLinks(item.category)} onClick={track} />
                 </>
               ) : result.route === "diy" && top ? (
                 <>
@@ -264,7 +302,7 @@ export default function Home() {
                     </>
                   ) : null}
                   <p>방법: {top.check}</p>
-                  <p className="small">직접 하기 어려우면 근처 수리점에 맡기세요.</p>
+                  <p className="small">직접 하기 어려우면 근처 {item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>
                   <LinkList links={repairLinks("local_shop", brand, item.id, item.category)} onClick={track} />
                 </>
               ) : (

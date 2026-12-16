@@ -22,6 +22,13 @@ export const SERVICE_CENTERS: Record<Exclude<Brand, "other">, { name: string; ur
 
 export const E_WASTE_PICKUP = { label: "폐가전 무상 방문수거 예약", url: "https://www.15990903.or.kr", tel: "1599-0903" };
 
+// 옷·신발·가방을 바꿀 때: 버리지 말고 기부하거나 의류수거함으로
+export const CLOTHING_DONATION: Link[] = [
+  { label: "아름다운가게 물품 기증 (방문수거 가능)", url: "https://www.beautifulstore.org" },
+  { label: "굿윌스토어 물품 기증", url: "https://www.goodwillstore.org" },
+  { label: "옷캔 헌옷 기부 (택배·방문수거)", url: "https://www.otcan.org" },
+];
+
 const SHOP_QUERY: Record<string, string> = {
   earbuds: "이어폰 수리",
   kettle: "소형가전 수리",
@@ -31,7 +38,7 @@ const SHOP_QUERY: Record<string, string> = {
   padding: "옷 수선",
   jeans: "옷 수선",
   shirt: "옷 수선",
-  sneakers: "신발 수선",
+  sneakers: "구두 수선",
   bag: "가방 수선",
 };
 
@@ -63,6 +70,22 @@ export function fallbackRoute(category: Category, diy: string, hasSafety: boolea
   if (category === "clothing") return "local_shop";
   return "service_center";
 }
+
+// 바꾸기 결론일 때 연결처: 가전은 폐가전 수거, 옷·신발·가방은 기부·의류수거함
+export function replaceLinks(category: Category): Link[] {
+  if (category === "appliance") return [E_WASTE_PICKUP];
+  const q = encodeURIComponent("내 주변 의류수거함");
+  return [
+    ...CLOTHING_DONATION,
+    { label: `카카오맵에서 "의류수거함" 찾기`, url: `https://map.kakao.com/?q=${q}` },
+    { label: `네이버 지도에서 "의류수거함" 찾기`, url: `https://map.naver.com/p/search/${q}` },
+  ];
+}
+
+export const REPLACE_NOTE: Record<Category, string> = {
+  appliance: "쓰던 가전은 무료로 가져가요.",
+  clothing: "버리지 말고 기부해 주세요. 깨끗하면 다시 입을 분께 가고, 기부금 영수증도 받을 수 있어요. 많이 낡았으면 의류수거함에 넣어 주세요.",
+};
 
 export function repairLinks(route: RepairRoute, brand: Brand, itemId: string, category: Category): Link[] {
   if (route === "service_center" && category === "appliance" && brand !== "other") {

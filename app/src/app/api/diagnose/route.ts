@@ -30,6 +30,7 @@ export async function POST(req: Request) {
       symptom: String(body.symptom ?? "").slice(0, 300),
       media,
       audioSummary: typeof body.audioSummary === "string" ? body.audioSummary.slice(0, 400) : undefined,
+      productName: typeof body.productName === "string" && body.productName.trim() ? body.productName.trim().slice(0, 80) : undefined,
     });
     // 사진·동영상과 증상 원문은 저장하지 않음
     await logEvent("diagnose", {
@@ -41,6 +42,9 @@ export async function POST(req: Request) {
       brand: typeof body.brand === "string" ? body.brand : null,
       mode: result.mode,
       age_band: body.age ?? null,
+      product_name_given: typeof body.productName === "string" && body.productName.trim() !== "",
+      price_given: typeof body.price === "number",
+      product_recognized: result.productGuess !== null,
       prompt_version: PROMPT_VERSION,
       latency_ms: Date.now() - started,
     });
