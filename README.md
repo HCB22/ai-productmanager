@@ -44,6 +44,7 @@ AI 프로덕트 매니저 과정 15일 팀 프로젝트 (2026.12.15 ~ 2027.01.06
 | 문제 정의서 | `docs/01_problem-definition.md` | 🟡 초안 |
 | PRD | `docs/02_PRD.md` | 🟡 초안 |
 | 성공 지표 | `docs/03_metrics.md` | ⬜ |
+| 경쟁 서비스 분석 | `docs/04_competitor-analysis.md` | 🟡 초안 |
 | 수리비 시세·고장 유형 데이터 | `data/` | ⬜ |
 | 프롬프트 기록표 | `prompts/prompt-log.md` | ⬜ |
 | 동작하는 MVP | `app/` | 🟡 P0 구현 (데모 모드) |
