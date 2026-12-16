@@ -54,7 +54,7 @@ AI 프로덕트 매니저 과정 15일 팀 프로젝트 (2026.12.15 ~ 2027.01.06
 | 산출물 | 위치 | 상태 |
 |------|------|:---:|
 | 문제 정의서 | `docs/01_problem-definition.md` | 🟡 v0.4 (문서 간 정리·실제 인터뷰 계획) |
-| PRD | `docs/02_PRD.md` | 🟡 v0.2 (동영상·수리처 연결) |
+| PRD | `docs/02_PRD.md` | 🟡 v0.3 (자녀에게 보내기·소유 형태·견적 확인) |
 | 성공 지표 | `docs/03_metrics.md` | 🟡 초안 (North Star·이벤트 설계) |
 | 가설 우선순위 | `docs/05_assumptions.md` | 🟡 초안 |
 | 경쟁 서비스 분석 | `docs/04_competitor-analysis.md` | 🟡 초안 |
