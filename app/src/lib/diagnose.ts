@@ -1,9 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { faultsForItem, itemById, type FaultType } from "../data/faults";
+import { faultById, faultsForItem, itemById, type FaultType } from "../data/faults";
+import { fallbackRoute, type RepairRoute } from "../data/repair-links";
 
-export const PROMPT_VERSION = "v1";
+export const PROMPT_VERSION = "v2";
 export const MODEL = "claude-opus-5-5";
 
 export interface Candidate {
@@ -15,97 +16,116 @@ export interface Candidate {
 export interface DiagnoseResult {
   candidates: Candidate[];
   unsure: boolean;
+  route: RepairRoute;
+  observation: string; // AI가 사진·동영상·소리에서 본 것 (쉬운 말 한두 문장)
   mode: "ai" | "demo";
 }
 
+export interface MediaInput {
+  data: string;
+  type: "image/jpeg" | "image/png";
+  label: string;
+}
+
 const ResultSchema = z.object({
+  observation: z.string(),
   candidates: z
-    .array(
-      z.object({
-        faultId: z.string(),
-        likelihood: z.enum(["high", "medium", "low"]),
-        reason: z.string(),
-      }),
-    )
+    .array(z.object({ faultId: z.string(), likelihood: z.enum(["high", "medium", "low"]), reason: z.string() }))
     .max(3),
   unsure: z.boolean(),
+  route: z.enum(["service_center", "local_shop", "diy"]),
 });
 
-const SYSTEM = `당신은 고장 난 물건의 원인을 추정하는 수리 상담 도우미입니다.
-- 사용자가 보낸 사진과 증상을 보고, 주어진 "고장 유형 목록"에서만 가능성이 높은 원인을 최대 3개 고릅니다.
-- 목록에 없는 원인, 가격, 수리 방법을 지어내지 않습니다.
-- 사진이 해당 물건이 아니거나 판단 근거가 부족하면 candidates를 비우고 unsure를 true로 합니다.
-- reason은 쉬운 한국어 한 문장으로, 사진이나 증상에서 본 근거를 씁니다. 확정 진단처럼 말하지 않습니다.
-- likelihood는 high, medium, low 중 하나이며 가능성이 높은 순서로 정렬합니다.`;
+const SYSTEM = `당신은 혼자 사는 어르신도 이해할 수 있게 고장 난 물건의 원인을 추정하는 수리 상담 도우미입니다.
+- 사진, 또는 동영상에서 뽑은 장면들과 소리 스펙트로그램·소리 수치, 그리고 증상 설명을 봅니다.
+- 소리 스펙트로그램은 가로가 시간, 세로가 소리 높이(아래가 낮은 소리, 위가 8kHz), 밝을수록 큰 소리입니다. 일정한 간격의 세로 줄무늬는 덜컹거림·두드림, 가로로 긴 밝은 줄은 윙·끼익 같은 지속음입니다.
+- 주어진 "고장 유형 목록"에서만 가능성 높은 원인을 최대 3개 고릅니다. 목록에 없는 원인, 가격, 주소, 전화번호를 지어내지 않습니다.
+- 사진·동영상이 해당 물건이 아니거나 근거가 부족하면 candidates를 비우고 unsure를 true로 합니다.
+- observation: 사진·장면·소리에서 실제로 본 것과 들은 것을 쉬운 한국어 한두 문장으로 씁니다. 전문 용어는 피합니다.
+- reason: 각 원인을 고른 근거를 쉬운 한국어 한 문장으로 씁니다. 확정 진단처럼 말하지 않습니다.
+- route: 가장 알맞은 수리처를 고릅니다. 감전·화재 위험, 내부 분해, 보증 수리가 필요하면 service_center, 동네 수리점·수선집이 알맞으면 local_shop, 안전하고 쉽게 직접 고칠 수 있으면 diy.`;
 
 function faultList(faults: FaultType[]) {
-  return faults.map((f) => `- ${f.id}: ${f.name} (대표 증상: ${f.symptoms.join(", ")})`).join("\n");
+  return faults
+    .map((f) => `- ${f.id}: ${f.name} (대표 증상: ${f.symptoms.join(", ")}; 직접 수리: ${f.diy}${f.safety ? "; 위험: 전문가만" : ""})`)
+    .join("\n");
 }
 
 export async function diagnose(input: {
   itemId: string;
   symptom: string;
-  imageBase64?: string;
-  imageType?: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  media: MediaInput[];
+  audioSummary?: string;
 }): Promise<DiagnoseResult> {
   const item = itemById(input.itemId);
   if (!item) throw new Error("unknown item");
   const faults = faultsForItem(item.id);
 
-  if (!process.env.ANTHROPIC_API_KEY || !input.imageBase64) {
-    return demoDiagnose(faults, input.symptom);
+  if (!process.env.ANTHROPIC_API_KEY || input.media.length === 0) {
+    return demoDiagnose(faults, input.symptom, input.audioSummary);
   }
 
-  const client = new Anthropic();
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
-    {
-      type: "image",
-      source: { type: "base64", media_type: input.imageType ?? "image/jpeg", data: input.imageBase64 },
-    },
-    {
-      type: "text",
-      text: `물건: ${item.name}\n증상: ${input.symptom || "(입력 없음)"}\n\n고장 유형 목록:\n${faultList(faults)}`,
-    },
-  ];
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  for (const m of input.media) {
+    content.push({ type: "text", text: m.label });
+    content.push({ type: "image", source: { type: "base64", media_type: m.type, data: m.data } });
+  }
+  content.push({
+    type: "text",
+    text: [
+      `물건: ${item.name}`,
+      `증상: ${input.symptom || "(입력 없음)"}`,
+      input.audioSummary ? `소리 수치: ${input.audioSummary}` : "",
+      `\n고장 유형 목록:\n${faultList(faults)}`,
+    ].filter(Boolean).join("\n"),
+  });
 
+  const client = new Anthropic();
   const res = await client.beta.messages.parse({
     model: MODEL,
-    max_tokens: 4000,
+    max_tokens: 6000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(ResultSchema) },
+    output_config: { effort: "medium", format: betaZodOutputFormat(ResultSchema) },
     system: SYSTEM,
     messages: [{ role: "user", content }],
   });
 
-  if (res.stop_reason === "refusal" || !res.parsed_output) {
-    return { candidates: [], unsure: true, mode: "ai" };
+  const out = res.parsed_output;
+  if (res.stop_reason === "refusal" || !out) {
+    return { candidates: [], unsure: true, route: "service_center", observation: "", mode: "ai" };
   }
   const valid = new Set(faults.map((f) => f.id));
-  const candidates = res.parsed_output.candidates.filter((c) => valid.has(c.faultId));
-  return { candidates, unsure: res.parsed_output.unsure || candidates.length === 0, mode: "ai" };
+  const candidates = out.candidates.filter((c) => valid.has(c.faultId));
+  const top = candidates[0] ? faultById(candidates[0].faultId) : undefined;
+  // 위험한 고장인데 diy를 고르면 서비스센터로 바꿈 (안전 우선)
+  let route = out.route;
+  if (top && route === "diy" && (top.safety || top.diy === "pro")) route = fallbackRoute(item.category, top.diy, !!top.safety);
+  return { candidates, unsure: out.unsure || candidates.length === 0, route, observation: out.observation, mode: "ai" };
 }
 
 // API 키가 없을 때: 증상 키워드로 고장 유형을 고르는 데모 모드
-export function demoDiagnose(faults: FaultType[], symptom: string): DiagnoseResult {
+export function demoDiagnose(faults: FaultType[], symptom: string, audioSummary?: string): DiagnoseResult {
   const text = symptom.replace(/\s/g, "");
   const scored = faults
     .map((f) => {
-      const matched = f.symptoms.filter((s) =>
-        s.split(" ").some((w) => w.length >= 2 && text.includes(w)),
-      );
+      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w)));
       return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
     })
     .sort((a, b) => b.hits - a.hits);
   const top = scored.filter((s) => s.hits > 0).slice(0, 3);
   const picked = top.length ? top : scored.slice(0, 2);
+  const first = picked[0].f;
+  const item = itemById(first.itemId)!;
   return {
     candidates: picked.map((s, i) => ({
       faultId: s.f.id,
       likelihood: top.length ? (i === 0 ? "high" : "medium") : "low",
-      reason: top.length ? `입력한 증상이 \u2018${s.matched}\u2019 증상과 비슷해요.` : "증상 정보가 적어 흔한 원인을 보여 드려요.",
+      reason: top.length ? `입력한 증상이 ‘${s.matched}’ 증상과 비슷해요.` : "증상 정보가 적어 흔한 원인을 보여 드려요.",
     })),
     unsure: top.length === 0,
+    route: fallbackRoute(item.category, first.diy, !!first.safety),
+    observation: audioSummary ? `동영상 소리 분석: ${audioSummary}` : "",
     mode: "demo",
   };
 }

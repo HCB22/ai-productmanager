@@ -4,3 +4,4 @@
 .drop img { max-width: 100%; }
 .easy { font-size: 1.3em; }
 .easy button { font-size: 1em; padding: 0.5em 1em; }
+.preview video, .preview img { max-width: 100%; max-height: 320px; }
