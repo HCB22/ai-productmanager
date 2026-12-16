@@ -53,9 +53,10 @@ AI 프로덕트 매니저 과정 15일 팀 프로젝트 (2026.12.15 ~ 2027.01.06
 ## 📦 산출물 체크리스트
 | 산출물 | 위치 | 상태 |
 |------|------|:---:|
-| 문제 정의서 | `docs/01_problem-definition.md` | 🟡 v0.2 (시니어 페르소나 추가) |
+| 문제 정의서 | `docs/01_problem-definition.md` | 🟡 v0.3 (문제 문장·5 Why·시장 규모) |
 | PRD | `docs/02_PRD.md` | 🟡 v0.2 (동영상·수리처 연결) |
-| 성공 지표 | `docs/03_metrics.md` | ⬜ |
+| 성공 지표 | `docs/03_metrics.md` | 🟡 초안 (North Star·이벤트 설계) |
+| 가설 우선순위 | `docs/05_assumptions.md` | 🟡 초안 |
 | 경쟁 서비스 분석 | `docs/04_competitor-analysis.md` | 🟡 초안 |
 | 수리비 시세·고장 유형 데이터 | `data/` | ⬜ |
 | 프롬프트 기록표 | `prompts/prompt-log.md` | ⬜ |
@@ -72,3 +73,9 @@ AI 프로덕트 매니저 과정 15일 팀 프로젝트 (2026.12.15 ~ 2027.01.06
 - AI 진단 결과는 참고용 추정이며 실제 고장 원인과 다를 수 있습니다. 전기·가스 제품은 반드시 전문가 점검을 받으세요.
 - 서비스센터 주소·전화번호, 쇼핑 검색어는 `app/src/data/repair-links.ts`에 있고, 발표 전에 팀이 공식 정보로 다시 확인해야 합니다.
 - 수리비·가격은 아직 검수 전 예시값입니다.
+
+## 🧰 참고한 PM 스킬
+문서 작성 방법만 참고했고, 내용은 우리 서비스에 맞게 새로 썼어요. 각 문서 맨 위에 어떤 스킬을 썼는지 적어 두었어요.
+- [phuryn/pm-skills](https://github.com/phuryn/pm-skills) (MIT): north-star-metric, metrics-dashboard, prioritize-assumptions, market-sizing
+- [product-on-purpose/pm-skills](https://github.com/product-on-purpose/pm-skills) (Apache-2.0): measure-instrumentation-spec
+- [deanpeters/Product-Manager-Skills](https://github.com/deanpeters/Product-Manager-Skills) (CC BY-NC-SA 4.0): problem-statement
