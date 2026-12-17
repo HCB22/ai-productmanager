@@ -337,7 +337,7 @@ export default function Home() {
       <main>
         {step === "home" && (
           <section className="hero">
-            <h1>고칠까, 버릴까?</h1>
+            <h1>고칠지도</h1>
             <p>고장 난 물건을 사진이나 동영상으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
             <button className="btn btn-primary" onClick={() => setStep("input")}>진단 시작하기</button>
             <p className="small">지금은 소형 가전과 옷·신발·가방을 진단할 수 있어요.</p>
