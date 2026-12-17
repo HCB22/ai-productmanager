@@ -158,7 +158,7 @@ footer .wrap{padding:0;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content
     <h1>고장 난 물건,<br>사진 한 장으로<br>답을 드려요.</h1>
     <p class="lead">무엇이 고장 났는지, 고치면 얼마인지, 직접 해도 안전한지 AI가 쉬운 말로 알려 드려요. 맡겨야 하면 서비스센터 연결까지 도와 드려요.</p>
     <div class="cta">
-      <a class="btn" href="./diagnose/?start=1"><span class="dot"></span>진단 시작하기</a>
+      <a class="btn" href="./diagnose/"><span class="dot"></span>진단 시작하기</a>
       <a class="btn ghost" href="#how">어떻게 쓰나요?</a>
     </div>
   </div>
@@ -232,7 +232,7 @@ footer .wrap{padding:0;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content
   <div class="wrap">
     <h2 id="h-how">이렇게 써요. 세 번이면 끝나요.</h2>
     <ol class="steps" id="steps" style="padding:0;margin-bottom:0"></ol>
-    <a class="btn go" href="./diagnose/?start=1"><span class="dot"></span>지금 사진 올려 보기</a>
+    <a class="btn go" href="./diagnose/"><span class="dot"></span>지금 사진 올려 보기</a>
   </div>
 </section>
 
@@ -291,7 +291,7 @@ footer .wrap{padding:0;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content
 <section class="band end" aria-labelledby="h-end">
   <div class="wrap">
     <h2 id="h-end">버리기 전에, 한 번만 물어보세요.</h2>
-    <a class="btn" href="./diagnose/?start=1">진단 시작하기</a>
+    <a class="btn" href="./diagnose/">진단 시작하기</a>
     <p>지금은 시범판이에요. 소형 가전과 옷·신발·가방을 진단할 수 있어요.</p>
   </div>
 </section>
@@ -311,8 +311,8 @@ const ico={
 const steps=[["cam","사진을 찍어요","고장 난 물건을 찍고, 어떻게 이상한지 고르기만 하세요. 소리가 이상하면 동영상도 돼요."],["ai","AI가 알려 드려요","고장 원인과 가능성, 수리비와 새 제품 값을 나란히 보여 드려요. 고칠지 바꿀지도 알려 드려요."],["fix","고치거나 맡겨요","쉬운 고장은 고치는 방법과 필요한 물건을, 어려운 고장은 서비스센터나 동네 수리점을 알려 드려요."]];
 $("steps").innerHTML=steps.map(([i,t,d],k)=>`<li>${ico[i]}<span class="n">${k+1}<small>단계</small></span><h3>${t}</h3><p>${d}</p></li>`).join("");
 
-const stopList=[["탄 냄새·연기",true,"바로 플러그를 뽑으세요. 다시 켜지 마세요."],["물에 젖은 전기 제품",true,"완전히 말라도 속은 위험할 수 있어요. 전문가에게 맡기세요."],["전자레인지 속",true,"전원을 꺼도 높은 전기가 남아 있어요. 절대 열지 마세요."],["전선이 벗겨짐",false,"쓰지 말고 서비스센터로 보내세요. 테이프로 감지 마세요."]];
-$("stop").innerHTML=stopList.map(([t,h,d])=>`<div class="${h?"hot":""}"><b>${t}</b><span>${d}</span></div>`).join("");
+const stop=[["탄 냄새·연기",true,"바로 플러그를 뽑으세요. 다시 켜지 마세요."],["물에 젖은 전기 제품",true,"완전히 말라도 속은 위험할 수 있어요. 전문가에게 맡기세요."],["전자레인지 속",true,"전원을 꺼도 높은 전기가 남아 있어요. 절대 열지 마세요."],["전선이 벗겨짐",false,"쓰지 말고 서비스센터로 보내세요. 테이프로 감지 마세요."]];
+$("stop").innerHTML=stop.map(([t,h,d])=>`<div class="${h?"hot":""}"><b>${t}</b><span>${d}</span></div>`).join("");
 
 const order=["제조사 공식 서비스센터","제품 라벨의 제조원·수입원","산 곳(쇼핑몰·매장)","근처 수리점·수선집","그래도 안 되면 1372 소비자상담센터"];
 $("order").innerHTML=order.map((t,k)=>`<li><span>${k+1}순위</span>${t}</li>`).join("");
@@ -320,7 +320,7 @@ $("order").innerHTML=order.map((t,k)=>`<li><span>${k+1}순위</span>${t}</li>`).
 const who=[["지금","혼자 사는 분","물어볼 사람 없이 고장을 만났을 때, 옆에서 알려 주는 친구가 돼요."],["지금","어르신","큰 글씨와 소리로, 자녀에게 묻지 않아도 혼자 해결할 수 있게 도와요."],["계획","동네 수리점","가까운 수리점·수선집과 이어 드리는 제휴를 준비하고 있어요."],["계획","지자체","주민센터 수리 지원, 폐가전 무상 수거와 함께하는 방법을 찾고 있어요."]];
 $("who").innerHTML=who.map(([a,t,d])=>`<div><span class="tagp">${a}</span><h3>${t}</h3><p>${d}</p></div>`).join("");
 
-const qa=[["어떤 물건을 진단할 수 있나요?","지금은 휴대폰·전기밥솥·전기장판·선풍기·가습기·에어프라이어·전기포트·전자레인지·드라이기·무선 청소기·무선 이어폰 같은 가전과 패딩·바지·셔츠·운동화·구두·가방을 진단해요. 하나씩 늘려 갈 거예요."],["AI 진단은 꼭 맞나요?","아니요, 사진으로 보는 추정이에요. 그래서 ‘가능성 높음·보통·낮음’으로 알려 드리고, 확인하는 방법도 함께 알려 드려요."],["고칠 수 없으면 어떻게 하나요?","가전은 폐가전 무상 방문수거(1599-0903)를, 옷은 기부처와 의류수거함을 알려 드려요."],["전화 걸기가 어려워요.","서비스센터에 보여 줄 증상 요약을 만들어 드려요. 문자로 보내거나 화면을 보여 주기만 해도 돼요."]];
+const qa=[["어떤 물건을 진단할 수 있나요?","지금은 전기포트·전자레인지·드라이기·무선 청소기·무선 이어폰 같은 작은 가전과 패딩·바지·셔츠·운동화·가방을 진단해요. 하나씩 늘려 갈 거예요."],["AI 진단은 꼭 맞나요?","아니요, 사진으로 보는 추정이에요. 그래서 ‘가능성 높음·보통·낮음’으로 알려 드리고, 확인하는 방법도 함께 알려 드려요."],["고칠 수 없으면 어떻게 하나요?","가전은 폐가전 무상 방문수거(1599-0903)를, 옷은 기부처와 의류수거함을 알려 드려요."],["전화 걸기가 어려워요.","서비스센터에 보여 줄 증상 요약을 만들어 드려요. 문자로 보내거나 화면을 보여 주기만 해도 돼요."]];
 $("qa").innerHTML=qa.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join("");
 
 const root=document.documentElement,sz=$("size");

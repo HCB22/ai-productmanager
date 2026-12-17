@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>고칠까 버릴까 진단</title>
+<title>고칠지도 진단</title>
 <meta name="claude:search" content="고장 난 소형 가전을 세 단계(물건 고르기, 촬영 도우미로 사진 찍기, 증상 고르기나 말하기)로 진단하는 시니어용 화면. 결과는 추천 하나를 크게 보여 주고, 전화할 때 보여 줄 큰 글씨 요약, 가족에게 보내기, 결과 읽어 주기, 지난 진단 다시 보기를 제공한다. 종이색과 먹색의 큰 버튼 디자인.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
@@ -180,17 +180,20 @@ main{max-width:920px}
 .pl-b .btn{min-height:60px;padding:0 12px}.pl-b .btn::before{display:none}
 .near .big+.big{margin-top:10px}
 #dong{font-size:max(16px,1em)}
+.cats{grid-template-columns:minmax(0,1fr)!important}
+.cats .cat{min-height:130px;flex-direction:column;gap:4px;font-size:1.25em}
+.cats .cat .small{font-weight:400;margin:0;font-size:.7em}
 
 </style>
 </head>
 <body>
 <div id="root">
   <nav class="nav">
-    <button class="brand" id="brand">고칠까 버릴까</button>
+    <button class="brand" id="brand">고칠지도</button>
     <button class="toggle" id="easyBtn" aria-pressed="true">글씨 작게</button>
   </nav>
   <main id="main"></main>
-  <footer>고칠까 버릴까 · AI 프로덕트 매니저 과정 팀 프로젝트 · HTML 프로토타입</footer>
+  <footer>고칠지도 · AI 프로덕트 매니저 과정 팀 프로젝트 · HTML 프로토타입</footer>
 </div>
 <div id="callView" hidden></div>
 <script src="config.js"></script>
@@ -994,14 +997,18 @@ var FX = (() => {
 // 진단 화면 미리보기 (서버 없음, 데모 진단). FX = entry.ts 번들
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
-const HINTS = ["전원이 안 켜져요", "이상한 소리가 나요", "금방 꺼져요", "소리가 안 나요", "안 데워져요", "잘 모르겠어요"];
+const HINTS = {
+  appliance: ["전원이 안 켜져요", "이상한 소리가 나요", "금방 꺼져요", "소리가 안 나요", "안 데워져요", "잘 모르겠어요"],
+  clothing: ["지퍼가 고장 났어요", "구멍이 났어요·찢어졌어요", "단추가 떨어졌어요", "밑창·굽이 떨어졌어요", "끈·손잡이가 끊어졌어요", "잘 모르겠어요"],
+};
+const CAT_ICON = { appliance: "🔌", clothing: "👕" };
 const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" };
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점에 맡기세요", diy: "직접 고쳐 볼 수 있어요" };
-const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹" };
+const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", smartphone: "📱", rice_cooker: "🍚", fan: "🌀", airfryer: "🍟", heating_pad: "🛏️", humidifier: "💧", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", dress_shoes: "👞", bag: "👜" };
 // 촬영 도우미: 라벨(명판)이 보통 있는 곳. pos = 그림에서 라벨을 그릴 자리
 const LABEL_SPOT = {
   kettle: { where: "포트를 뒤집은 바닥", pos: "bottom" },
@@ -1103,11 +1110,11 @@ function nearView(q, fallback) {
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-const S = { step: "home", itemId: "", brand: "other", media: null, labelPhoto: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false, listening: false, micOff: !SR, shareMsg: "", shareFallback: "" };
+const S = { step: "home", category: "", itemId: "", brand: "other", media: null, labelPhoto: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false, listening: false, micOff: !SR, shareMsg: "", shareFallback: "" };
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "" };
+const fresh = { category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "" };
 
 // 지난 진단: 이 기기에만 저장 (사진·동영상은 저장하지 않음)
 const KEY = "fot-history";
@@ -1145,30 +1152,33 @@ function priceNote() {
 function homeView() {
   const h = loadHist();
   return `<section class="hero">
-      <h1>고칠까, 버릴까?</h1>
+      <h1>고칠지도</h1>
       <p>고장 난 물건을 사진으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
       <button class="btn btn-primary big" data-go="s1">진단 시작하기</button>
-      <p class="small">세 단계면 끝나요. 지금은 작은 가전제품을 진단할 수 있어요.</p></section>
+      <p class="small">세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(itemById(x.itemId)?.name ?? "")}</strong><span>${esc(x.title)}</span></button></li>`).join("")}</ul>
       <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">기록은 이 기기에만 남아요. 사진은 저장하지 않아요.</p></section>` : ""}`;
 }
 
 function s1View() {
-  return `${progress(1, "무엇이 고장 났나요?")}
-    <div class="grid items">${ITEMS.filter((i) => i.category === "appliance").map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true" class="ico">${ITEM_ICON[i.id] ?? ""}</span>${i.name}</button>`).join("")}</div>
-    <div class="section"><div class="step">어느 회사 제품인가요?</div>
-      <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join("")}</div></div>
+  if (!S.category) return `${progress(1, "무엇이 고장 났나요?")}
+    <div class="grid cats">${[["appliance", "가전제품", "밥솥·전자레인지·청소기 등"], ["clothing", "옷·가방·신발", "지퍼·단추·밑창·끈 등"]].map(([id, t, d]) => `<button class="chip cat" data-cat="${id}"><span aria-hidden="true" class="ico">${CAT_ICON[id]}</span><strong>${t}</strong><span class="small">${d}</span></button>`).join("")}</div>`;
+  const app = S.category === "appliance";
+  return `${progress(1, app ? "어떤 가전제품인가요?" : "어떤 물건인가요?")}
+    <div class="grid items">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true" class="ico">${ITEM_ICON[i.id] ?? ""}</span>${i.name}</button>`).join("")}</div>
+    ${app ? `<div class="section"><div class="step">어느 회사 제품인가요?</div>
+      <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join("")}</div></div>` : ""}
     <button class="btn btn-primary big next" data-go="s2" ${S.itemId ? "" : "disabled"}>다음</button>`;
 }
 
 function s2View() {
   const m = S.media;
   return `${progress(2, "고장 난 곳을 찍어 주세요")}
-    <p class="small">물건이 네모 칸 안에 다 들어오게, 밝은 곳에서 찍어 주세요.</p>
+    <p class="small">${S.category === "clothing" ? "망가진 곳이 잘 보이게 가까이, 밝은 곳에서 찍어 주세요." : "물건이 네모 칸 안에 다 들어오게, 밝은 곳에서 찍어 주세요."}</p>
     ${m ? shot(m, "올린 사진") : ""}
     <button class="drop framed-drop" data-pick="file" ${S.preparing ? "disabled" : ""}>${S.preparing ? "살펴보는 중이에요…" : m ? "다시 찍기" : "사진 찍기"}</button>
     <input id="file" type="file" accept="image/*" capture="environment" hidden>
-    <div class="section"><div class="step">라벨 사진 (선택)</div>
+    ${S.category !== "appliance" ? "" : `<div class="section"><div class="step">라벨 사진 (선택)</div>
       ${labelGuide(S.itemId)}
       ${S.labelPhoto ? shot(S.labelPhoto, "올린 라벨 사진") : ""}
       <button class="btn btn-secondary big" data-pick="labelFile">${S.labelPhoto ? "라벨 다시 찍기" : "라벨 찍기"}</button>
@@ -1176,7 +1186,7 @@ function s2View() {
     <details class="section"><summary>더 정확하게: 소리 동영상 올리기</summary>
       <p class="small">이상한 소리가 나면 소리가 들리게 30초 안으로 찍어 주세요.</p>
       <button class="btn btn-secondary big" data-pick="videoFile">동영상 고르기</button>
-      <input id="videoFile" type="file" accept="video/*" hidden></details>
+      <input id="videoFile" type="file" accept="video/*" hidden></details>`}
     <p class="small">사진·동영상은 이 기기 안에서만 분석하고 어디에도 보내지 않아요.</p>
     ${S.error ? `<p class="warn">${esc(S.error)}</p>` : ""}
     <button class="btn btn-primary big next" data-go="s3" ${S.preparing ? "disabled" : ""}>${m ? "다음" : "사진 없이 다음"}</button>`;
@@ -1184,18 +1194,18 @@ function s2View() {
 
 function s3View() {
   return `${progress(3, "어떻게 고장 났나요?")}
-    <div class="chips">${HINTS.map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
+    <div class="chips">${HINTS[S.category || "appliance"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
     ${S.micOff ? "" : `<button class="btn ${S.listening ? "btn-primary" : "btn-secondary"} big mic" data-go="mic">${S.listening ? "듣고 있어요… 다 말하면 누르세요" : "🎤 말로 설명하기"}</button>`}
     ${S.micNote ? `<p class="small">${esc(S.micNote)}</p>` : ""}
-    <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="300" placeholder="예: 스위치를 눌러도 불이 안 들어와요">${esc(S.symptom)}</textarea></label>
+    <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="300" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
     <div class="section"><div class="step">산 지 얼마나 됐나요?</div>
       <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join("")}</div></div>
     <details class="section"><summary>직접 고치기: 제품 이름·산 가격 (선택)</summary>
       <p class="small">알고 계시면 적어 주세요. 가격을 적으면 그 가격으로 수리비와 비교해요.</p>
-      <label class="field">제품 이름·모델명<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="예: 쿠쿠 CK-E101"></label>
+      <label class="field">제품 이름·모델명<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="${S.category === "clothing" ? "예: 노스페이스 눕시" : "예: 쿠쿠 CK-E101"}"></label>
       <label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
       <div id="priceNote">${priceNote()}</div>
-      <p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div></details>
+      ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div>` : ""}</details>
     <button class="btn btn-primary big next" id="run" ${S.media || S.symptom ? "" : "disabled"}>진단하기</button>`;
 }
 
@@ -1212,14 +1222,17 @@ function resultView() {
   const { r, item, top, price, v, who, steps } = compute();
   const replacing = v === "replace";
   let todo, more;
-  if (replacing) {
+  if (replacing && item.category === "clothing") {
+    todo = { text: REPLACE_NOTE.clothing, action: replaceLinks("clothing")[0] };
+    more = linkList(replaceLinks("clothing").slice(1));
+  } else if (replacing) {
     todo = eWasteAnswer(item.id, item.name);
     more = `<ul class="list">${eWasteRules(item.id).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${linkList(replaceLinks("appliance"))}<p class="small">출처: ${link(E_WASTE_SOURCE)}</p>`;
   } else if (r.route === "diy") {
     todo = { text: `직접 고쳐 볼 수 있어요. ${top.check}` };
     more = `${top.supplies?.length ? `<ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
-      <p class="small">직접 하기 어려우면 근처 수리점에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
-  } else if (r.route === "service_center") {
+      <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (/sneakers|dress_shoes/.test(item.id) ? "구두 수선집" : item.id === "bag" ? "가방 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
+  } else if (r.route === "service_center" && item.category === "appliance") {
     const s0 = steps[0];
     todo = s0.id === "maker" ? { text: `${s0.title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: s0.links[0] }
       : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(item.id)[0] };
@@ -1227,13 +1240,14 @@ function resultView() {
       ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}`;
   } else {
     const ls = repairLinks(r.route, who.brand, item.id, item.category);
-    todo = { text: ROUTE_TITLE[r.route], action: ls[0] };
+    todo = { text: item.category === "clothing" && r.route === "local_shop" ? (/sneakers|dress_shoes/.test(item.id) ? "동네 구두 수선집에 맡기세요" : item.id === "bag" ? "동네 가방 수선집에 맡기세요" : "동네 수선집에 맡기세요") : ROUTE_TITLE[r.route], action: ls[0] };
     more = linkList(ls.slice(1));
   }
   const big = (l) => l.tel
     ? `<a class="btn btn-primary big" href="tel:${l.tel}">📞 전화 걸기 ${l.tel}</a><p class="small">${esc(l.label)} · <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">홈페이지</a></p>`
     : `<a class="btn btn-primary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`;
   const calling = !replacing && r.route !== "diy";
+  const phoneView = calling && item.category === "appliance";
   S.speech = buildSpeech({ title: VERDICT_TEXT[v].title, detail: top.safety ? `조심하세요. ${top.safety}` : undefined, action: todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   S.share = buildShareText({ itemName: item.name, symptom: S.symptom, title: VERDICT_TEXT[v].title, repairRange: range(top.repairMin, top.repairMax),
@@ -1248,9 +1262,9 @@ function resultView() {
       <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
     <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? big(todo.action) : ""}
-      ${calling ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
+      ${phoneView ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
-    ${calling ? nearView((r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "가전제품 수리"), mapLinks(item.id)) : ""}
+    ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id)) : ""}
     <section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
       ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
       ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>
@@ -1323,7 +1337,7 @@ function runDiagnose(save) {
     const { v } = compute();
     const d = new Date();
     const h = loadHist();
-    h.unshift({ date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase });
+    h.unshift({ category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase });
     saveHist(h);
   }
 }
@@ -1334,11 +1348,12 @@ main.addEventListener("click", (e) => {
   if (!b) return;
   const d = b.dataset;
   if (d.go === "s1" || d.go === "s2" || d.go === "s3") set({ step: d.go });
-  else if (d.go === "back") { rec?.stop(); set({ step: BACK[S.step] ?? "home" }); }
+  else if (d.go === "back") { rec?.stop(); if (S.step === "s1" && S.category) set({ category: "", itemId: "" }); else set({ step: BACK[S.step] ?? "home" }); }
   else if (d.go === "restart") { ttsStop(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "clearHist") { saveHist([]); render(); }
-  else if (d.hist) { const x = loadHist()[+d.hist]; if (x) { Object.assign(S, fresh, x); runDiagnose(false); } }
+  else if (d.hist) { const x = loadHist()[+d.hist]; if (x) { Object.assign(S, fresh, x); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
+  else if (d.cat) set({ category: d.cat, itemId: "", brand: "other", symptom: "" });
   else if (d.item) set({ itemId: d.item });
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
