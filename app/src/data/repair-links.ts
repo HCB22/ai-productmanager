@@ -2,23 +2,110 @@
 // ⚠️ 링크·전화번호는 2026-12-16 기준 팀 확인 필요
 import type { Category } from "./faults.ts";
 
-export type Brand = "samsung" | "lg" | "apple" | "dyson" | "other";
+// 제조사 A/S 표. 번호·링크는 각 회사 공식 홈페이지에서 2026-12-17에 확인함.
+// verified: false 인 항목은 공식 페이지에서 번호를 직접 확인하지 못해 화면에 "확인 필요"로 표시함.
+// AI는 번호를 만들지 않음: 화면의 전화번호는 이 표(또는 카카오 장소 검색 결과)에서만 나옴.
+export type Brand =
+  | "samsung" | "lg" | "cuckoo" | "dyson" | "cuchen" | "skmagic"
+  | "coway" | "winia" | "xiaomi" | "philips" | "apple" | "other";
 export type RepairRoute = "service_center" | "local_shop" | "diy";
 
-export const BRANDS: { id: Brand; name: string }[] = [
-  { id: "samsung", name: "삼성" },
-  { id: "lg", name: "LG" },
-  { id: "apple", name: "애플" },
-  { id: "dyson", name: "다이슨" },
-  { id: "other", name: "기타·모름" },
+export interface Maker {
+  id: Exclude<Brand, "other">;
+  name: string; // 회사 이름 (칩·화면 표시)
+  center: string; // 서비스 이름
+  aliases: string[]; // 사진에서 읽은 제품명·사용자가 적은 이름과 맞춰 볼 낱말 (소문자)
+  tel?: string;
+  telNote?: string; // 상담 시간 등
+  onlineUrl: string; // 온라인 접수·지원 첫 화면
+  visitUrl?: string; // 출장(방문) 수리 접수
+  centerFindUrl?: string; // 센터 찾기·방문 예약
+  centerQuery: string; // 가까운 센터 검색어 (카카오 장소 검색)
+  verified: boolean;
+  source: string; // 확인한 공식 페이지
+}
+
+export const MAKERS: Maker[] = [
+  { id: "samsung", name: "삼성", center: "삼성전자서비스", aliases: ["삼성", "samsung", "비스포크", "bespoke", "갤럭시", "galaxy"],
+    tel: "1588-3366", telNote: "평일 9~18시, 토 9~13시", onlineUrl: "https://www.samsungsvc.co.kr",
+    visitUrl: "https://www.samsungsvc.co.kr/reserve/reserveEngineer", centerFindUrl: "https://www.samsung.com/sec/digitalplaza/centerMain/?centerYn=Y",
+    centerQuery: "삼성전자서비스", verified: true, source: "https://www.samsung.com/sec/support/product-repair/" },
+  { id: "lg", name: "LG", center: "LG전자 서비스", aliases: ["lg", "엘지", "오브제", "objet", "퓨리케어", "트롬", "디오스", "코드제로", "그램"],
+    tel: "1544-7777", telNote: "평일 9~18시 (긴급 고장 24시간)", onlineUrl: "https://www.lge.co.kr/support",
+    visitUrl: "https://www.lge.co.kr/support/service-engineer-reservation", centerFindUrl: "https://www.lge.co.kr/support/visit-center-reservation",
+    centerQuery: "LG전자 서비스센터", verified: true, source: "https://www.lge.co.kr/support" },
+  { id: "cuckoo", name: "쿠쿠", center: "쿠쿠 고객센터", aliases: ["쿠쿠", "cuckoo"],
+    tel: "1588-8899", telNote: "구매 제품 (렌탈 제품은 1577-0010)", onlineUrl: "https://www.cuckoo.co.kr",
+    visitUrl: "https://www.cuckoo.co.kr/mycuckoo/bizTripAsWrite", centerFindUrl: "https://www.cuckoo.co.kr/customer/customerServiceCenterFind",
+    centerQuery: "쿠쿠 서비스센터", verified: true, source: "https://www.cuckoo.co.kr" },
+  { id: "dyson", name: "다이슨", center: "다이슨 고객지원", aliases: ["다이슨", "dyson", "에어랩", "airwrap", "슈퍼소닉", "supersonic"],
+    tel: "1588-4253", telNote: "평일 9~18시 (수신자 부담 080-300-4253)", onlineUrl: "https://support.kr.dyson.com/supporthome.aspx",
+    centerQuery: "다이슨 서비스센터", verified: true, source: "https://www.dyson.co.kr" },
+  { id: "cuchen", name: "쿠첸", center: "쿠첸 고객지원", aliases: ["쿠첸", "cuchen"],
+    tel: "1577-2797", onlineUrl: "https://www.cuchen.com", visitUrl: "https://www.cuchenmall.co.kr/shop/apply.php",
+    centerQuery: "쿠첸 서비스센터", verified: true, source: "https://www.cuchen.com" },
+  { id: "skmagic", name: "SK매직", center: "SK매직 고객센터", aliases: ["sk매직", "skmagic", "sk magic", "에스케이매직"],
+    tel: "1600-6446", onlineUrl: "https://www.skmagic.com", visitUrl: "https://www.skintellixservice.com",
+    centerQuery: "SK매직 서비스센터", verified: true, source: "https://www.skmagic.com" },
+  { id: "xiaomi", name: "샤오미", center: "샤오미 서비스센터", aliases: ["샤오미", "xiaomi", "미지아", "mijia", "redmi", "레드미"],
+    tel: "070-8015-1154", telNote: "평일 9~18시", onlineUrl: "https://www.mi.com/kr/support/", centerFindUrl: "https://www.mi.com/kr/support/service-centre/",
+    centerQuery: "샤오미 서비스센터", verified: true, source: "https://www.mi.com/kr/support/service-centre/" },
+  { id: "apple", name: "애플", center: "Apple 지원", aliases: ["애플", "apple", "아이폰", "iphone", "에어팟", "airpods", "아이패드", "ipad", "맥북", "macbook"],
+    tel: "080-333-4000", onlineUrl: "https://support.apple.com/ko-kr/repair", centerFindUrl: "https://getsupport.apple.com",
+    centerQuery: "애플 공인 서비스센터", verified: true, source: "https://support.apple.com/ko-kr/106932" },
+  { id: "coway", name: "코웨이", center: "코웨이 고객센터", aliases: ["코웨이", "coway"],
+    onlineUrl: "https://www.coway.com", centerQuery: "코웨이 서비스센터", verified: false, source: "공식 홈페이지에서 번호를 찾지 못함" },
+  { id: "winia", name: "위니아", center: "위니아 고객센터", aliases: ["위니아", "winia", "딤채"],
+    onlineUrl: "https://www.winia.com", centerQuery: "위니아 서비스센터", verified: false, source: "공식 홈페이지에서 번호를 확인하지 못함" },
+  { id: "philips", name: "필립스", center: "필립스 고객지원", aliases: ["필립스", "philips"],
+    onlineUrl: "https://www.philips.co.kr/c-s/support/contact", centerQuery: "필립스 서비스센터", verified: false, source: "문의 페이지에 전화번호 없음" },
 ];
 
-export const SERVICE_CENTERS: Record<Exclude<Brand, "other">, { name: string; url: string; tel?: string }> = {
-  samsung: { name: "삼성전자서비스", url: "https://www.samsungsvc.co.kr", tel: "1588-3366" },
-  lg: { name: "LG전자 고객지원", url: "https://www.lge.co.kr/support", tel: "1544-7777" },
-  apple: { name: "Apple 지원", url: "https://support.apple.com/ko-kr", tel: "080-333-4000" },
-  dyson: { name: "다이슨 고객지원", url: "https://www.dyson.co.kr/support" },
-};
+const MAKER_BY_ID = new Map(MAKERS.map((m) => [m.id, m]));
+export const makerById = (id: Brand) => (id === "other" ? undefined : MAKER_BY_ID.get(id));
+
+// 칩에는 자주 쓰는 회사만. 나머지는 사진·제품 이름으로 알아봄
+export const BRANDS: { id: Brand; name: string }[] = [
+  ...["samsung", "lg", "cuckoo", "dyson", "cuchen", "skmagic"].map((id) => ({ id: id as Brand, name: MAKER_BY_ID.get(id as Maker["id"])!.name })),
+  { id: "other", name: "다른 회사·모름" },
+];
+
+// 글(제품 이름, AI가 사진에서 읽은 제품) 속 회사 이름 찾기
+export function matchBrand(text: string | undefined | null): Brand {
+  const t = (text ?? "").toLowerCase();
+  if (!t.trim()) return "other";
+  for (const m of MAKERS) if (m.aliases.some((a) => t.includes(a))) return m.id;
+  return "other";
+}
+
+// 회사 정하는 순서: 사용자가 고른 칩 > 사용자가 적은 제품 이름 > 사진에서 읽은 것(라벨 제조원·AI 제품 추정)
+export function resolveBrand(chip: Brand, productName?: string, photoText?: string): { brand: Brand; from: "chip" | "name" | "photo" | "none" } {
+  if (chip !== "other") return { brand: chip, from: "chip" };
+  const n = matchBrand(productName);
+  if (n !== "other") return { brand: n, from: "name" };
+  const g = matchBrand(photoText);
+  if (g !== "other") return { brand: g, from: "photo" };
+  return { brand: "other", from: "none" };
+}
+
+export const CONSUMER_CENTER: Link = { label: "1372 소비자상담센터 (상담·피해구제)", url: "https://www.ccn.go.kr", tel: "1372" };
+
+// 제조사 서비스 연결: 전화 · 출장 접수 · 센터 찾기
+export function makerLinks(brand: Brand): Link[] {
+  const m = makerById(brand);
+  if (!m) return [];
+  const check = m.verified ? "" : " (번호 확인 필요)";
+  const out: Link[] = [{ label: `${m.center} 온라인 접수·안내${check}`, url: m.onlineUrl, tel: m.tel }];
+  if (m.visitUrl) out.push({ label: `${m.center} 출장 수리 접수`, url: m.visitUrl });
+  if (m.centerFindUrl) out.push({ label: `${m.center} 센터 찾기·방문 예약`, url: m.centerFindUrl });
+  return out;
+}
+
+// 카카오맵 검색 링크 (카카오 키가 없거나 위치를 못 받을 때)
+export function centerMapLink(brand: Brand): Link {
+  const q = makerById(brand)?.centerQuery ?? "가전 수리";
+  return { label: `카카오맵에서 "${q}" 찾기`, url: `https://map.kakao.com/?q=${encodeURIComponent(`내 주변 ${q}`)}` };
+}
 
 export const E_WASTE_PICKUP = { label: "폐가전 무상 방문수거 예약", url: "https://www.15990903.or.kr", tel: "1599-0903" };
 
@@ -88,9 +175,9 @@ export const REPLACE_NOTE: Record<Category, string> = {
 };
 
 export function repairLinks(route: RepairRoute, brand: Brand, itemId: string, category: Category): Link[] {
-  if (route === "service_center" && category === "appliance" && brand !== "other") {
-    const c = SERVICE_CENTERS[brand];
-    return [{ label: `${c.name} 홈페이지`, url: c.url, tel: c.tel }, ...mapLinks(itemId)];
+  if (route === "service_center" && category === "appliance") {
+    // 표에 있는 회사: 공식 접수처 먼저. 나머지 순서(라벨·구매처·1372)는 lib/contacts.ts
+    if (makerById(brand)) return [...makerLinks(brand), ...mapLinks(itemId)];
   }
   return mapLinks(itemId);
 }

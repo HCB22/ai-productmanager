@@ -26,6 +26,7 @@ export function demoDiagnose(itemId: string, symptom: string, audioSummary?: str
     observation: audioSummary ? `동영상 소리 분석: ${audioSummary}` : "",
     productGuess: null,
     priceGuess: null,
+    label: null,
     mode: "demo" as const,
   };
 }

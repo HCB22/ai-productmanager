@@ -9,7 +9,7 @@ test("삼성 가전 서비스센터는 전화번호 포함", () => {
   const l = repairLinks("service_center", "samsung", "microwave", "appliance");
   assert.equal(l[0].tel, "1588-3366");
 });
-test("제조사 모르면 지도 검색만", () => {
+test("제조사 모르면 지도 검색만 (1372는 여기 없음)", () => {
   const l = repairLinks("service_center", "other", "microwave", "appliance");
   assert.ok(l.every((x) => !x.tel) && l.some((x) => x.url.includes("map.kakao.com")));
 });
