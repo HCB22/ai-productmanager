@@ -30,6 +30,6 @@ test("공유 글에 결론·비용·연락처, 사진 없음", () => {
 });
 test("증상·비용이 없어도 글이 만들어짐", () => {
   const t = buildShareText({ itemName: "드라이기", symptom: "", title: "판단하기 어려워요" });
-  assert.ok(t.startsWith("[고칠까 버릴까] 드라이기\n→ 판단하기 어려워요"));
+  assert.ok(t.startsWith("[고칠지도] 드라이기\n→ 판단하기 어려워요"));
   assert.ok(!t.includes("예상 수리비"));
 });

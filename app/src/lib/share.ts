@@ -14,7 +14,7 @@ export interface ShareInput {
 }
 
 export function buildShareText(s: ShareInput): string {
-  const lines = [`[고칠까 버릴까] ${s.itemName}${s.symptom.trim() ? ` — ${s.symptom.trim()}` : ""}`, `→ ${s.title}`];
+  const lines = [`[고칠지도] ${s.itemName}${s.symptom.trim() ? ` — ${s.symptom.trim()}` : ""}`, `→ ${s.title}`];
   if (s.repairRange && s.priceRange) lines.push(`예상 수리비 ${s.repairRange} / ${s.priceLabel ?? "새 제품 가격"} ${s.priceRange}`);
   if (s.cause) lines.push(`예상 원인: ${s.cause}`);
   if (s.note) lines.push(s.note);

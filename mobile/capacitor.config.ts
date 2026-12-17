@@ -6,7 +6,7 @@ const url = process.env.APP_URL;
 
 const config: CapacitorConfig = {
   appId: "kr.fixortoss.app", // ⚠️ 스토어에 올린 뒤에는 바꿀 수 없어요. 팀 도메인에 맞게 먼저 정하세요
-  appName: "고칠까 버릴까",
+  appName: "고칠지도",
   webDir: "www", // APP_URL이 없거나 인터넷이 안 될 때 보이는 안내 화면
   server: url ? { url, cleartext: false } : undefined,
   android: { allowMixedContent: false },

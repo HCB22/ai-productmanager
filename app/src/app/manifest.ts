@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "고칠까 버릴까",
-    short_name: "고칠까",
+    name: "고칠지도",
+    short_name: "고칠지도",
     description: "고장 난 물건을 사진이나 동영상으로 찍으면 고칠지 바꿀지 알려 주고 맡길 곳까지 이어 드려요.",
     lang: "ko",
     start_url: "/",

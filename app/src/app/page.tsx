@@ -328,7 +328,7 @@ export default function Home() {
   return (
     <div className={easy ? "easy" : ""}>
       <nav className="nav">
-        <button className="brand" onClick={() => reset()}>고칠까 버릴까</button>{" "}
+        <button className="brand" onClick={() => reset()}>고칠지도</button>{" "}
         <button className="toggle" aria-pressed={easy} onClick={() => setEasy(!easy)}>
           {easy ? "글씨 작게" : "글씨 크게"}
         </button>
@@ -603,7 +603,7 @@ export default function Home() {
           </>
         )}
       </main>
-      <footer>고칠까 버릴까 · AI 프로덕트 매니저 과정 팀 프로젝트</footer>
+      <footer>고칠지도 · AI 프로덕트 매니저 과정 팀 프로젝트</footer>
     </div>
   );
 }
