@@ -1,4 +1,4 @@
-package kr.fixortoss.app;
+package kr.gochiljido.app;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

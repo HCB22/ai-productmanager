@@ -1,6 +1,6 @@
 // 서비스 워커: 화면 파일만 저장해 두고, 인터넷이 끊기면 안내 화면을 보여 줌.
 // 진단(/api)은 저장하지 않음 (사진·동영상은 기기에 남기지 않음)
-const CACHE = "fix-or-toss-v1";
+const CACHE = "gochiljido-v1";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (e) => {
