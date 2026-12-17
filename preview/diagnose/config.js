@@ -3,5 +3,5 @@
 // JavaScript 키는 브라우저에 보이는 키라 공개돼도 되지만, 등록한 도메인에서만 쓸 수 있어요.
 // 비워 두면 "가까운 곳 찾기"가 카카오맵·네이버 지도 검색 링크로 바뀌어요.
 window.FOT_CONFIG = {
-  KAKAO_JS_KEY: "",
+  KAKAO_JS_KEY: "6fb3370394ce1b5d6a2b64f5006d800c",
 };
