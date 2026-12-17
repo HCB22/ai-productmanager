@@ -1281,6 +1281,8 @@ document.getElementById("brand").onclick = () => { ttsStop(); set({ ...fresh, st
 let easy = true;
 try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
 applyEasy(easy);
+// 홈페이지의 "진단 시작하기"로 들어오면 소개 화면 없이 바로 1단계부터
+try { if (new URLSearchParams(location.search).has("start")) S.step = "s1"; } catch (_) {}
 render();
 }
 
