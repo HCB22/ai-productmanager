@@ -45,4 +45,4 @@ create table events (
 ```
 
 ## 배포 (Vercel)
-Root Directory를 `app`으로 지정하고, 환경 변수 `ANTHROPIC_API_KEY`(필요하면 Supabase 두 개)를 넣으면 됩니다.
+Root Directory를 `app`으로 지정하고, 환경 변수 `ANTHROPIC_API_KEY`(필요하면 Supabase 두 개, 가까운 센터 찾기용 `KAKAO_REST_API_KEY`)를 넣으면 됩니다. 카카오 키는 [카카오 디벨로퍼스](https://developers.kakao.com)에서 앱을 만들고 REST API 키를 복사합니다. 키는 절대 커밋하지 마세요.

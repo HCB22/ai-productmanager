@@ -1,7 +1,8 @@
 // HTML 프로토타입용: 앱(app/src)의 데이터와 로직을 그대로 가져와 브라우저 전역으로 노출
 export { ITEMS, FAULTS, COST_SOURCE, COST_DATE, faultById, itemById, faultsForItem } from "../../app/src/data/faults.ts";
-export { BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, fallbackRoute } from "../../app/src/data/repair-links.ts";
+export { BRANDS, makerById, resolveBrand, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, fallbackRoute } from "../../app/src/data/repair-links.ts";
 export { decide, VERDICT_TEXT } from "../../app/src/lib/verdict.ts";
 export { preparePhoto, prepareVideo } from "../../app/src/lib/media.ts";
 export { demoDiagnose } from "./demo.ts";
 export { parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "../../app/src/lib/price.ts";
+export { PURCHASES, contactSteps } from "../../app/src/lib/contacts.ts";

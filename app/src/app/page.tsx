@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, type Category } from "@/data/faults";
-import { BRANDS, REPLACE_NOTE, SERVICE_CENTERS, replaceLinks, repairLinks, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { BRANDS, REPLACE_NOTE, makerById, replaceLinks, repairLinks, resolveBrand, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { PURCHASES, contactSteps, type ContactStep, type Purchase } from "@/lib/contacts";
 import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
 import { buildShareText, shareText } from "@/lib/share";
 import { decide, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
@@ -26,6 +27,13 @@ const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" } as const;
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점·수선집에 맡기세요", diy: "직접 고쳐 볼 수 있어요" } as const;
 
+// 글을 읽기 어려운 분도 고를 수 있게 그림과 함께
+const ITEM_ICON: Record<string, string> = {
+  earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹",
+  padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", bag: "👜",
+};
+const BRAND_FROM = { chip: "고르신 회사", name: "적어 주신 제품 이름", photo: "사진(라벨·로고)에서 알아본 회사", none: "" } as const;
+
 const won = (n: number) => (n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${(Math.round(n / 1000) / 10).toLocaleString()}만원`);
 const range = (a: number, b: number) => (a === b ? won(a) : `${won(a)} ~ ${won(b)}`);
 
@@ -35,7 +43,7 @@ const SHARE_RESULT = {
   fail: "보내기가 안 돼요. 화면을 캡처해서 보내 주세요.",
 } as const;
 
-function send(kind: "helpful" | "next_action" | "share", body: Record<string, string>) {
+function send(kind: "helpful" | "next_action" | "share" | "wrong_number", body: Record<string, string>) {
   fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, ...body }) }).catch(() => {});
 }
 
@@ -54,6 +62,77 @@ function LinkList({ links, onClick }: { links: Link[]; onClick: (label: string) 
   );
 }
 
+interface Place { name: string; address: string; phone: string | null; url: string; distanceM: number | null }
+
+// 내 위치로 가까운 서비스센터·수리점 찾기 (위치는 버튼을 누를 때만 묻고, 저장하지 않음)
+function NearbyFinder({ brand, onClick }: { brand: Brand; onClick: (label: string) => void }) {
+  const [state, setState] = useState<"idle" | "loading" | "done" | "fallback">("idle");
+  const [places, setPlaces] = useState<Place[]>([]);
+  function find() {
+    onClick("nearby_find");
+    if (!navigator.geolocation) return setState("fallback");
+    setState("loading");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const q = new URLSearchParams({ brand, lat: pos.coords.latitude.toFixed(4), lng: pos.coords.longitude.toFixed(4) });
+          const json = await (await fetch(`/api/centers?${q}`)).json();
+          if (json.fallback || !json.places?.length) return setState("fallback");
+          setPlaces(json.places);
+          setState("done");
+        } catch {
+          setState("fallback");
+        }
+      },
+      () => setState("fallback"),
+      { timeout: 10000, maximumAge: 600000 },
+    );
+  }
+  return (
+    <div className="nearby">
+      {state === "idle" && <button className="btn btn-secondary" onClick={find}>내 위치에서 가까운 곳 찾기</button>}
+      {state === "loading" && <p className="small" role="status">가까운 곳을 찾고 있어요…</p>}
+      {state === "done" && (
+        <ul className="links">
+          {places.map((p) => (
+            <li key={p.url}>
+              <a href={p.url} target="_blank" rel="noopener noreferrer" onClick={() => onClick("nearby_place")}>{p.name}</a>
+              {p.distanceM !== null && <> · {p.distanceM < 1000 ? `${p.distanceM}m` : `${(p.distanceM / 1000).toFixed(1)}km`}</>}
+              {p.phone && <> · <a href={`tel:${p.phone}`} onClick={() => onClick("nearby_tel")}>전화 {p.phone}</a></>}
+              <div className="small">{p.address}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {state === "fallback" && (
+        <p className="small" role="status">지금은 가까운 곳 목록을 불러오지 못했어요. 아래 지도 검색을 눌러 주세요.</p>
+      )}
+      {state === "done" && <p className="small">카카오맵 장소 정보예요. 영업시간은 전화로 확인해 주세요.</p>}
+    </div>
+  );
+}
+
+function ContactSteps({ steps, brand, onClick, onWrong }: { steps: ContactStep[]; brand: Brand; onClick: (label: string) => void; onWrong: () => void }) {
+  const [reported, setReported] = useState(false);
+  return (
+    <>
+      {steps.map((st) => (
+        <div key={st.id} className="contact-step">
+          <h3>{st.title}</h3>
+          {st.note && <p className="small">{st.note}</p>}
+          {st.id === "nearby" && <NearbyFinder brand={brand} onClick={onClick} />}
+          {st.links.length > 0 && <LinkList links={st.links} onClick={onClick} />}
+        </div>
+      ))}
+      {reported ? (
+        <p className="small" role="status">알려 주셔서 고마워요. 확인해서 고칠게요.</p>
+      ) : (
+        <button className="btn btn-secondary" onClick={() => { setReported(true); onWrong(); }}>전화번호가 틀렸어요</button>
+      )}
+    </>
+  );
+}
+
 export default function Home() {
   const [easy, setEasy] = useState(true);
   const [step, setStep] = useState<Step>("home");
@@ -65,6 +144,8 @@ export default function Home() {
   const [symptom, setSymptom] = useState("");
   const [age, setAge] = useState<AgeBand>("1to3");
   const [productName, setProductName] = useState("");
+  const [purchase, setPurchase] = useState<Purchase>("unknown");
+  const [labelPhoto, setLabelPhoto] = useState<Prepared | null>(null);
   const [priceText, setPriceText] = useState("");
   const [result, setResult] = useState<DiagnoseResult | null>(null);
   const [error, setError] = useState("");
@@ -73,6 +154,7 @@ export default function Home() {
   const [shared, setShared] = useState<"" | keyof typeof SHARE_RESULT>("");
   const [copiedMsg, setCopiedMsg] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const labelRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     // 주 사용자가 어르신이라 큰 글씨가 기본
@@ -91,6 +173,8 @@ export default function Home() {
     setMedia(null);
     setSymptom("");
     setProductName("");
+    setPurchase("unknown");
+    setLabelPhoto(null);
     setPriceText("");
     setResult(null);
     setError("");
@@ -112,6 +196,15 @@ export default function Home() {
     }
   }
 
+  async function onLabel(f: File) {
+    setError("");
+    try {
+      setLabelPhoto(await preparePhoto(f));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "사진을 읽을 수 없어요.");
+    }
+  }
+
   const userPrice = parsePrice(priceText);
 
   async function run() {
@@ -121,7 +214,7 @@ export default function Home() {
       const res = await fetch("/api/diagnose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId, symptom, age, brand, productName, price: userPrice ?? undefined, ownership: effectiveOwnership(category, ownership), kind: media?.kind, media: media?.images ?? [], audioSummary: media?.audioSummary }),
+        body: JSON.stringify({ itemId, symptom, age, brand, productName, price: userPrice ?? undefined, ownership: effectiveOwnership(category, ownership), kind: media?.kind, media: [...(media?.images ?? []), ...(labelPhoto?.images.slice(0, 1).map((m) => ({ ...m, label: "제품 라벨(명판) 사진" })) ?? [])], audioSummary: media?.audioSummary }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
@@ -146,13 +239,19 @@ export default function Home() {
   const route = result ? routeFor(result.route, own) : "service_center";
   const shownVerdict: Verdict | null = verdict === "diy" && own === "rental_sub" ? "repair" : verdict;
 
+  // 회사: 고른 칩 > 적은 제품 이름 > 라벨의 제조원 > AI가 사진에서 알아본 제품
+  const who = resolveBrand(brand, productName, [result?.label?.maker, result?.productGuess].filter(Boolean).join(" "));
+  const steps = item ? contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: result?.label, purchase }) : [];
+
   async function onShare() {
     if (!item) return;
-    const center = route === "service_center" && item.category === "appliance" && brand !== "other" ? SERVICE_CENTERS[brand] : undefined;
+    const maker = route === "service_center" && item.category === "appliance" ? makerById(who.brand) : undefined;
+    const labelTel = route === "service_center" && item.category === "appliance" && !maker ? result?.label?.tel : null;
     const contact =
       own === "rental_option" ? { name: "집주인" }
       : own === "rental_sub" ? { name: "렌탈 회사 고객센터 (계약서·앱에 있어요)" }
-      : center ? { name: center.name, tel: center.tel }
+      : maker ? { name: maker.center, tel: maker.verified ? maker.tel : undefined }
+      : labelTel ? { name: `${result?.label?.maker ?? "제조원"} (라벨에서 읽은 번호)`, tel: labelTel }
       : undefined;
     const text = buildShareText({
       itemName: item.name,
@@ -203,7 +302,7 @@ export default function Home() {
               </div>
               <div className="grid">
                 {ITEMS.filter((i) => i.category === category).map((i) => (
-                  <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => setItemId(i.id)}>{i.name}</button>
+                  <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => setItemId(i.id)}><span aria-hidden="true">{ITEM_ICON[i.id]} </span>{i.name}</button>
                 ))}
               </div>
             </div>
@@ -250,6 +349,15 @@ export default function Home() {
                   )}
                 </div>
               )}
+              {category === "appliance" && (
+                <>
+                  <p className="small">제품 뒤나 밑면의 라벨(명판) 사진도 한 장 올려 주시면, 만든 회사·수입한 회사 연락처를 읽어 드려요. (선택)</p>
+                  <button className="btn btn-secondary" onClick={() => labelRef.current?.click()}>{labelPhoto ? "라벨 사진 바꾸기" : "라벨 사진 올리기"}</button>
+                  <input ref={labelRef} type="file" accept="image/*" hidden
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) onLabel(f); e.target.value = ""; }} />
+                  {labelPhoto && <div className="preview"><img src={labelPhoto.previewUrl} alt="올린 라벨 사진" /></div>}
+                </>
+              )}
               <p className="small">사진·동영상은 진단에만 쓰고 저장하지 않아요. 원본 동영상은 보내지 않아요.</p>
             </div>
 
@@ -287,6 +395,16 @@ export default function Home() {
               {priceText && (userPrice
                 ? <p className="small">{userPrice.toLocaleString()}원으로 계산할게요.</p>
                 : <p className="warn">가격을 읽지 못했어요. "3만원"이나 "30000"처럼 적어 주세요.</p>)}
+              {category === "appliance" && (
+                <>
+                  <p>어디서 샀나요?</p>
+                  <div className="chips">
+                    {PURCHASES.map((p) => (
+                      <button key={p.id} className="chip" aria-pressed={purchase === p.id} onClick={() => setPurchase(p.id)}>{p.label}</button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {error && <p className="warn">{error}</p>}
@@ -394,13 +512,17 @@ export default function Home() {
                   ) : null}
                   <p>방법: {top.check}</p>
                   <p className="small">직접 하기 어려우면 근처 {item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>
-                  <LinkList links={repairLinks("local_shop", brand, item.id, item.category)} onClick={track} />
+                  <LinkList links={repairLinks("local_shop", who.brand, item.id, item.category)} onClick={track} />
+                </>
+              ) : route === "service_center" && item.category === "appliance" ? (
+                <>
+                  {who.from !== "none" && <p className="small">{BRAND_FROM[who.from]}: <strong>{makerById(who.brand)!.name}</strong>. 아니면 다시 진단에서 회사를 골라 주세요.</p>}
+                  <p className="small">위에서부터 차례로 연락해 보세요.</p>
+                  <ContactSteps steps={steps} brand={who.brand} onClick={track}
+                    onWrong={() => send("wrong_number", { itemId, verdict: verdict ?? "unsure", value: who.brand !== "other" ? who.brand : result.label?.tel ? "label" : "map" })} />
                 </>
               ) : (
-                <LinkList links={repairLinks(route, brand, item.id, item.category)} onClick={track} />
-              )}
-              {category === "appliance" && brand === "other" && route === "service_center" && (
-                <p className="small">제조사를 고르시면 그 회사 서비스센터 전화번호를 바로 알려 드려요.</p>
+                <LinkList links={repairLinks(route, who.brand, item.id, item.category)} onClick={track} />
               )}
             </div>
 

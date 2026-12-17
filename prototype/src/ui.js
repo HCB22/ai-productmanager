@@ -1,6 +1,6 @@
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -11,16 +11,18 @@ const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점·수선집에 맡기세요", diy: "직접 고쳐 볼 수 있어요" };
 
+const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", bag: "👜" };
+const BRAND_FROM = { chip: "고르신 회사", name: "적어 주신 제품 이름", photo: "사진에서 알아본 회사" };
 const won = (n) => (n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${Math.round(n / 1000) / 10}만원`);
 const range = (a, b) => (a === b ? won(a) : `${won(a)} ~ ${won(b)}`);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const link = (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>${l.tel ? ` · <a href="tel:${l.tel}">전화 ${l.tel}</a>` : ""}`;
 const linkList = (ls) => `<ul class="links">${ls.map((l) => `<li>${link(l)}</li>`).join("")}</ul>`;
 
-const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", result: null, voted: "", error: "" };
+const S = { step: "home", category: "appliance", itemId: "", brand: "other", media: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false };
 const main = document.getElementById("main");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", productName: "", priceText: "", result: null, voted: "", error: "" });
+const reset = (step = "home") => set({ step, itemId: "", media: null, symptom: "", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false });
 const n = (k) => (S.category === "appliance" ? k : k - 1);
 
 function priceNote() {
@@ -44,7 +46,7 @@ function render() {
           <button class="chip" data-cat="appliance" aria-pressed="${S.category === "appliance"}">소형 가전</button>
           <button class="chip" data-cat="clothing" aria-pressed="${S.category === "clothing"}">옷·신발·가방</button>
         </div>
-        <div class="grid">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}">${i.name}</button>`).join(" ")}</div>
+        <div class="grid">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true">${ITEM_ICON[i.id] ?? ""} </span>${i.name}</button>`).join(" ")}</div>
       </div>
       ${S.category === "appliance" ? `<div class="section"><div class="step">2. 어느 회사 제품인가요?</div>
         <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join(" ")}</div></div>` : ""}
@@ -69,6 +71,7 @@ function render() {
         <label class="field">제품 이름·모델명<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="${S.category === "appliance" ? "예: 삼성 비스포크 제트 VS20A956" : "예: 나이키 에어포스 1"}"></label>
         <label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
         <div id="priceNote">${priceNote()}</div>
+        ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join(" ")}</div>` : ""}
       </div>
       ${S.error ? `<p class="warn">${esc(S.error)}</p>` : ""}
       <button class="btn btn-primary" id="run" ${S.itemId && !S.preparing && (S.media || S.symptom) ? "" : "disabled"}>진단하기</button>`;
@@ -83,8 +86,16 @@ function render() {
     else if (r.route === "diy") next = `<h2>${ROUTE_TITLE.diy}</h2>
       ${top.supplies?.length ? `<p>이런 제품이 필요해요.</p><ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> — 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
       <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
-    else next = `<h2>${ROUTE_TITLE[r.route]}</h2>${linkList(repairLinks(r.route, S.brand, item.id, item.category))}
-      ${item.category === "appliance" && S.brand === "other" && r.route === "service_center" ? `<p class="small">제조사를 고르시면 그 회사 서비스센터 전화번호를 바로 알려 드려요.</p>` : ""}`;
+    else if (r.route === "service_center" && item.category === "appliance") {
+      const who = resolveBrand(S.brand, S.productName, r.productGuess ?? "");
+      const steps = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: r.label, purchase: S.purchase });
+      next = `<h2>${ROUTE_TITLE.service_center}</h2>
+        ${who.from !== "none" ? `<p class="small">${BRAND_FROM[who.from]}: <strong>${esc(makerById(who.brand).name)}</strong></p>` : ""}
+        <p class="small">위에서부터 차례로 연락해 보세요.</p>
+        ${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
+        ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}
+        <p class="small">실제 앱에서는 "내 위치에서 가까운 곳 찾기"로 근처 센터 목록을 보여 줘요.</p>`;
+    } else next = `<h2>${ROUTE_TITLE[r.route]}</h2>${linkList(repairLinks(r.route, S.brand, item.id, item.category))}`;
     main.innerHTML = `<section class="verdict">
         <div class="label">${item.name} 진단 결과</div>
         <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
@@ -129,6 +140,8 @@ main.addEventListener("click", (e) => {
   else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
   else if (d.item) set({ itemId: d.item });
   else if (d.brand) set({ brand: d.brand });
+  else if (d.buy) set({ purchase: d.buy });
+  else if (d.go === "wrong") set({ reported: true });
   else if (d.hint) set({ symptom: d.hint });
   else if (d.age) set({ age: d.age });
   else if (d.vote) set({ voted: d.vote });
