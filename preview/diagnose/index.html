@@ -1250,7 +1250,7 @@ function resultView() {
     <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? big(todo.action) : ""}
       ${calling ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
-    ${calling ? nearView(r.route === "service_center" ? (makerById(who.brand)?.centerQuery ?? "가전제품 수리") : "가전제품 수리", mapLinks(item.id)) : ""}
+    ${calling ? nearView((r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "가전제품 수리"), mapLinks(item.id)) : ""}
     <section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
       ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
       ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>
