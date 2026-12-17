@@ -28,6 +28,7 @@
 cd mobile
 npm install
 APP_URL=https://<배포한-주소> npx cap sync     # 윈도우 PowerShell: $env:APP_URL="https://..."; npx cap sync
+(iOS의 `CapApp-SPM/symlinks/` 폴더는 `cap sync`가 다시 만들어요. 깨진 링크가 GitHub Pages 배포를 막아서 커밋하지 않아요.)
 npx cap open android     # Android Studio에서 ▶ 실행 → Build > Generate Signed App Bundle (.aab)
 npx cap open ios         # Xcode에서 ▶ 실행 → Product > Archive
 ```

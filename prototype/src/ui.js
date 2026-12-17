@@ -1,6 +1,6 @@
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { buildSpeech, koreanVoice, speak, stopSpeaking, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -81,43 +81,58 @@ function render() {
     const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
     const price = pickPrice(item, parsePrice(S.priceText), r.priceGuess);
     const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
-    let next;
-    if (v === "replace") next = `<h2>바꾸신다면</h2><p>${REPLACE_NOTE[item.category]}</p>${linkList(replaceLinks(item.category))}`;
-    else if (r.route === "diy") next = `<h2>${ROUTE_TITLE.diy}</h2>
-      ${top.supplies?.length ? `<p>이런 제품이 필요해요.</p><ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> — 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
-      <p>방법: ${esc(top.check)}</p><p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", S.brand, item.id, item.category))}`;
-    else if (r.route === "service_center" && item.category === "appliance") {
-      const who = resolveBrand(S.brand, S.productName, r.productGuess ?? "");
-      const steps = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: r.label, purchase: S.purchase });
-      next = `<h2>${ROUTE_TITLE.service_center}</h2>
-        ${who.from !== "none" ? `<p class="small">${BRAND_FROM[who.from]}: <strong>${esc(makerById(who.brand).name)}</strong></p>` : ""}
-        <p class="small">위에서부터 차례로 연락해 보세요.</p>
-        ${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
+    const who = resolveBrand(S.brand, S.productName, r.productGuess ?? "");
+    const steps = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: r.label, purchase: S.purchase });
+    const replacing = v === "replace";
+    let todo, more;
+    if (replacing && item.category === "appliance") {
+      todo = eWasteAnswer(item.id, item.name);
+      more = `<ul class="list">${eWasteRules(item.id).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${linkList(replaceLinks("appliance"))}<p class="small">출처: ${link(E_WASTE_SOURCE)}</p>`;
+    } else if (replacing) {
+      todo = { text: REPLACE_NOTE.clothing, action: replaceLinks("clothing")[0] };
+      more = linkList(replaceLinks("clothing").slice(1));
+    } else if (r.route === "diy") {
+      todo = { text: `직접 고쳐 볼 수 있어요. ${top.check}` };
+      more = `${top.supplies?.length ? `<ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
+        <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
+    } else if (r.route === "service_center" && item.category === "appliance") {
+      const s0 = steps[0];
+      todo = s0.id === "maker" ? { text: `${s0.title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: s0.links[0] }
+        : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(item.id)[0] };
+      more = `${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
         ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}
         <p class="small">실제 앱에서는 "내 위치에서 가까운 곳 찾기"로 근처 센터 목록을 보여 줘요.</p>`;
-    } else next = `<h2>${ROUTE_TITLE[r.route]}</h2>${linkList(repairLinks(r.route, S.brand, item.id, item.category))}`;
-    main.innerHTML = `<section class="verdict">
+    } else {
+      const ls = repairLinks(r.route, who.brand, item.id, item.category);
+      todo = { text: ROUTE_TITLE[r.route], action: ls[0] };
+      more = linkList(ls.slice(1));
+    }
+    const big = (l) => l.tel
+      ? `<a class="btn btn-primary big" href="tel:${l.tel}">📞 전화 걸기 ${l.tel}</a><p class="small">${esc(l.label)} · <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">홈페이지</a></p>`
+      : `<a class="btn btn-primary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`;
+    S.speech = buildSpeech({ title: VERDICT_TEXT[v].title, detail: top.safety ? `조심하세요. ${top.safety}` : undefined, action: todo.text,
+      contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
+    main.innerHTML = `<div class="section"><button class="btn btn-primary big" data-go="speak">${S.speaking ? "⏹ 그만 읽기" : "🔊 결과 읽어 주기"}</button>${S.noVoice ? `<p class="small">이 기기에는 한국어 읽기 음성이 없어요. 휴대폰 설정에서 '텍스트 음성 변환'에 한국어를 추가해 주세요.</p>` : ""}</div>
+      <section class="verdict">
         <div class="label">${item.name} 진단 결과</div>
         <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
-        <div class="compare"><div class="cell">예상 수리비: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
-        <div class="cell">${price.source === "user" ? "산 가격" : "새 제품 가격"}: <strong>${range(price.min, price.max)}</strong></div></div>
-        <p class="small">제품 가격: ${PRICE_SOURCE_TEXT[price.source]} · 수리비: ${COST_SOURCE}, ${COST_DATE}</p></section>
-      <div class="section"><h2>어떤 제품인가요?</h2>
-        ${r.productGuess ? `<p>AI가 알아본 제품: <strong>${esc(r.productGuess)}</strong> (추정)</p>` : S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : `<p>이 프로토타입은 사진으로 제품을 알아보지 않아요. 실제 앱에서는 AI가 사진 속 로고·모양으로 제품을 먼저 알아봐요.</p>`}
-        <p class="small">틀렸거나 산 가격을 알면 고쳐서 다시 진단해 보세요. 더 정확해져요.</p>
-        <button class="btn btn-secondary" data-go="retry">제품 이름·가격 고쳐서 다시 진단</button></div>
-      ${r.observation ? `<div class="section"><h2>분석 내용</h2><p>${esc(r.observation)}</p></div>` : ""}
-      <div class="section">${next}</div>
-      <div class="section"><h2>예상 원인</h2><ul class="list">${r.candidates.map((c) => {
-        const f = faultById(c.faultId);
-        return `<li><div><span class="tag">${LIKELY[c.likelihood]}</span> · <span class="tag">${DIY[f.diy]}</span></div>
-          <div><strong>${f.name}</strong></div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>
-          ${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`;
-      }).join("")}</ul></div>
-      <div class="section notice small">AI 추정 결과는 참고용이며 실제 고장 원인과 다를 수 있어요. 링크와 전화번호는 공식 정보를 다시 확인해 주세요. 이 HTML 프로토타입은 서버 없이 증상 키워드와 소리 분석 수치만 보여 줘요. 실제 AI 진단은 app/ 버전에 있어요.</div>
-      <div class="section"><div>결정에 도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join(" ")}</div>
+        <div class="compare"><div class="cell">고치는 값: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
+        <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>
+        ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
+      <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? big(todo.action) : ""}
+        ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
+      <details class="section"><summary>다른 방법 보기</summary>${more}</details>
+      <details class="section"><summary>자세히 보기 (원인·제품)</summary>
+        ${r.productGuess ? `<p>AI가 알아본 제품: <strong>${esc(r.productGuess)}</strong> (추정)</p>` : S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : `<p>이 프로토타입은 사진으로 제품을 알아보지 않아요.</p>`}
+        ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
+        <ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
+          return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>
+        <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
+        <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요. 이 HTML 프로토타입은 서버 없이 증상 글자와 소리 수치로만 추정해요.</p>
+        <button class="btn btn-secondary" data-go="retry">제품 이름·가격 고쳐서 다시 진단</button></details>
+      <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join(" ")}</div>
       ${S.voted ? `<p class="small">의견 고마워요!</p>` : ""}</div>
-      <button class="btn btn-secondary" data-go="restart">다른 물건 진단하기</button>`;
+      <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
   }
 }
 
@@ -135,13 +150,20 @@ main.addEventListener("click", (e) => {
   if (!b) return;
   const d = b.dataset;
   if (d.go === "input") set({ step: "input" });
-  else if (d.go === "restart") reset("input");
+  else if (d.go === "restart") { stopSpeaking(); set({ speaking: false, noVoice: false }); reset("input"); }
   else if (d.go === "retry") set({ step: "input", result: null, voted: "" });
   else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
   else if (d.item) set({ itemId: d.item });
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
   else if (d.go === "wrong") set({ reported: true });
+  else if (d.go === "speak") {
+    if (S.speaking) { stopSpeaking(); set({ speaking: false }); }
+    else {
+      const go = () => { const ok = speak(S.speech, () => set({ speaking: false })); set({ speaking: ok, noVoice: !ok }); };
+      if (koreanVoice()) go(); else if ("speechSynthesis" in window) { speechSynthesis.getVoices(); setTimeout(go, 400); } else set({ noVoice: true });
+    }
+  }
   else if (d.hint) set({ symptom: d.hint });
   else if (d.age) set({ age: d.age });
   else if (d.vote) set({ voted: d.vote });

@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, type Category } from "@/data/faults";
-import { BRANDS, REPLACE_NOTE, makerById, replaceLinks, repairLinks, resolveBrand, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { BRANDS, E_WASTE_SOURCE, REPLACE_NOTE, eWasteAnswer, eWasteRules, makerById, mapLinks, replaceLinks, repairLinks, resolveBrand, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
 import { PURCHASES, contactSteps, type ContactStep, type Purchase } from "@/lib/contacts";
 import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
 import { buildShareText, shareText } from "@/lib/share";
+import { buildSpeech, koreanVoice, speak, stopSpeaking } from "@/lib/speech";
 import { decide, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
 import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
@@ -59,6 +60,42 @@ function LinkList({ links, onClick }: { links: Link[]; onClick: (label: string) 
         </li>
       ))}
     </ul>
+  );
+}
+
+// 큰 버튼 하나: 전화가 있으면 전화 걸기, 아니면 링크 열기
+function BigAction({ link, onClick }: { link: Link; onClick: (label: string) => void }) {
+  const isTel = !!link.tel;
+  return (
+    <>
+      <a className="btn btn-primary big" href={isTel ? `tel:${link.tel}` : link.url}
+        {...(isTel ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+        onClick={() => onClick(isTel ? `tel ${link.label}` : link.label)}>
+        {isTel ? `📞 전화 걸기 ${link.tel}` : link.label}
+      </a>
+      {isTel && <p className="small">{link.label} · <a href={link.url} target="_blank" rel="noopener noreferrer" onClick={() => onClick(link.label)}>홈페이지</a></p>}
+    </>
+  );
+}
+
+// 🔊 읽어 주기 (다시 누르면 멈춤). 한국어 음성이 없는 기기에서는 안내만
+function ReadAloud({ text }: { text: string }) {
+  const [playing, setPlaying] = useState(false);
+  const [noVoice, setNoVoice] = useState(false);
+  useEffect(() => () => stopSpeaking(), []);
+  function toggle() {
+    if (playing) { stopSpeaking(); setPlaying(false); return; }
+    // 음성 목록이 늦게 오는 브라우저가 있어 한 번 더 기다림
+    const go = () => { const ok = speak(text, () => setPlaying(false)); setPlaying(ok); setNoVoice(!ok); };
+    if (koreanVoice()) go();
+    else if (typeof window !== "undefined" && "speechSynthesis" in window) { window.speechSynthesis.getVoices(); setTimeout(go, 400); }
+    else setNoVoice(true);
+  }
+  return (
+    <div className="section">
+      <button className="btn btn-primary big" onClick={toggle} aria-pressed={playing}>{playing ? "⏹ 그만 읽기" : "🔊 결과 읽어 주기"}</button>
+      {noVoice && <p className="small" role="status">이 기기에는 한국어 읽기 음성이 없어요. 휴대폰 설정에서 &apos;텍스트 음성 변환&apos;에 한국어를 추가해 주세요.</p>}
+    </div>
   );
 }
 
@@ -243,6 +280,25 @@ export default function Home() {
   const who = resolveBrand(brand, productName, [result?.label?.maker, result?.productGuess].filter(Boolean).join(" "));
   const steps = item ? contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: result?.label, purchase }) : [];
 
+  const replacing = verdict === "replace" && own === "own";
+  // 지금 할 일 한 줄 + 큰 버튼 하나
+  const todo: { text: string; action?: Link } = !item || !result ? { text: "" }
+    : own === "rental_option" ? { text: "고치기 전에 집주인에게 먼저 알려 주세요." }
+    : replacing && item.category === "appliance" ? eWasteAnswer(item.id, item.name)
+    : replacing ? { text: REPLACE_NOTE.clothing, action: replaceLinks("clothing")[0] }
+    : route === "diy" && top ? { text: `직접 고쳐 볼 수 있어요. ${top.check}` }
+    : route === "service_center" && item.category === "appliance"
+      ? steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
+      : steps[0].links[0]?.tel ? { text: `라벨에 적힌 ${result.label?.maker ?? "회사"}에 전화하세요. 라벨 번호와 맞는지 먼저 봐 주세요.`, action: steps[0].links[0] }
+      : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(item.id)[0] }
+    : { text: ROUTE_TITLE[route], action: repairLinks(route, who.brand, item.id, item.category)[0] };
+  const speechText = item && result ? buildSpeech({
+    title: notice ? notice.title : shownVerdict ? VERDICT_TEXT[shownVerdict].title : "판단하기 어려워요",
+    detail: top?.safety ? `조심하세요. ${top.safety}` : undefined,
+    action: todo.text,
+    contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined,
+  }) : "";
+
   async function onShare() {
     if (!item) return;
     const maker = route === "service_center" && item.category === "appliance" ? makerById(who.brand) : undefined;
@@ -416,45 +472,41 @@ export default function Home() {
 
         {step === "result" && result && item && (
           <>
+            <ReadAloud text={speechText} />
+
             {shownVerdict && top ? (
               <section className="verdict">
                 <div className="label">{item.name} 진단 결과</div>
-                {notice ? (
-                  <>
-                    <h1>{notice.title}</h1>
-                    <p>{notice.body}</p>
-                    <p className="small">비용만 보면: {VERDICT_TEXT[shownVerdict].title}</p>
-                  </>
-                ) : (
-                  <>
-                    <h1>{VERDICT_TEXT[shownVerdict].title}</h1>
-                    <p>{VERDICT_TEXT[shownVerdict].sub}</p>
-                  </>
-                )}
+                <h1>{notice ? notice.title : VERDICT_TEXT[shownVerdict].title}</h1>
+                <p>{notice ? notice.body : VERDICT_TEXT[shownVerdict].sub}</p>
                 <div className="compare">
-                  <div className="cell">예상 수리비: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
-                  <div className="cell">{price!.source === "user" ? "산 가격" : "새 제품 가격"}: <strong>{range(price!.min, price!.max)}</strong></div>
+                  <div className="cell">고치는 값: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
+                  <div className="cell">{price!.source === "user" ? "산 값" : "새로 사는 값"}: <strong>{range(price!.min, price!.max)}</strong></div>
                 </div>
-                <p className="small">제품 가격: {PRICE_SOURCE_TEXT[price!.source]} · 수리비: {COST_SOURCE}, {COST_DATE}</p>
+                {top.safety && <p className="warn">⚠️ {top.safety}</p>}
               </section>
             ) : (
               <section className="verdict">
                 <h1>{notice ? notice.title : "판단하기 어려워요"}</h1>
-                <p>{notice ? notice.body : "사진이나 동영상만으로는 원인을 찾기 어려워요. 서비스센터 점검을 권해요."}</p>
+                <p>{notice ? notice.body : "사진만으로는 알기 어려워요. 서비스센터에 물어보세요."}</p>
               </section>
             )}
 
-            <div className="section share">
-              <button className="btn btn-primary" onClick={onShare}>자녀·가족에게 결과 보내기</button>
-              <p className="small">카카오톡이나 문자로 결과를 글로 보내요. 사진은 보내지 않아요.</p>
-              {shared && <p className={shared === "fail" ? "warn" : "small"} role="status">{SHARE_RESULT[shared]}</p>}
-            </div>
+            {/* 한 화면 한 행동: 지금 할 일 하나를 큰 버튼으로 */}
+            <section className="section todo">
+              <h2>지금 할 일</h2>
+              <p className="answer">{todo.text}</p>
+              {todo.action && <BigAction link={todo.action} onClick={track} />}
+              {who.from !== "none" && route === "service_center" && !replacing && (
+                <p className="small">{BRAND_FROM[who.from]}: {makerById(who.brand)!.name}</p>
+              )}
+            </section>
 
             {own === "rental_option" && (
               <div className="section">
-                <h2>집주인에게 보낼 문자 예시</h2>
+                <h2>집주인에게 보낼 문자</h2>
                 <p className="quote">{landlordMessage(item.name, symptom)}</p>
-                <button className="btn btn-secondary" onClick={() => {
+                <button className="btn btn-secondary big" onClick={() => {
                   navigator.clipboard?.writeText(landlordMessage(item.name, symptom)).then(() => setCopiedMsg(true), () => {});
                   track("landlord_message_copy");
                 }}>문자 복사하기</button>
@@ -462,80 +514,63 @@ export default function Home() {
               </div>
             )}
 
-            <div className="section">
-              <h2>어떤 제품인가요?</h2>
-              {result.productGuess ? (
-                <p>AI가 알아본 제품: <strong>{result.productGuess}</strong> (추정)</p>
-              ) : productName ? (
-                <p>적어 주신 제품: <strong>{productName}</strong></p>
-              ) : (
-                <p>{result.mode === "ai" ? "사진만으로는 어떤 제품인지 알아보지 못했어요." : "데모 모드에서는 사진으로 제품을 알아보지 않아요."}</p>
-              )}
-              <p className="small">틀렸거나 산 가격을 알면 고쳐서 다시 진단해 보세요. 더 정확해져요.</p>
-              <button className="btn btn-secondary" onClick={() => { setResult(null); setVoted(""); setShared(""); setCopiedMsg(false); setStep("input"); }}>제품 이름·가격 고쳐서 다시 진단</button>
+            <div className="section share">
+              <button className="btn btn-secondary big" onClick={onShare}>자녀·가족에게 보내기</button>
+              {shared && <p className={shared === "fail" ? "warn" : "small"} role="status">{SHARE_RESULT[shared]}</p>}
             </div>
 
-            {result.observation && (
-              <div className="section">
-                <h2>{result.mode === "ai" ? "AI가 보고 들은 것" : "분석 내용"}</h2>
-                <p>{result.observation}</p>
-              </div>
-            )}
-
-            <div className="section">
-              <h2>
-                {own === "rental_option" ? "집주인이 직접 맡기라고 하면"
-                  : verdict === "replace" && own === "own" ? "바꾸신다면"
-                  : ROUTE_TITLE[route]}
-              </h2>
-              {own === "rental_sub" && (
-                <p className="small">삼성·LG 같은 제조사 구독이면 아래 서비스센터로, 다른 렌탈 회사면 그 회사 고객센터로 연락하세요.</p>
-              )}
-              {verdict === "replace" && own === "own" ? (
+            <details className="section">
+              <summary>다른 방법 보기</summary>
+              {replacing ? (
                 <>
-                  <p>{REPLACE_NOTE[item.category]}</p>
-                  <LinkList links={replaceLinks(item.category)} onClick={track} />
+                  {item.category === "appliance" ? (
+                    <>
+                      <ul className="list">{eWasteRules(item.id).map((r) => <li key={r}>{r}</li>)}</ul>
+                      <LinkList links={replaceLinks(item.category)} onClick={track} />
+                      <p className="small">출처: <a href={E_WASTE_SOURCE.url} target="_blank" rel="noopener noreferrer">{E_WASTE_SOURCE.label}</a></p>
+                    </>
+                  ) : (
+                    <LinkList links={replaceLinks(item.category).slice(1)} onClick={track} />
+                  )}
                 </>
               ) : route === "diy" && top ? (
                 <>
                   {top.supplies?.length ? (
-                    <>
-                      <p>이런 제품이 필요해요.</p>
-                      <ul className="supplies">
-                        {top.supplies.map((s) => (
-                          <li key={s}>
-                            <strong>{s}</strong> — 사러 가기: <LinkInline links={shoppingLinks(s)} onClick={track} />
-                          </li>
-                        ))}
-                      </ul>
-                    </>
+                    <ul className="supplies">
+                      {top.supplies.map((s) => (
+                        <li key={s}><strong>{s}</strong> 사러 가기: <LinkInline links={shoppingLinks(s)} onClick={track} /></li>
+                      ))}
+                    </ul>
                   ) : null}
-                  <p>방법: {top.check}</p>
                   <p className="small">직접 하기 어려우면 근처 {item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>
                   <LinkList links={repairLinks("local_shop", who.brand, item.id, item.category)} onClick={track} />
                 </>
               ) : route === "service_center" && item.category === "appliance" ? (
                 <>
-                  {who.from !== "none" && <p className="small">{BRAND_FROM[who.from]}: <strong>{makerById(who.brand)!.name}</strong>. 아니면 다시 진단에서 회사를 골라 주세요.</p>}
-                  <p className="small">위에서부터 차례로 연락해 보세요.</p>
+                  {own === "rental_sub" && <p className="small">렌탈 제품이면 렌탈 회사 고객센터에 먼저 연락하세요.</p>}
                   <ContactSteps steps={steps} brand={who.brand} onClick={track}
                     onWrong={() => send("wrong_number", { itemId, verdict: verdict ?? "unsure", value: who.brand !== "other" ? who.brand : result.label?.tel ? "label" : "map" })} />
                 </>
               ) : (
-                <LinkList links={repairLinks(route, who.brand, item.id, item.category)} onClick={track} />
+                <LinkList links={repairLinks(route, who.brand, item.id, item.category).slice(1)} onClick={track} />
               )}
-            </div>
+            </details>
 
-            {result.candidates.length > 0 && (
-              <div className="section">
-                <h2>예상 원인</h2>
+            <details className="section">
+              <summary>자세히 보기 (원인·제품)</summary>
+              <p>
+                {result.productGuess ? <>AI가 알아본 제품: <strong>{result.productGuess}</strong> (추정)</>
+                  : productName ? <>적어 주신 제품: <strong>{productName}</strong></>
+                  : result.mode === "ai" ? "사진만으로는 어떤 제품인지 몰라요." : "데모 모드에서는 사진으로 제품을 알아보지 않아요."}
+              </p>
+              {result.observation && <p>{result.mode === "ai" ? "AI가 보고 들은 것" : "분석 내용"}: {result.observation}</p>}
+              {result.candidates.length > 0 && (
                 <ul className="list">
                   {result.candidates.map((c) => {
                     const f = faultById(c.faultId)!;
                     return (
                       <li key={c.faultId}>
-                        <div><span className="tag">{LIKELY[c.likelihood]}</span>{" · "}<span className="tag">{DIY[f.diy]}</span></div>
-                        <div><strong>{f.name}</strong></div>
+                        <div><strong>{f.name}</strong> · {LIKELY[c.likelihood]} · {DIY[f.diy]}</div>
                         <div>{c.reason}</div>
                         <div>확인 방법: {f.check}</div>
                         {f.safety && <div className="warn">⚠️ {f.safety}</div>}
@@ -543,19 +578,20 @@ export default function Home() {
                     );
                   })}
                 </ul>
-              </div>
-            )}
-
-            <div className="section notice small">
-              AI 추정 결과는 참고용이며 실제 고장 원인과 다를 수 있어요. 링크와 전화번호는 공식 정보를 다시 확인해 주세요.
-              {result.mode === "demo" && " 지금은 데모 모드라 증상 키워드로만 추정했어요."}
-            </div>
+              )}
+              {price && <p className="small">값 근거: {PRICE_SOURCE_TEXT[price.source]} · 고치는 값: {COST_SOURCE}, {COST_DATE}</p>}
+              <p className="small">
+                AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.
+                {result.mode === "demo" && " 지금은 데모 모드라 증상 글자로만 추정했어요."}
+              </p>
+              <button className="btn btn-secondary" onClick={() => { setResult(null); setVoted(""); setShared(""); setCopiedMsg(false); setStep("input"); }}>제품 이름·가격 고쳐서 다시 진단</button>
+            </details>
 
             <div className="section">
-              <div>결정에 도움이 됐나요?</div>
+              <div>도움이 됐나요?</div>
               <div className="feedback">
                 {["👍", "👎"].map((v) => (
-                  <button key={v} className="chip" aria-pressed={voted === v} disabled={!!voted}
+                  <button key={v} className="chip big-chip" aria-pressed={voted === v} disabled={!!voted}
                     onClick={() => { setVoted(v); send("helpful", { itemId, verdict: verdict ?? "unsure", value: v === "👍" ? "up" : "down" }); }}>
                     {v}
                   </button>
@@ -563,7 +599,7 @@ export default function Home() {
               </div>
             </div>
 
-            <button className="btn btn-secondary" onClick={() => { track("restart"); reset("input"); }}>다른 물건 진단하기</button>
+            <button className="btn btn-secondary big" onClick={() => { track("restart"); reset("input"); }}>다른 물건 진단하기</button>
           </>
         )}
       </main>

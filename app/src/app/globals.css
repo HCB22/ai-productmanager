@@ -13,3 +13,9 @@
 /* 휴대폰 노치·홈 바 영역 피하기 (앱으로 설치했을 때) */
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); }
 .nav { padding-top: env(safe-area-inset-top); }
+
+/* 시니어: 큰 버튼 하나, 답 한 줄 크게 */
+.big { display: block; width: 100%; max-width: 480px; box-sizing: border-box; text-align: center; font-size: 1.2em; padding: 16px; margin: 8px 0; }
+.answer { font-size: 1.25em; }
+.big-chip { font-size: 1.5em; padding: 8px 20px; }
+details > summary { cursor: pointer; padding: 12px 0; font-size: 1.1em; }

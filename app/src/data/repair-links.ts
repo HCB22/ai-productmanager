@@ -107,7 +107,42 @@ export function centerMapLink(brand: Brand): Link {
   return { label: `카카오맵에서 "${q}" 찾기`, url: `https://map.kakao.com/?q=${encodeURIComponent(`내 주변 ${q}`)}` };
 }
 
-export const E_WASTE_PICKUP = { label: "폐가전 무상 방문수거 예약", url: "https://www.15990903.or.kr", tel: "1599-0903" };
+export const E_WASTE_PICKUP = { label: "폐가전 무상 방문수거 예약 (평일 8~18시)", url: "https://www.15990903.or.kr", tel: "1599-0903" };
+
+// 폐가전 무상 방문수거 규칙 (출처: 강동구청 안내, 2026-12-17 확인. 지역마다 다를 수 있음)
+export const E_WASTE_SOURCE = { label: "출처: 강동구청 폐가전 무상 방문수거 안내", url: "https://gangdong.go.kr/web/newportal/contents/gdp_005_004_010_004_002" };
+// 높이 1m 이상 대형 가전. 지금 MVP 품목(이어폰·전기포트·전자레인지·드라이기·무선 청소기)은 모두 소형
+const LARGE_APPLIANCES = new Set<string>(["tv", "fridge", "aircon", "washer"]);
+export const isLargeAppliance = (itemId: string) => LARGE_APPLIANCES.has(itemId);
+
+// 받침 있으면 "은", 없으면 "는"
+export const eunNeun = (word: string) => {
+  const c = word.charCodeAt(word.length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? "은" : "는";
+};
+
+// 진단한 품목에 맞는 답 한 줄 + 할 일 하나 (시니어: 조건 목록 대신 답만)
+export function eWasteAnswer(itemId: string, itemName: string): { text: string; action: Link } {
+  if (isLargeAppliance(itemId)) {
+    return { text: `${itemName}${eunNeun(itemName)} 무료로 집에 와서 가져가요.`, action: E_WASTE_PICKUP };
+  }
+  return {
+    text: `${itemName} 1개는 가까운 주민센터 폐가전 수거함에 넣으세요.`,
+    action: { label: "가까운 주민센터 찾기", url: `https://map.kakao.com/?q=${encodeURIComponent("내 주변 주민센터")}` },
+  };
+}
+
+// "자세히 보기"에 접어 두는 규칙
+export function eWasteRules(itemId: string): string[] {
+  return [
+    ...(isLargeAppliance(itemId)
+      ? ["높이 1m 이상 큰 가전(TV·냉장고·에어컨·세탁기)은 1개만 있어도 무료로 가져가요."]
+      : ["작은 가전을 5개 이상 모으면 집으로 와서 무료로 가져가요. 신청: 1599-0903 (평일 8~18시)"]),
+    "부품을 뜯었거나 부서진 제품은 안 가져가요. 구청에 대형폐기물로 신고(유료)해 주세요.",
+    "가구는 안 가져가요. 구청에 대형폐기물로 신고해 주세요.",
+    "동네마다 조금 다를 수 있어요. 구청에 물어보세요.",
+  ];
+}
 
 // 옷·신발·가방을 바꿀 때: 버리지 말고 기부하거나 의류수거함으로
 export const CLOTHING_DONATION: Link[] = [
@@ -170,7 +205,7 @@ export function replaceLinks(category: Category): Link[] {
 }
 
 export const REPLACE_NOTE: Record<Category, string> = {
-  appliance: "쓰던 가전은 무료로 가져가요.",
+  appliance: "쓰던 가전은 무료로 버릴 수 있어요. 아래 규칙을 확인해 주세요.",
   clothing: "버리지 말고 기부해 주세요. 깨끗하면 다시 입을 분께 가고, 기부금 영수증도 받을 수 있어요. 많이 낡았으면 의류수거함에 넣어 주세요.",
 };
 
