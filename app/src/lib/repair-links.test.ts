@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fallbackRoute, repairLinks, replaceLinks, shoppingLinks } from "../data/repair-links.ts";
+import { eWasteAnswer, eWasteRules, eunNeun, fallbackRoute, repairLinks, replaceLinks, shoppingLinks } from "../data/repair-links.ts";
 
 test("쉬운 DIY는 직접 고치기", () => assert.equal(fallbackRoute("appliance", "easy", false), "diy"));
 test("위험한 고장은 쉬워도 서비스센터", () => assert.equal(fallbackRoute("appliance", "easy", true), "service_center"));
@@ -22,3 +22,20 @@ test("옷을 바꾸면 기부처와 의류수거함 (폐가전 수거 아님)", 
   assert.ok(l.some((x) => x.url.includes("beautifulstore")) && l.some((x) => x.label.includes("의류수거함")) && l.every((x) => x.tel !== "1599-0903"));
 });
 test("운동화는 구두 수선 검색", () => assert.ok(repairLinks("local_shop", "other", "sneakers", "clothing")[0].label.includes("구두 수선")));
+test("소형 가전 1개: 주민센터 수거함으로 한 줄 답", () => {
+  const a = eWasteAnswer("kettle", "전기포트");
+  assert.equal(a.text, "전기포트 1개는 가까운 주민센터 폐가전 수거함에 넣으세요.");
+  assert.ok(a.action.url.includes("map.kakao.com"));
+});
+test("대형 가전: 무료 방문수거 + 1599-0903", () => {
+  const a = eWasteAnswer("fridge", "냉장고");
+  assert.ok(a.text.startsWith("냉장고는 무료로") && a.action.tel === "1599-0903");
+});
+test("자세히 보기 규칙: 5개 이상, 부서진 제품, 가구, 지역차", () => {
+  const r = eWasteRules("kettle").join(" ");
+  assert.ok(r.includes("5개 이상") && r.includes("부서진") && r.includes("가구") && r.includes("동네마다"));
+});
+test("받침에 맞는 은/는", () => {
+  assert.equal(eunNeun("무선 이어폰"), "은");
+  assert.equal(eunNeun("냉장고"), "는");
+});
