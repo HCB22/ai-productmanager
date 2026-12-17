@@ -35,10 +35,17 @@ export const ITEMS: Item[] = [
   { id: "microwave", category: "appliance", name: "전자레인지", newPriceMin: 90000, newPriceMax: 250000 },
   { id: "hairdryer", category: "appliance", name: "드라이기", newPriceMin: 20000, newPriceMax: 150000 },
   { id: "vacuum", category: "appliance", name: "무선 청소기", newPriceMin: 150000, newPriceMax: 700000 },
+  { id: "smartphone", category: "appliance", name: "휴대폰", newPriceMin: 200000, newPriceMax: 1500000 },
+  { id: "rice_cooker", category: "appliance", name: "전기밥솥", newPriceMin: 60000, newPriceMax: 400000 },
+  { id: "fan", category: "appliance", name: "선풍기", newPriceMin: 30000, newPriceMax: 150000 },
+  { id: "airfryer", category: "appliance", name: "에어프라이어", newPriceMin: 40000, newPriceMax: 250000 },
+  { id: "heating_pad", category: "appliance", name: "전기장판·전기요", newPriceMin: 30000, newPriceMax: 200000 },
+  { id: "humidifier", category: "appliance", name: "가습기", newPriceMin: 30000, newPriceMax: 200000 },
   { id: "padding", category: "clothing", name: "패딩·점퍼", newPriceMin: 80000, newPriceMax: 400000 },
   { id: "jeans", category: "clothing", name: "청바지·바지", newPriceMin: 30000, newPriceMax: 150000 },
   { id: "shirt", category: "clothing", name: "셔츠·니트", newPriceMin: 20000, newPriceMax: 120000 },
   { id: "sneakers", category: "clothing", name: "운동화", newPriceMin: 60000, newPriceMax: 250000 },
+  { id: "dress_shoes", category: "clothing", name: "구두", newPriceMin: 80000, newPriceMax: 400000 },
   { id: "bag", category: "clothing", name: "가방", newPriceMin: 40000, newPriceMax: 300000 },
 ];
 
@@ -65,6 +72,30 @@ export const FAULTS: FaultType[] = [
   { id: "vacuum-battery", itemId: "vacuum", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "사용 시간 짧음"], check: "완충 후 사용 시간이 처음보다 절반 이하인지 확인", diy: "easy", repairMin: 50000, repairMax: 150000, supplies: ["무선청소기 호환 배터리"] },
   { id: "vacuum-brush", itemId: "vacuum", name: "브러시 머리카락 엉킴", symptoms: ["브러시 안 돎", "흡입 약함"], check: "헤드를 분리해 브러시에 머리카락이 감겼는지 확인", diy: "easy", repairMin: 0, repairMax: 40000, supplies: ["가위", "청소기 브러시 교체용"] },
   { id: "vacuum-filter", itemId: "vacuum", name: "필터 막힘", symptoms: ["흡입 약함", "소음 큼", "이상한 소리"], check: "먼지통 필터를 빼서 물세척 후 완전히 말리기", diy: "easy", repairMin: 0, repairMax: 25000, supplies: ["무선청소기 필터 교체용"] },
+  // 휴대폰
+  { id: "phone-screen", itemId: "smartphone", name: "화면(액정) 깨짐", symptoms: ["화면 깨짐", "금 감", "터치 안 됨"], check: "화면에 금이 갔거나 터치가 안 되는 곳이 있는지 확인", diy: "pro", repairMin: 150000, repairMax: 400000 },
+  { id: "phone-battery", itemId: "smartphone", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "배터리 빨리 닳음", "뜨거워짐"], check: "설정의 배터리 메뉴에서 배터리 상태(성능)가 80% 아래인지 확인", diy: "pro", repairMin: 50000, repairMax: 130000, safety: "배터리가 부풀었으면 바로 쓰지 말고 서비스센터에 가져가세요. 누르거나 뜯지 마세요." },
+  { id: "phone-port", itemId: "smartphone", name: "충전 단자 먼지 막힘", symptoms: ["충전 안 됨", "선 흔들면 충전됨"], check: "충전 구멍 안에 먼지가 있는지 불빛으로 비춰 보기 (핀·쇠붙이로 쑤시지 마세요)", diy: "easy", repairMin: 0, repairMax: 50000, supplies: ["휴대폰 충전단자 청소 솔"] },
+  // 전기밥솥
+  { id: "rice-gasket", itemId: "rice_cooker", name: "뚜껑 고무패킹 낡음", symptoms: ["김 샘", "뚜껑에서 김 나옴", "밥 설익음"], check: "뚜껑 안쪽 고무패킹이 딱딱하거나 찢어졌는지 확인", diy: "easy", repairMin: 5000, repairMax: 20000, supplies: ["밥솥 고무패킹"] },
+  { id: "rice-pot", itemId: "rice_cooker", name: "내솥 코팅 벗겨짐", symptoms: ["밥 눌어붙음", "코팅 벗겨짐"], check: "내솥 바닥에 코팅이 벗겨진 곳이 있는지 확인", diy: "easy", repairMin: 30000, repairMax: 80000, supplies: ["밥솥 내솥"] },
+  { id: "rice-heater", itemId: "rice_cooker", name: "가열 부품·센서 고장", symptoms: ["밥 안 됨", "전원 안 켜짐", "에러 표시"], check: "화면에 에러 번호가 뜨면 적어 두기 (서비스센터에 알려 주세요)", diy: "pro", repairMin: 30000, repairMax: 100000, safety: ELEC },
+  // 선풍기
+  { id: "fan-motor", itemId: "fan", name: "모터 축 뻑뻑함·모터 고장", symptoms: ["날개 느림", "안 돌아감", "탄 냄새"], check: "전원을 뽑고 날개를 손으로 돌려 뻑뻑한지 확인 (탄 냄새가 나면 바로 사용 중지)", diy: "pro", repairMin: 15000, repairMax: 40000, safety: ELEC },
+  { id: "fan-swing", itemId: "fan", name: "회전(좌우) 안 됨", symptoms: ["회전 안 됨", "고개 안 돌아감"], check: "회전 버튼이나 머리 위 회전 손잡이가 눌려 있는지 확인", diy: "normal", repairMin: 0, repairMax: 25000 },
+  { id: "fan-blade", itemId: "fan", name: "날개 흔들림·금 감", symptoms: ["소음", "덜덜거림", "흔들림"], check: "날개 고정 캡을 끝까지 조였는지, 날개에 금이 갔는지 확인", diy: "easy", repairMin: 0, repairMax: 15000, supplies: ["선풍기 날개"] },
+  // 에어프라이어
+  { id: "airfryer-basket", itemId: "airfryer", name: "바스켓 코팅 벗겨짐", symptoms: ["코팅 벗겨짐", "음식 눌어붙음"], check: "바스켓 바닥 코팅이 벗겨져 쇠가 보이는지 확인", diy: "easy", repairMin: 15000, repairMax: 40000, supplies: ["에어프라이어 바스켓"] },
+  { id: "airfryer-heater", itemId: "airfryer", name: "열선 고장", symptoms: ["안 뜨거움", "안 익음"], check: "5분 예열한 뒤에도 안쪽이 따뜻해지지 않는지 확인", diy: "pro", repairMin: 25000, repairMax: 60000, safety: ELEC },
+  { id: "airfryer-power", itemId: "airfryer", name: "전원·타이머 고장", symptoms: ["전원 안 켜짐", "타이머 안 돌아감"], check: "바스켓을 끝까지 밀어 넣었는지 확인 (덜 들어가면 안 켜져요)", diy: "pro", repairMin: 15000, repairMax: 40000, safety: ELEC },
+  // 전기장판·전기요
+  { id: "heat-controller", itemId: "heating_pad", name: "온도조절기 고장", symptoms: ["전원 안 켜짐", "온도 조절 안 됨", "불 안 들어옴"], check: "조절기를 장판 연결 부분에 끝까지 꽂았는지 확인", diy: "normal", repairMin: 15000, repairMax: 40000, safety: "같은 회사·같은 모델의 정품 조절기만 쓰세요. 맞지 않는 조절기는 불이 날 수 있어요.", supplies: ["전기장판 온도조절기"] },
+  { id: "heat-wire", itemId: "heating_pad", name: "열선 끊어짐", symptoms: ["한쪽만 따뜻함", "일부 차가움", "탄 냄새"], check: "탄 자국이나 냄새가 있는지 눈으로만 확인하고, 있으면 바로 코드를 뽑기", diy: "pro", repairMin: 30000, repairMax: 80000, safety: "열선이 끊어진 장판은 불이 날 수 있어요. 직접 고치지 말고 바로 사용을 멈추세요." },
+  { id: "heat-cover", itemId: "heating_pad", name: "커버 찢어짐·얼룩", symptoms: ["커버 찢어짐", "얼룩"], check: "겉 커버만 상했는지, 안쪽 열선이 보이는지 확인 (열선이 보이면 사용 중지)", diy: "easy", repairMin: 10000, repairMax: 40000, supplies: ["전기장판 커버"] },
+  // 가습기
+  { id: "humid-scale", itemId: "humidifier", name: "물때·물곰팡이", symptoms: ["분무 약함", "냄새", "하얀 가루"], check: "물통과 진동판에 하얀 물때나 물곰팡이가 있는지 확인 (구연산 세척)", diy: "easy", repairMin: 0, repairMax: 5000, supplies: ["구연산", "가습기 청소 솔"] },
+  { id: "humid-transducer", itemId: "humidifier", name: "진동자(초음파판) 고장", symptoms: ["분무 안 됨", "김 안 나옴"], check: "물이 충분한데도 김이 전혀 안 나오는지 확인", diy: "normal", repairMin: 10000, repairMax: 30000, safety: "갈아 끼울 때는 꼭 전원 코드를 뽑고 물을 비운 뒤에 하세요.", supplies: ["가습기 진동자"] },
+  { id: "humid-power", itemId: "humidifier", name: "전원·물 감지 센서 고장", symptoms: ["전원 안 켜짐", "불 깜빡임"], check: "물통을 끝까지 끼웠는지, 물이 충분한지 확인", diy: "pro", repairMin: 15000, repairMax: 40000, safety: ELEC },
   // 패딩
   { id: "padding-zipper-slider", itemId: "padding", name: "지퍼 슬라이더(고리) 벌어짐", symptoms: ["지퍼 올려도 벌어짐"], check: "슬라이더 양옆을 펜치로 살짝 조여 보기", diy: "easy", repairMin: 5000, repairMax: 10000, supplies: ["롱노즈 펜치", "지퍼 슬라이더 교체 키트"] },
   { id: "padding-zipper-full", itemId: "padding", name: "지퍼 전체 교체 필요", symptoms: ["이가 빠짐", "지퍼 끊어짐"], check: "지퍼 이빨이 빠지거나 부러졌는지 확인", diy: "pro", repairMin: 15000, repairMax: 35000 },
@@ -81,6 +112,10 @@ export const FAULTS: FaultType[] = [
   { id: "sneakers-sole", itemId: "sneakers", name: "밑창 떨어짐", symptoms: ["밑창 벌어짐", "입 벌림"], check: "밑창이 앞코만 떨어졌는지 전체인지 확인", diy: "normal", repairMin: 10000, repairMax: 30000, supplies: ["신발 전용 접착제", "집게"] },
   { id: "sneakers-heel", itemId: "sneakers", name: "뒤꿈치 안감 해짐", symptoms: ["뒤꿈치 구멍", "안감 찢어짐"], check: "안쪽 뒤꿈치 천이 찢어졌는지 확인", diy: "pro", repairMin: 10000, repairMax: 25000 },
   { id: "sneakers-wear", itemId: "sneakers", name: "밑창 마모", symptoms: ["밑창 닳음", "미끄러움"], check: "밑창 무늬가 거의 없어졌는지 확인", diy: "pro", repairMin: 30000, repairMax: 60000 },
+  // 구두
+  { id: "shoes-heel", itemId: "dress_shoes", name: "굽(뒤축) 닳음", symptoms: ["굽 닳음", "뒤축 닳음", "딱딱 소리"], check: "뒤축 고무가 비스듬히 닳았는지 확인", diy: "pro", repairMin: 8000, repairMax: 20000 },
+  { id: "shoes-sole", itemId: "dress_shoes", name: "밑창 떨어짐·구멍", symptoms: ["밑창 벌어짐", "밑창 구멍", "물 샘"], check: "밑창이 떨어진 건지, 구멍이 난 건지 확인", diy: "pro", repairMin: 20000, repairMax: 60000 },
+  { id: "shoes-scuff", itemId: "dress_shoes", name: "가죽 긁힘·색 빠짐", symptoms: ["긁힘", "색 바램", "가죽 갈라짐"], check: "긁힌 곳이 겉만 상했는지, 가죽이 갈라졌는지 확인", diy: "easy", repairMin: 0, repairMax: 20000, supplies: ["구두약", "가죽 크림"] },
   // 가방
   { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 10000, repairMax: 30000, supplies: ["가죽 수선 바늘 실 세트", "가방 끈 교체용"] },
   { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 25000, supplies: ["지퍼 슬라이더 교체 키트", "롱노즈 펜치"] },

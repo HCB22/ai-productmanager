@@ -30,8 +30,8 @@ const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_s
 
 // 글을 읽기 어려운 분도 고를 수 있게 그림과 함께
 const ITEM_ICON: Record<string, string> = {
-  earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹",
-  padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", bag: "👜",
+  earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", smartphone: "📱", rice_cooker: "🍚", fan: "🌀", airfryer: "🍟", heating_pad: "🛏️", humidifier: "💧",
+  padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", dress_shoes: "👞", bag: "👜",
 };
 const BRAND_FROM = { chip: "고르신 회사", name: "적어 주신 제품 이름", photo: "사진(라벨·로고)에서 알아본 회사", none: "" } as const;
 
@@ -542,7 +542,7 @@ export default function Home() {
                       ))}
                     </ul>
                   ) : null}
-                  <p className="small">직접 하기 어려우면 근처 {item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>
+                  <p className="small">직접 하기 어려우면 근처 {item.category === "clothing" ? (["sneakers", "dress_shoes"].includes(item.id) ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>
                   <LinkList links={repairLinks("local_shop", who.brand, item.id, item.category)} onClick={track} />
                 </>
               ) : route === "service_center" && item.category === "appliance" ? (

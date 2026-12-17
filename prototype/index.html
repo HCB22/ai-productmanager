@@ -108,10 +108,17 @@ var FX = (() => {
     { id: "microwave", category: "appliance", name: "\uC804\uC790\uB808\uC778\uC9C0", newPriceMin: 9e4, newPriceMax: 25e4 },
     { id: "hairdryer", category: "appliance", name: "\uB4DC\uB77C\uC774\uAE30", newPriceMin: 2e4, newPriceMax: 15e4 },
     { id: "vacuum", category: "appliance", name: "\uBB34\uC120 \uCCAD\uC18C\uAE30", newPriceMin: 15e4, newPriceMax: 7e5 },
+    { id: "smartphone", category: "appliance", name: "\uD734\uB300\uD3F0", newPriceMin: 2e5, newPriceMax: 15e5 },
+    { id: "rice_cooker", category: "appliance", name: "\uC804\uAE30\uBC25\uC1A5", newPriceMin: 6e4, newPriceMax: 4e5 },
+    { id: "fan", category: "appliance", name: "\uC120\uD48D\uAE30", newPriceMin: 3e4, newPriceMax: 15e4 },
+    { id: "airfryer", category: "appliance", name: "\uC5D0\uC5B4\uD504\uB77C\uC774\uC5B4", newPriceMin: 4e4, newPriceMax: 25e4 },
+    { id: "heating_pad", category: "appliance", name: "\uC804\uAE30\uC7A5\uD310\xB7\uC804\uAE30\uC694", newPriceMin: 3e4, newPriceMax: 2e5 },
+    { id: "humidifier", category: "appliance", name: "\uAC00\uC2B5\uAE30", newPriceMin: 3e4, newPriceMax: 2e5 },
     { id: "padding", category: "clothing", name: "\uD328\uB529\xB7\uC810\uD37C", newPriceMin: 8e4, newPriceMax: 4e5 },
     { id: "jeans", category: "clothing", name: "\uCCAD\uBC14\uC9C0\xB7\uBC14\uC9C0", newPriceMin: 3e4, newPriceMax: 15e4 },
     { id: "shirt", category: "clothing", name: "\uC154\uCE20\xB7\uB2C8\uD2B8", newPriceMin: 2e4, newPriceMax: 12e4 },
     { id: "sneakers", category: "clothing", name: "\uC6B4\uB3D9\uD654", newPriceMin: 6e4, newPriceMax: 25e4 },
+    { id: "dress_shoes", category: "clothing", name: "\uAD6C\uB450", newPriceMin: 8e4, newPriceMax: 4e5 },
     { id: "bag", category: "clothing", name: "\uAC00\uBC29", newPriceMin: 4e4, newPriceMax: 3e5 }
   ];
   var ELEC = "\uC804\uAE30 \uC81C\uD488 \uB0B4\uBD80 \uBD84\uD574\uB294 \uAC10\uC804\xB7\uD654\uC7AC \uC704\uD5D8\uC774 \uC788\uC5B4\uC694. \uC804\uBB38\uAC00\uC5D0\uAC8C \uB9E1\uAE30\uC138\uC694.";
@@ -136,6 +143,30 @@ var FX = (() => {
     { id: "vacuum-battery", itemId: "vacuum", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uC0AC\uC6A9 \uC2DC\uAC04 \uC9E7\uC74C"], check: "\uC644\uCDA9 \uD6C4 \uC0AC\uC6A9 \uC2DC\uAC04\uC774 \uCC98\uC74C\uBCF4\uB2E4 \uC808\uBC18 \uC774\uD558\uC778\uC9C0 \uD655\uC778", diy: "easy", repairMin: 5e4, repairMax: 15e4, supplies: ["\uBB34\uC120\uCCAD\uC18C\uAE30 \uD638\uD658 \uBC30\uD130\uB9AC"] },
     { id: "vacuum-brush", itemId: "vacuum", name: "\uBE0C\uB7EC\uC2DC \uBA38\uB9AC\uCE74\uB77D \uC5C9\uD0B4", symptoms: ["\uBE0C\uB7EC\uC2DC \uC548 \uB3CE", "\uD761\uC785 \uC57D\uD568"], check: "\uD5E4\uB4DC\uB97C \uBD84\uB9AC\uD574 \uBE0C\uB7EC\uC2DC\uC5D0 \uBA38\uB9AC\uCE74\uB77D\uC774 \uAC10\uACBC\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 4e4, supplies: ["\uAC00\uC704", "\uCCAD\uC18C\uAE30 \uBE0C\uB7EC\uC2DC \uAD50\uCCB4\uC6A9"] },
     { id: "vacuum-filter", itemId: "vacuum", name: "\uD544\uD130 \uB9C9\uD798", symptoms: ["\uD761\uC785 \uC57D\uD568", "\uC18C\uC74C \uD07C", "\uC774\uC0C1\uD55C \uC18C\uB9AC"], check: "\uBA3C\uC9C0\uD1B5 \uD544\uD130\uB97C \uBE7C\uC11C \uBB3C\uC138\uCC99 \uD6C4 \uC644\uC804\uD788 \uB9D0\uB9AC\uAE30", diy: "easy", repairMin: 0, repairMax: 25e3, supplies: ["\uBB34\uC120\uCCAD\uC18C\uAE30 \uD544\uD130 \uAD50\uCCB4\uC6A9"] },
+    // 휴대폰
+    { id: "phone-screen", itemId: "smartphone", name: "\uD654\uBA74(\uC561\uC815) \uAE68\uC9D0", symptoms: ["\uD654\uBA74 \uAE68\uC9D0", "\uAE08 \uAC10", "\uD130\uCE58 \uC548 \uB428"], check: "\uD654\uBA74\uC5D0 \uAE08\uC774 \uAC14\uAC70\uB098 \uD130\uCE58\uAC00 \uC548 \uB418\uB294 \uACF3\uC774 \uC788\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e4, repairMax: 4e5 },
+    { id: "phone-battery", itemId: "smartphone", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uBC30\uD130\uB9AC \uBE68\uB9AC \uB2F3\uC74C", "\uB728\uAC70\uC6CC\uC9D0"], check: "\uC124\uC815\uC758 \uBC30\uD130\uB9AC \uBA54\uB274\uC5D0\uC11C \uBC30\uD130\uB9AC \uC0C1\uD0DC(\uC131\uB2A5)\uAC00 80% \uC544\uB798\uC778\uC9C0 \uD655\uC778", diy: "pro", repairMin: 5e4, repairMax: 13e4, safety: "\uBC30\uD130\uB9AC\uAC00 \uBD80\uD480\uC5C8\uC73C\uBA74 \uBC14\uB85C \uC4F0\uC9C0 \uB9D0\uACE0 \uC11C\uBE44\uC2A4\uC13C\uD130\uC5D0 \uAC00\uC838\uAC00\uC138\uC694. \uB204\uB974\uAC70\uB098 \uB72F\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "phone-port", itemId: "smartphone", name: "\uCDA9\uC804 \uB2E8\uC790 \uBA3C\uC9C0 \uB9C9\uD798", symptoms: ["\uCDA9\uC804 \uC548 \uB428", "\uC120 \uD754\uB4E4\uBA74 \uCDA9\uC804\uB428"], check: "\uCDA9\uC804 \uAD6C\uBA4D \uC548\uC5D0 \uBA3C\uC9C0\uAC00 \uC788\uB294\uC9C0 \uBD88\uBE5B\uC73C\uB85C \uBE44\uCDB0 \uBCF4\uAE30 (\uD540\xB7\uC1E0\uBD99\uC774\uB85C \uC464\uC2DC\uC9C0 \uB9C8\uC138\uC694)", diy: "easy", repairMin: 0, repairMax: 5e4, supplies: ["\uD734\uB300\uD3F0 \uCDA9\uC804\uB2E8\uC790 \uCCAD\uC18C \uC194"] },
+    // 전기밥솥
+    { id: "rice-gasket", itemId: "rice_cooker", name: "\uB69C\uAED1 \uACE0\uBB34\uD328\uD0B9 \uB0A1\uC74C", symptoms: ["\uAE40 \uC0D8", "\uB69C\uAED1\uC5D0\uC11C \uAE40 \uB098\uC634", "\uBC25 \uC124\uC775\uC74C"], check: "\uB69C\uAED1 \uC548\uCABD \uACE0\uBB34\uD328\uD0B9\uC774 \uB531\uB531\uD558\uAC70\uB098 \uCC22\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 5e3, repairMax: 2e4, supplies: ["\uBC25\uC1A5 \uACE0\uBB34\uD328\uD0B9"] },
+    { id: "rice-pot", itemId: "rice_cooker", name: "\uB0B4\uC1A5 \uCF54\uD305 \uBC97\uACA8\uC9D0", symptoms: ["\uBC25 \uB20C\uC5B4\uBD99\uC74C", "\uCF54\uD305 \uBC97\uACA8\uC9D0"], check: "\uB0B4\uC1A5 \uBC14\uB2E5\uC5D0 \uCF54\uD305\uC774 \uBC97\uACA8\uC9C4 \uACF3\uC774 \uC788\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 3e4, repairMax: 8e4, supplies: ["\uBC25\uC1A5 \uB0B4\uC1A5"] },
+    { id: "rice-heater", itemId: "rice_cooker", name: "\uAC00\uC5F4 \uBD80\uD488\xB7\uC13C\uC11C \uACE0\uC7A5", symptoms: ["\uBC25 \uC548 \uB428", "\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uC5D0\uB7EC \uD45C\uC2DC"], check: "\uD654\uBA74\uC5D0 \uC5D0\uB7EC \uBC88\uD638\uAC00 \uB728\uBA74 \uC801\uC5B4 \uB450\uAE30 (\uC11C\uBE44\uC2A4\uC13C\uD130\uC5D0 \uC54C\uB824 \uC8FC\uC138\uC694)", diy: "pro", repairMin: 3e4, repairMax: 1e5, safety: ELEC },
+    // 선풍기
+    { id: "fan-motor", itemId: "fan", name: "\uBAA8\uD130 \uCD95 \uBED1\uBED1\uD568\xB7\uBAA8\uD130 \uACE0\uC7A5", symptoms: ["\uB0A0\uAC1C \uB290\uB9BC", "\uC548 \uB3CC\uC544\uAC10", "\uD0C4 \uB0C4\uC0C8"], check: "\uC804\uC6D0\uC744 \uBF51\uACE0 \uB0A0\uAC1C\uB97C \uC190\uC73C\uB85C \uB3CC\uB824 \uBED1\uBED1\uD55C\uC9C0 \uD655\uC778 (\uD0C4 \uB0C4\uC0C8\uAC00 \uB098\uBA74 \uBC14\uB85C \uC0AC\uC6A9 \uC911\uC9C0)", diy: "pro", repairMin: 15e3, repairMax: 4e4, safety: ELEC },
+    { id: "fan-swing", itemId: "fan", name: "\uD68C\uC804(\uC88C\uC6B0) \uC548 \uB428", symptoms: ["\uD68C\uC804 \uC548 \uB428", "\uACE0\uAC1C \uC548 \uB3CC\uC544\uAC10"], check: "\uD68C\uC804 \uBC84\uD2BC\uC774\uB098 \uBA38\uB9AC \uC704 \uD68C\uC804 \uC190\uC7A1\uC774\uAC00 \uB20C\uB824 \uC788\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 0, repairMax: 25e3 },
+    { id: "fan-blade", itemId: "fan", name: "\uB0A0\uAC1C \uD754\uB4E4\uB9BC\xB7\uAE08 \uAC10", symptoms: ["\uC18C\uC74C", "\uB35C\uB35C\uAC70\uB9BC", "\uD754\uB4E4\uB9BC"], check: "\uB0A0\uAC1C \uACE0\uC815 \uCEA1\uC744 \uB05D\uAE4C\uC9C0 \uC870\uC600\uB294\uC9C0, \uB0A0\uAC1C\uC5D0 \uAE08\uC774 \uAC14\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 15e3, supplies: ["\uC120\uD48D\uAE30 \uB0A0\uAC1C"] },
+    // 에어프라이어
+    { id: "airfryer-basket", itemId: "airfryer", name: "\uBC14\uC2A4\uCF13 \uCF54\uD305 \uBC97\uACA8\uC9D0", symptoms: ["\uCF54\uD305 \uBC97\uACA8\uC9D0", "\uC74C\uC2DD \uB20C\uC5B4\uBD99\uC74C"], check: "\uBC14\uC2A4\uCF13 \uBC14\uB2E5 \uCF54\uD305\uC774 \uBC97\uACA8\uC838 \uC1E0\uAC00 \uBCF4\uC774\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 15e3, repairMax: 4e4, supplies: ["\uC5D0\uC5B4\uD504\uB77C\uC774\uC5B4 \uBC14\uC2A4\uCF13"] },
+    { id: "airfryer-heater", itemId: "airfryer", name: "\uC5F4\uC120 \uACE0\uC7A5", symptoms: ["\uC548 \uB728\uAC70\uC6C0", "\uC548 \uC775\uC74C"], check: "5\uBD84 \uC608\uC5F4\uD55C \uB4A4\uC5D0\uB3C4 \uC548\uCABD\uC774 \uB530\uB73B\uD574\uC9C0\uC9C0 \uC54A\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 25e3, repairMax: 6e4, safety: ELEC },
+    { id: "airfryer-power", itemId: "airfryer", name: "\uC804\uC6D0\xB7\uD0C0\uC774\uBA38 \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uD0C0\uC774\uBA38 \uC548 \uB3CC\uC544\uAC10"], check: "\uBC14\uC2A4\uCF13\uC744 \uB05D\uAE4C\uC9C0 \uBC00\uC5B4 \uB123\uC5C8\uB294\uC9C0 \uD655\uC778 (\uB35C \uB4E4\uC5B4\uAC00\uBA74 \uC548 \uCF1C\uC838\uC694)", diy: "pro", repairMin: 15e3, repairMax: 4e4, safety: ELEC },
+    // 전기장판·전기요
+    { id: "heat-controller", itemId: "heating_pad", name: "\uC628\uB3C4\uC870\uC808\uAE30 \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uC628\uB3C4 \uC870\uC808 \uC548 \uB428", "\uBD88 \uC548 \uB4E4\uC5B4\uC634"], check: "\uC870\uC808\uAE30\uB97C \uC7A5\uD310 \uC5F0\uACB0 \uBD80\uBD84\uC5D0 \uB05D\uAE4C\uC9C0 \uAF42\uC558\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 15e3, repairMax: 4e4, safety: "\uAC19\uC740 \uD68C\uC0AC\xB7\uAC19\uC740 \uBAA8\uB378\uC758 \uC815\uD488 \uC870\uC808\uAE30\uB9CC \uC4F0\uC138\uC694. \uB9DE\uC9C0 \uC54A\uB294 \uC870\uC808\uAE30\uB294 \uBD88\uC774 \uB0A0 \uC218 \uC788\uC5B4\uC694.", supplies: ["\uC804\uAE30\uC7A5\uD310 \uC628\uB3C4\uC870\uC808\uAE30"] },
+    { id: "heat-wire", itemId: "heating_pad", name: "\uC5F4\uC120 \uB04A\uC5B4\uC9D0", symptoms: ["\uD55C\uCABD\uB9CC \uB530\uB73B\uD568", "\uC77C\uBD80 \uCC28\uAC00\uC6C0", "\uD0C4 \uB0C4\uC0C8"], check: "\uD0C4 \uC790\uAD6D\uC774\uB098 \uB0C4\uC0C8\uAC00 \uC788\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778\uD558\uACE0, \uC788\uC73C\uBA74 \uBC14\uB85C \uCF54\uB4DC\uB97C \uBF51\uAE30", diy: "pro", repairMin: 3e4, repairMax: 8e4, safety: "\uC5F4\uC120\uC774 \uB04A\uC5B4\uC9C4 \uC7A5\uD310\uC740 \uBD88\uC774 \uB0A0 \uC218 \uC788\uC5B4\uC694. \uC9C1\uC811 \uACE0\uCE58\uC9C0 \uB9D0\uACE0 \uBC14\uB85C \uC0AC\uC6A9\uC744 \uBA48\uCD94\uC138\uC694." },
+    { id: "heat-cover", itemId: "heating_pad", name: "\uCEE4\uBC84 \uCC22\uC5B4\uC9D0\xB7\uC5BC\uB8E9", symptoms: ["\uCEE4\uBC84 \uCC22\uC5B4\uC9D0", "\uC5BC\uB8E9"], check: "\uAC89 \uCEE4\uBC84\uB9CC \uC0C1\uD588\uB294\uC9C0, \uC548\uCABD \uC5F4\uC120\uC774 \uBCF4\uC774\uB294\uC9C0 \uD655\uC778 (\uC5F4\uC120\uC774 \uBCF4\uC774\uBA74 \uC0AC\uC6A9 \uC911\uC9C0)", diy: "easy", repairMin: 1e4, repairMax: 4e4, supplies: ["\uC804\uAE30\uC7A5\uD310 \uCEE4\uBC84"] },
+    // 가습기
+    { id: "humid-scale", itemId: "humidifier", name: "\uBB3C\uB54C\xB7\uBB3C\uACF0\uD321\uC774", symptoms: ["\uBD84\uBB34 \uC57D\uD568", "\uB0C4\uC0C8", "\uD558\uC580 \uAC00\uB8E8"], check: "\uBB3C\uD1B5\uACFC \uC9C4\uB3D9\uD310\uC5D0 \uD558\uC580 \uBB3C\uB54C\uB098 \uBB3C\uACF0\uD321\uC774\uAC00 \uC788\uB294\uC9C0 \uD655\uC778 (\uAD6C\uC5F0\uC0B0 \uC138\uCC99)", diy: "easy", repairMin: 0, repairMax: 5e3, supplies: ["\uAD6C\uC5F0\uC0B0", "\uAC00\uC2B5\uAE30 \uCCAD\uC18C \uC194"] },
+    { id: "humid-transducer", itemId: "humidifier", name: "\uC9C4\uB3D9\uC790(\uCD08\uC74C\uD30C\uD310) \uACE0\uC7A5", symptoms: ["\uBD84\uBB34 \uC548 \uB428", "\uAE40 \uC548 \uB098\uC634"], check: "\uBB3C\uC774 \uCDA9\uBD84\uD55C\uB370\uB3C4 \uAE40\uC774 \uC804\uD600 \uC548 \uB098\uC624\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, safety: "\uAC08\uC544 \uB07C\uC6B8 \uB54C\uB294 \uAF2D \uC804\uC6D0 \uCF54\uB4DC\uB97C \uBF51\uACE0 \uBB3C\uC744 \uBE44\uC6B4 \uB4A4\uC5D0 \uD558\uC138\uC694.", supplies: ["\uAC00\uC2B5\uAE30 \uC9C4\uB3D9\uC790"] },
+    { id: "humid-power", itemId: "humidifier", name: "\uC804\uC6D0\xB7\uBB3C \uAC10\uC9C0 \uC13C\uC11C \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uBD88 \uAE5C\uBE61\uC784"], check: "\uBB3C\uD1B5\uC744 \uB05D\uAE4C\uC9C0 \uB07C\uC6E0\uB294\uC9C0, \uBB3C\uC774 \uCDA9\uBD84\uD55C\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 4e4, safety: ELEC },
     // 패딩
     { id: "padding-zipper-slider", itemId: "padding", name: "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354(\uACE0\uB9AC) \uBC8C\uC5B4\uC9D0", symptoms: ["\uC9C0\uD37C \uC62C\uB824\uB3C4 \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354 \uC591\uC606\uC744 \uD39C\uCE58\uB85C \uC0B4\uC9DD \uC870\uC5EC \uBCF4\uAE30", diy: "easy", repairMin: 5e3, repairMax: 1e4, supplies: ["\uB871\uB178\uC988 \uD39C\uCE58", "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8"] },
     { id: "padding-zipper-full", itemId: "padding", name: "\uC9C0\uD37C \uC804\uCCB4 \uAD50\uCCB4 \uD544\uC694", symptoms: ["\uC774\uAC00 \uBE60\uC9D0", "\uC9C0\uD37C \uB04A\uC5B4\uC9D0"], check: "\uC9C0\uD37C \uC774\uBE68\uC774 \uBE60\uC9C0\uAC70\uB098 \uBD80\uB7EC\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 35e3 },
@@ -152,6 +183,10 @@ var FX = (() => {
     { id: "sneakers-sole", itemId: "sneakers", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uC785 \uBC8C\uB9BC"], check: "\uBC11\uCC3D\uC774 \uC55E\uCF54\uB9CC \uB5A8\uC5B4\uC84C\uB294\uC9C0 \uC804\uCCB4\uC778\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uC2E0\uBC1C \uC804\uC6A9 \uC811\uCC29\uC81C", "\uC9D1\uAC8C"] },
     { id: "sneakers-heel", itemId: "sneakers", name: "\uB4A4\uAFC8\uCE58 \uC548\uAC10 \uD574\uC9D0", symptoms: ["\uB4A4\uAFC8\uCE58 \uAD6C\uBA4D", "\uC548\uAC10 \uCC22\uC5B4\uC9D0"], check: "\uC548\uCABD \uB4A4\uAFC8\uCE58 \uCC9C\uC774 \uCC22\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 1e4, repairMax: 25e3 },
     { id: "sneakers-wear", itemId: "sneakers", name: "\uBC11\uCC3D \uB9C8\uBAA8", symptoms: ["\uBC11\uCC3D \uB2F3\uC74C", "\uBBF8\uB044\uB7EC\uC6C0"], check: "\uBC11\uCC3D \uBB34\uB2AC\uAC00 \uAC70\uC758 \uC5C6\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 6e4 },
+    // 구두
+    { id: "shoes-heel", itemId: "dress_shoes", name: "\uAD7D(\uB4A4\uCD95) \uB2F3\uC74C", symptoms: ["\uAD7D \uB2F3\uC74C", "\uB4A4\uCD95 \uB2F3\uC74C", "\uB531\uB531 \uC18C\uB9AC"], check: "\uB4A4\uCD95 \uACE0\uBB34\uAC00 \uBE44\uC2A4\uB4EC\uD788 \uB2F3\uC558\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 8e3, repairMax: 2e4 },
+    { id: "shoes-sole", itemId: "dress_shoes", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0\xB7\uAD6C\uBA4D", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uBC11\uCC3D \uAD6C\uBA4D", "\uBB3C \uC0D8"], check: "\uBC11\uCC3D\uC774 \uB5A8\uC5B4\uC9C4 \uAC74\uC9C0, \uAD6C\uBA4D\uC774 \uB09C \uAC74\uC9C0 \uD655\uC778", diy: "pro", repairMin: 2e4, repairMax: 6e4 },
+    { id: "shoes-scuff", itemId: "dress_shoes", name: "\uAC00\uC8FD \uAE01\uD798\xB7\uC0C9 \uBE60\uC9D0", symptoms: ["\uAE01\uD798", "\uC0C9 \uBC14\uB7A8", "\uAC00\uC8FD \uAC08\uB77C\uC9D0"], check: "\uAE01\uD78C \uACF3\uC774 \uAC89\uB9CC \uC0C1\uD588\uB294\uC9C0, \uAC00\uC8FD\uC774 \uAC08\uB77C\uC84C\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 2e4, supplies: ["\uAD6C\uB450\uC57D", "\uAC00\uC8FD \uD06C\uB9BC"] },
     // 가방
     { id: "bag-strap", itemId: "bag", name: "\uB048\xB7\uC190\uC7A1\uC774 \uB04A\uC5B4\uC9D0", symptoms: ["\uB048 \uB04A\uC5B4\uC9D0", "\uC190\uC7A1\uC774 \uB72F\uC5B4\uC9D0"], check: "\uB048 \uC790\uCCB4\uAC00 \uB04A\uACBC\uB294\uC9C0, \uBC15\uC74C\uC9C8\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uAC00\uC8FD \uC218\uC120 \uBC14\uB298 \uC2E4 \uC138\uD2B8", "\uAC00\uBC29 \uB048 \uAD50\uCCB4\uC6A9"] },
     { id: "bag-zipper", itemId: "bag", name: "\uC9C0\uD37C \uACE0\uC7A5", symptoms: ["\uC9C0\uD37C \uC548 \uB2EB\uD798", "\uC9C0\uD37C \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354\uB9CC \uD5D0\uAC70\uC6B4\uC9C0, \uC774\uBE68\uC774 \uBE60\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 25e3, supplies: ["\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB871\uB178\uC988 \uD39C\uCE58"] }
@@ -366,10 +401,17 @@ var FX = (() => {
     microwave: "\uC804\uC790\uB808\uC778\uC9C0 \uC218\uB9AC",
     hairdryer: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
     vacuum: "\uCCAD\uC18C\uAE30 \uC218\uB9AC",
+    smartphone: "\uD734\uB300\uD3F0 \uC218\uB9AC",
+    rice_cooker: "\uBC25\uC1A5 \uC218\uB9AC",
+    fan: "\uC120\uD48D\uAE30 \uC218\uB9AC",
+    airfryer: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
+    heating_pad: "\uC804\uAE30\uC7A5\uD310 \uC218\uB9AC",
+    humidifier: "\uAC00\uC2B5\uAE30 \uC218\uB9AC",
     padding: "\uC637 \uC218\uC120",
     jeans: "\uC637 \uC218\uC120",
     shirt: "\uC637 \uC218\uC120",
     sneakers: "\uAD6C\uB450 \uC218\uC120",
+    dress_shoes: "\uAD6C\uB450 \uC218\uC120",
     bag: "\uAC00\uBC29 \uC218\uC120"
   };
   function mapLinks(itemId) {
@@ -779,7 +821,7 @@ const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점·수선집에 맡기세요", diy: "직접 고쳐 볼 수 있어요" };
 
-const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", bag: "👜" };
+const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", smartphone: "📱", rice_cooker: "🍚", fan: "🌀", airfryer: "🍟", heating_pad: "🛏️", humidifier: "💧", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", dress_shoes: "👞", bag: "👜" };
 const BRAND_FROM = { chip: "고르신 회사", name: "적어 주신 제품 이름", photo: "사진에서 알아본 회사" };
 const won = (n) => (n === 0 ? "0원" : n < 10000 ? `${n.toLocaleString()}원` : `${Math.round(n / 1000) / 10}만원`);
 const range = (a, b) => (a === b ? won(a) : `${won(a)} ~ ${won(b)}`);
@@ -862,7 +904,7 @@ function render() {
     } else if (r.route === "diy") {
       todo = { text: `직접 고쳐 볼 수 있어요. ${top.check}` };
       more = `${top.supplies?.length ? `<ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
-        <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (item.id === "sneakers" ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
+        <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (["sneakers", "dress_shoes"].includes(item.id) ? "구두 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
     } else if (r.route === "service_center" && item.category === "appliance") {
       const s0 = steps[0];
       todo = s0.id === "maker" ? { text: `${s0.title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: s0.links[0] }

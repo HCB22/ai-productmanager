@@ -157,10 +157,17 @@ const SHOP_QUERY: Record<string, string> = {
   microwave: "전자레인지 수리",
   hairdryer: "소형가전 수리",
   vacuum: "청소기 수리",
+  smartphone: "휴대폰 수리",
+  rice_cooker: "밥솥 수리",
+  fan: "선풍기 수리",
+  airfryer: "소형가전 수리",
+  heating_pad: "전기장판 수리",
+  humidifier: "가습기 수리",
   padding: "옷 수선",
   jeans: "옷 수선",
   shirt: "옷 수선",
   sneakers: "구두 수선",
+  dress_shoes: "구두 수선",
   bag: "가방 수선",
 };
 
