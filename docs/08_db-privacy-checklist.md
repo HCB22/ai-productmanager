@@ -165,4 +165,4 @@ erDiagram
 | 로그인 사용자에게 수정·TRUNCATE 등 불필요 권한 | diagnoses는 조회·등록·삭제, feedback은 조회·등록·수정·삭제만 남김 | 진단 수정 시 권한 없음 ✅ |
 | 👍/👎 수정 때 진단 소유 확인 없음 | 수정 정책에도 "그 진단이 내 것인지" 확인 추가 | 남의 진단으로 옮기기 거부 ✅, 👍→👎 바꾸기 정상 ✅ |
 | 무료 프로젝트 7일 미사용 시 일시정지 | GitHub Actions가 월·목 09:00(KST)에 가벼운 요청 (`.github/workflows/supabase-keepalive.yml`) | 실행 기록은 Actions 탭 |
-| 익명 가입 봇 | 사이트는 Turnstile 토큰 전송 준비 완료 → Supabase 공격 방지에서 캡차 켜기(소유자 설정) | ⬜ |
+| 익명 가입 봇 | Supabase 공격 방지에서 Cloudflare Turnstile 캡차 켬(12-21), 사이트는 가입할 때 토큰 전송 | 토큰 없는 가입 거부 ✅ (`captcha_failed`, Actions "Captcha check"로 언제든 다시 확인) |
