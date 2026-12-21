@@ -14,15 +14,16 @@
 
   async function call(path, opt = {}, token) {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 8000);
+    const t = setTimeout(() => ctl.abort(), opt.timeout || 8000);
     try {
+      const { timeout, ...rest } = opt;
       const r = await fetch(URL + path, {
-        ...opt, signal: ctl.signal,
+        ...rest, signal: ctl.signal,
         headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opt.headers || {}) },
       });
       const text = await r.text();
       const body = text ? JSON.parse(text) : null;
-      if (!r.ok) { const e = new Error((body && (body.msg || body.message)) || `HTTP ${r.status}`); e.status = r.status; throw e; }
+      if (!r.ok) { const e = new Error((body && (body.msg || body.message || body.error)) || `HTTP ${r.status}`); e.status = r.status; e.code = body && body.error; throw e; }
       return body;
     } finally { clearTimeout(t); }
   }
@@ -115,7 +116,15 @@
       body: JSON.stringify({ nickname }) }, s.access);
     try { localStorage.setItem(NKEY, s.uid + ":" + nickname); } catch (_) {}
   }
-  const forget = () => { try { [SKEY, CKEY, NKEY].forEach((k) => localStorage.removeItem(k)); } catch (_) {} };
+  // AI 사진 분석 동의(국외 이전 동의)도 서버 consents 표에 남겨요. Edge Function은 이 동의가 살아 있을 때만 AI를 불러요.
+  const AKEY = "fot-ai-db", AI_V = "v1";  // ui.js AI_VERSION과 같게
+  async function ensureAiConsent(s) {
+    if (localStorage.getItem(AKEY) === s.uid + ":" + AI_V) return;
+    await call("/rest/v1/consents?on_conflict=user_id,purpose,version", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ purpose: "ai_analysis", version: AI_V, withdrawn_at: null }) }, s.access);
+    try { localStorage.setItem(AKEY, s.uid + ":" + AI_V); } catch (_) {}
+  }
+  const forget = () => { try { [SKEY, CKEY, NKEY, AKEY].forEach((k) => localStorage.removeItem(k)); } catch (_) {} };
 
   window.FOTCloud = {
     // 기록 저장에 동의한 직후: 이 기기의 세션이 있으면 다시 쓰고, 없을 때만 익명 로그인 → 동의 기록 → 닉네임
@@ -172,6 +181,23 @@
       await call("/rest/v1/rpc/delete_my_account", { method: "POST", body: "{}" }, n.access);
       forget();
       try { localStorage.removeItem("fot-withdraw-pending"); } catch (_) {}
+    },
+    // AI 사진 분석: 사진(장면)·증상·물건 종류를 Edge Function(ai-diagnose)으로 보내 OpenRouter 무료 AI 결과를 받아요.
+    // 기록 저장에 동의하지 않은 기기도 쓸 수 있게, 필요할 때 익명 계정을 만들어요(하루 사용 횟수를 세기 위해).
+    // 실패하면 throw (e.code: no_key·no_consent·user_limit·global_limit·busy·timeout·upstream·bad_answer) → 화면은 기본 진단으로.
+    async aiDiagnose(payload) {
+      const s = await session();
+      await ensureAiConsent(s);
+      return call("/functions/v1/ai-diagnose", { method: "POST", body: JSON.stringify(payload), timeout: 50000 }, s.access);
+    },
+    // AI 분석 동의 철회: 서버 동의 기록에 철회 시각을 남겨요(시각은 DB가 정함). 계정이 없으면 할 일 없음.
+    async aiWithdraw() {
+      const s = load();
+      try { localStorage.removeItem(AKEY); } catch (_) {}
+      if (!s) return;
+      const n = await session();
+      await call(`/rest/v1/consents?purpose=eq.ai_analysis&user_id=eq.${n.uid}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ withdrawn_at: new Date().toISOString() }) }, n.access);
     },
     pendingWithdraw: () => { try { return localStorage.getItem("fot-withdraw-pending") === "1"; } catch (_) { return false; } },
     uid: () => load()?.uid ?? null,

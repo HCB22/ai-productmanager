@@ -1019,7 +1019,8 @@ var FX = (() => {
 
 </script>
 <script>
-// 진단 화면 미리보기 (서버 없음, 데모 진단). FX = entry.ts 번들
+// 진단 화면 미리보기. FX = entry.ts 번들
+// 진단: AI 사진 분석에 동의하면 Supabase Edge Function(ai-diagnose) → OpenRouter 무료 AI, 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
 const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
@@ -1141,7 +1142,7 @@ const S = { step: "home", category: "", itemId: "", brand: "other", media: null,
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null };
+const fresh = { ai: null, aiNote: "", category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null };
 
 // 지난 진단: 이 기기에만 저장 (사진·동영상은 저장하지 않음)
 const KEY = "fot-history";
@@ -1155,6 +1156,12 @@ const CONSENT_KEY = "fot-consent", CONSENT_VERSION = "v2";  // v2: 닉네임 추
 const loadConsent = () => { try { const c = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null"); return c && c.v === CONSENT_VERSION ? c : null; } catch (_) { return null; } };
 const keepConsent = (save) => { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, save, at: new Date().toISOString() })); } catch (_) {} };
 const cloudOn = () => !!CLOUD && loadConsent()?.save === true;  // 서버 기록은 동의한 기기에서만
+// AI 사진 분석 동의 (국외 이전 동의, 기록 저장 동의와 따로). 처음 사진으로 진단할 때 한 번 여쭤봐요.
+const AI_KEY = "fot-ai", AI_VERSION = "v1";  // cloud.js AI_V와 같게
+const loadAi = () => { try { const c = JSON.parse(localStorage.getItem(AI_KEY) || "null"); return c && c.v === AI_VERSION ? c : null; } catch (_) { return null; } };
+const keepAi = (on) => { try { localStorage.setItem(AI_KEY, JSON.stringify({ v: AI_VERSION, on, at: new Date().toISOString() })); } catch (_) {} };
+const aiReady = () => !!CLOUD && (window.FOT_CONFIG || {}).AI_ENABLED !== false;
+const AI_FAIL = { user_limit: "오늘 AI 분석을 다 쓰셨어요(하루 5번). 이번에는 기본 방식으로 살펴봤어요.", global_limit: "오늘 AI 분석이 모두 찼어요. 이번에는 기본 방식으로 살펴봤어요." };
 // 닉네임: 화면 인사용 별명(로그인 수단 아님). 이 기기에 두고, 기록 저장에 동의했을 때만 서버에도 저장해요.
 const NICK_KEY = "fot-nick";
 const loadNick = () => { try { return localStorage.getItem(NICK_KEY) || ""; } catch (_) { return ""; } };
@@ -1214,7 +1221,7 @@ function homeView() {
       <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(itemById(x.itemId)?.name ?? "")}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
       <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요." : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
-    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button></p>`;
+    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 사진 분석 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}</p>`;
 }
 
 function s1View() {
@@ -1317,6 +1324,7 @@ function resultView() {
     <section class="verdict">
       <div class="label">${item.name} 진단 결과</div>
       <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
+      ${r.mode === "ai" ? `<p class="small">🤖 AI(무료 모델)가 사진을 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : ""}
       <div class="compare"><div class="cell">고치는 값: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
       <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
@@ -1329,7 +1337,7 @@ function resultView() {
       ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>
     <details class="section"><summary>다른 방법 보기</summary>${more}</details>
     <details class="section"><summary>자세히 보기 (원인·제품)</summary>
-      ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : `<p>이 미리보기는 사진으로 제품을 알아보지 않아요.</p>`}
+      ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : r.mode === "ai" ? `<p>AI가 사진에서 제품 이름은 알아보지 못했어요.</p>` : `<p>기본 진단은 사진으로 제품을 알아보지 않아요. "AI 사진 분석"을 켜면 알아볼 수 있어요.</p>`}
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
       <ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
         return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>
@@ -1360,11 +1368,12 @@ function helpView() {
 // 사진이나 증상으로 물건·고장을 알아보지 못했을 때: 값을 보여 주지 않음
 function unsureView() {
   const item = itemById(S.itemId);
-  const photo = S.result.why === "photo";
+  const photo = S.result.why === "photo", ai = S.result.why === "ai";
   return `<section class="verdict" role="alert">
       <div class="label">${esc(item?.name ?? "")} 진단</div>
       <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
-      <p>${photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
+      ${ai && S.result.observation ? `<p>AI가 본 것: ${esc(S.result.observation)}</p>` : ""}
+      <p>${ai ? "AI가 사진만으로는 원인을 짐작하지 못했어요. 고장 난 곳이 잘 보이게 다시 찍거나, 증상을 골라 다시 시도해 주세요." : photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
       <p class="small">물건이나 고장을 알아보지 못해서 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p></section>
     <button class="btn btn-primary big" data-go="${photo ? "retake" : "retry"}">다시 시도</button>
     ${helpView()}
@@ -1398,21 +1407,38 @@ function consentView() {
   const c = loadConsent();
   return `<section class="section consent"><h1>시작하기 전에 알려 드려요</h1>
     <ul class="list">
-      <li><b>사진과 동영상은 이 휴대폰 안에서만</b> 살펴봐요. 어디에도 보내거나 저장하지 않아요.</li>
+      <li><b>사진과 동영상은 저장하지 않아요.</b> 기본으로는 이 휴대폰 안에서만 살펴보고, "AI 사진 분석"을 켤 때만 따로 여쭤본 뒤 AI로 보내요.</li>
       <li>이름, 전화번호, 주소는 <b>받지 않아요.</b> 가까운 수리점을 찾을 때만 위치를 카카오맵 검색에 쓰고, 저장하지 않아요.</li>
       <li><b>동의하시면</b> 진단 결과(물건 종류, 증상, 결론)와 닉네임을 "지난 진단 다시 보기"를 위해 서울에 있는 서버에 <b>1년 동안</b> 보관해요. 언제든 "기록 지우기"로 바로 지울 수 있어요.</li>
       <li>나중에 "기록 저장 없이"로 바꾸면 서버의 기록과 닉네임, 이 기기의 익명 번호를 <b>모두 지워요.</b></li>
       <li>동의하지 않아도 진단은 똑같이 쓸 수 있어요. 그때는 기록이 이 기기에만 남아요.</li>
     </ul>
-    <p class="small">정식 서비스에서 사진을 외국(미국)의 AI 서버로 보내게 되면, 그때 다시 여쭤볼게요.</p>
     <button class="btn btn-primary big" data-go="agree">동의하고 시작하기</button>
     <button class="btn btn-secondary big" data-go="noSave">기록 저장 없이 시작하기</button>
     <p class="small"><a href="privacy.html">개인정보 처리방침 자세히 보기</a>${c ? ` · 지금 설정: ${c.save ? "서버에 저장" : "이 기기에만"}` : ""}</p></section>`;
 }
 
+// AI 사진 분석 동의 화면 (국외 이전 동의: 항목·나라·받는 곳·시기와 방법·목적·보관·거부할 권리)
+function aiAskView() {
+  const c = loadAi();
+  return `<section class="section consent"><h1>사진을 AI로 살펴볼까요?</h1>
+    <p>AI가 사진을 보면 고장 원인을 더 잘 짐작할 수 있어요. 보내기 전에 알려 드려요.</p>
+    <ul class="list">
+      <li><b>보내는 것:</b> 찍은 사진(동영상이면 장면 몇 장과 소리 그림), 고른 증상, 물건 종류, 적어 주신 제품 이름. 이름·전화번호·위치는 보내지 않아요.</li>
+      <li><b>받는 곳:</b> OpenRouter(미국)를 거쳐 무료 AI 모델(Google Gemma 또는 NVIDIA Nemotron, 미국)로 진단할 때마다 암호화해서 보내요.</li>
+      <li><b>무료 AI라서</b> AI 회사가 서비스를 좋게 만드는 데 사진과 글을 기록하고 쓸 수 있어요. 고칠지도는 사진을 저장하지 않아요.</li>
+      <li><b>얼굴, 집 주소, 이름이 사진에 나오지 않게</b> 물건만 찍어 주세요.</li>
+      <li>하루 5번까지 쓸 수 있어요. 횟수를 세려고 이 기기에 익명 번호를 만들어요(이름·전화번호 없음).</li>
+      <li>동의하지 않아도 진단은 이 휴대폰 안에서 기본 방식으로 똑같이 쓸 수 있어요. 처음 화면에서 언제든 끌 수 있어요.</li>
+    </ul>
+    <button class="btn btn-primary big" data-go="aiYes">동의하고 AI로 살펴보기</button>
+    <button class="btn btn-secondary big" data-go="aiNo">AI 없이 이 휴대폰에서만 살펴보기</button>
+    <p class="small"><a href="privacy.html#ai">개인정보 처리방침 (국외 이전) 자세히 보기</a>${c ? ` · 지금 설정: ${c.on ? "켬" : "끔"}` : ""}</p></section>`;
+}
+
 function render() {
-  main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
-    : S.step === "loading" ? `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`
+  main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "aiAsk" ? aiAskView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
+    : S.step === "loading" ? `<p class="spinner">${S.aiBusy ? "AI가 사진을 살펴보고 있어요… (30초쯤 걸릴 수 있어요)" : S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`
     : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
 }
 
@@ -1482,7 +1508,21 @@ async function photoLooksOk(m) {
   return c.ok;
 }
 
+// AI에 보낼 내용: 사진(동영상 장면·소리 그림)과 라벨 사진, 증상, 물건 종류, 제품 이름. 이름·전화번호·위치는 없음
+function aiPayload() {
+  const media = [...(S.media?.images ?? []), ...(S.labelPhoto?.images ?? []).map((m) => ({ ...m, label: "제품 라벨(명판) 사진" }))].slice(0, 6);
+  return { itemId: S.itemId, symptom: S.symptom === "잘 모르겠어요" ? "" : S.symptom, audioSummary: S.media?.audioSummary || "", productName: S.productName || "", media };
+}
+// 서버 답을 한 번 더 확인: 이 물건의 고장 목록에 있는 것만
+function aiResult(x) {
+  if (!x || !Array.isArray(x.candidates)) return null;
+  const candidates = x.candidates.filter((c) => faultById(c.faultId)?.itemId === S.itemId);
+  return { candidates: x.unsure ? [] : candidates, unsure: !!x.unsure || !candidates.length, route: x.route, observation: x.observation || "", productGuess: x.productGuess || null, priceGuess: null, label: x.label || null, mode: "ai" };
+}
+
 async function runDiagnose(save) {
+  if (save && S.media && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
+  S.aiNote = "";
   if (save) {
     rec?.stop();
     set({ step: "loading" });
@@ -1498,14 +1538,24 @@ async function runDiagnose(save) {
     await wait;
     if (!ok) return set({ step: "result", result: { candidates: [], unsure: true, why: "photo" } });
   }
-  const result = demoDiagnose(S.itemId, S.symptom === "잘 모르겠어요" ? "" : S.symptom, S.media?.audioSummary);
+  let result = null;
+  if (save && S.media && aiReady() && loadAi()?.on) {
+    set({ aiBusy: true });
+    try { result = aiResult(await CLOUD.aiDiagnose(aiPayload())); }
+    catch (e) { result = null; S.aiNote = AI_FAIL[e?.code] || "AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요."; }
+    S.aiBusy = false;
+    if (result && !result.candidates.length) return set({ step: "result", ai: null, result: { ...result, why: "ai" } });
+    if (!result && !S.aiNote) S.aiNote = "AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요.";
+  } else if (!save && S.ai) result = { ...S.ai, priceGuess: null, mode: "ai" };  // 지난 AI 진단 다시 보기
+  if (!result) result = demoDiagnose(S.itemId, S.symptom === "잘 모르겠어요" ? "" : S.symptom, S.media?.audioSummary);
   if (!result.candidates.length) return set({ step: "result", result: { ...result, why: "symptom" } });
+  S.ai = result.mode === "ai" ? { candidates: result.candidates, route: result.route, observation: result.observation, productGuess: result.productGuess, label: result.label } : null;
   set({ step: "result", result });
   if (save) {
     const { v } = compute();
     const d = new Date();
     const h = loadHist();
-    h.unshift({ category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, cause: faultById(S.result.candidates[0].faultId)?.name ?? "", itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase });
+    h.unshift({ category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, cause: faultById(S.result.candidates[0].faultId)?.name ?? "", itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase, ai: S.ai });
     saveHist(h);
     if (cloudOn()) {
       // 순서: ① 진단 UUID를 여기서 먼저 만들고 ② 진단을 저장한 뒤 ③ 그 ID로 diagnose 이벤트를 남겨요.
@@ -1519,7 +1569,7 @@ async function runDiagnose(save) {
         new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION }, loadNick())
         .then((saved) => {
           S.diagId = saved; h[0].id = saved; saveHist(h); refreshCloud();
-          CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
+          CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: r.mode === "ai" ? "ai" : "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
         }, () => {});  // 실패해도 이 기기 기록은 남아요
     }
   }
@@ -1544,6 +1594,13 @@ main.addEventListener("click", (e) => {
     set({ step: S.afterNick || "home", nickDraft: null });
   }
   else if (d.go === "consent") set({ step: "consent", afterConsent: "home" });
+  else if (d.go === "aiSet") set({ step: "aiAsk", afterAi: "home" });
+  else if (d.go === "aiYes" || d.go === "aiNo") {
+    const was = loadAi()?.on === true;
+    keepAi(d.go === "aiYes");
+    if (d.go === "aiNo" && was && CLOUD) CLOUD.aiWithdraw().catch(() => {});  // 서버 동의 기록에 철회 시각 남김
+    if (S.afterAi === "run") runDiagnose(true); else set({ step: "home" });
+  }
   else if (d.go === "agree") {
     keepConsent(true); set({ step: S.afterConsent || "s1" });
     // 동의한 지금: 이 기기 세션이 있으면 다시 쓰고, 없을 때만 익명 로그인 (동의하지 않으면 계정을 만들지 않아요)

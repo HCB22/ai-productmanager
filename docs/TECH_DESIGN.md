@@ -15,7 +15,7 @@
 | 프론트엔드 | 정적 HTML/JS (preview/diagnose), Next.js 앱(app/) | 3단계 진단 화면, 결과, 기록 |
 | 백엔드 | Supabase REST(PostgREST) + Next.js API Routes(app/, Claude 호출용) | 기록 저장 API, AI 키 보호 |
 | 데이터베이스 | Supabase PostgreSQL (서울 리전) | diagnoses, feedback 테이블 |
-| AI | 시험 페이지: 기기 안 MobileNet 사진 확인 + 규칙 / 앱: Claude API | 사진·증상으로 원인 후보와 다음 행동 |
+| AI | 시험 페이지: 기기 안 MobileNet 사진 확인 → (동의 시) OpenRouter 무료 비전 모델, 실패하면 규칙 / 앱: Claude API | 사진·증상으로 원인 후보와 다음 행동 |
 | 인증 | Supabase 익명 로그인 | 가입 없이 기기별 사용자 ID, RLS 기준 |
 | 배포 | GitHub Pages (테스트 사이트), Vercel (정식 예정) | |
 

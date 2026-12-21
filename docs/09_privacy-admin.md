@@ -51,6 +51,7 @@
 | Cloudflare (Turnstile) | 봇 가입 차단 | 브라우저 신호 | 해외 | [Turnstile Privacy](https://www.cloudflare.com/turnstile-privacy-policy/) |
 | Kakao (지도 SDK) | 가까운 수리점 검색 | 위치·동네 이름(누를 때만, 고칠지도 저장 안 함) | 대한민국 | [카카오 개인정보처리방침](https://www.kakao.com/policy/privacy) |
 | GitHub Pages | 시험판 호스팅 | 접속 IP 등 | 미국 | [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
-| Anthropic (Claude API) | **정식 서비스 예정**: 사진·증상 AI 분석 | 줄인 사진, 증상 | 미국 (국외 이전) | [Privacy](https://www.anthropic.com/legal/privacy) · [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) |
+| OpenRouter (중계) → Google Gemma 4 / NVIDIA Nemotron 3.5 VL (무료 모델) | **시험판 AI 사진 분석** (별도 동의한 사람만, 12-21~) | 줄인 사진·동영상 장면·라벨 사진, 증상, 물건 종류, 제품 이름 | 미국 (국외 이전) | [OpenRouter Privacy](https://openrouter.ai/privacy) · 무료 모델은 제공사가 기록·학습에 쓸 수 있음 |
+| Anthropic (Claude API) | 정식 서비스 후보: 사진·증상 AI 분석 (app/ 코드에 이미 있음) | 줄인 사진, 증상 | 미국 (국외 이전) | [Privacy](https://www.anthropic.com/legal/privacy) · [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) |
 
-정식 서비스에서 Claude API를 쓰기 전에: 처리방침에 국외 이전 항목(이전 국가·업체·항목·시기·방법·보유 기간) 추가, 사진 올리기 전 별도 안내·동의, Anthropic 데이터 보관 정책 확인.
+시험판 AI 사진 분석(OpenRouter)은 처리방침 v3 6장에 국외 이전 항목을 적고, 사진 보내기 전 별도 동의 화면을 둠([docs/11](11_ai-openrouter.md)). 정식 서비스에서 유료 모델(예: Claude API)로 바꾸면 처리방침의 받는 곳·보관 항목과 동의 문구 버전(AI_VERSION)을 올려 다시 동의받기.
