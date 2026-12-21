@@ -12,7 +12,7 @@ import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
 import { parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "@/lib/price";
 
-type Step = "home" | "input" | "loading" | "result";
+type Step = "home" | "input" | "loading" | "result" | "error";
 
 const AGES: { id: AgeBand; label: string }[] = [
   { id: "lt1", label: "1년 미만" },
@@ -253,15 +253,30 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ itemId, symptom, age, brand, productName, price: userPrice ?? undefined, ownership: effectiveOwnership(category, ownership), kind: media?.kind, media: [...(media?.images ?? []), ...(labelPhoto?.images.slice(0, 1).map((m) => ({ ...m, label: "제품 라벨(명판) 사진" })) ?? [])], audioSummary: media?.audioSummary }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error);
+      const json = await res.json().catch(() => null);
+      // 사진이 너무 크거나 요청이 잘못됐을 때는 입력 화면에서 고칠 수 있게
+      if (res.status === 400 || res.status === 413) {
+        setError(json?.error ?? "사진을 다시 골라 주세요.");
+        setStep("input");
+        return;
+      }
+      if (!res.ok || !json || !Array.isArray(json.candidates)) throw new Error("server");
       setResult(json);
       setStep("result");
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "문제가 생겼어요.");
-      setStep("input");
+    } catch {
+      // 인터넷이 끊겼거나 AI 진단이 실패: 값을 지어내지 않고 다시 시도 화면으로
+      setResult(null);
+      setStep("error");
     }
   }
+
+  // 사진을 알아보지 못했을 때 사진만 지우고 다시 찍게
+  const retake = () => {
+    setResult(null);
+    setMedia(null);
+    setVoted("");
+    setStep("input");
+  };
 
   const item = itemById(itemId);
   const top = result?.candidates[0] ? faultById(result.candidates[0].faultId) : undefined;
@@ -292,8 +307,14 @@ export default function Home() {
       : steps[0].links[0]?.tel ? { text: `라벨에 적힌 ${result.label?.maker ?? "회사"}에 전화하세요. 라벨 번호와 맞는지 먼저 봐 주세요.`, action: steps[0].links[0] }
       : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(item.id)[0] }
     : { text: ROUTE_TITLE[route], action: repairLinks(route, who.brand, item.id, item.category)[0] };
+  // 진단이 안 될 때도 보여 줄 연결 버튼: 가전은 서비스센터, 옷·신발·가방은 수선집
+  const helpLink: Link | undefined = !item ? undefined
+    : item.category === "appliance" ? (steps[0]?.id === "maker" ? steps[0].links[0] : mapLinks(item.id)[0])
+    : repairLinks("local_shop", who.brand, item.id, item.category)[0];
+  const helpLabel = item?.category === "appliance" ? "서비스센터 연결" : "수선집 찾기";
+
   const speechText = item && result ? buildSpeech({
-    title: notice ? notice.title : shownVerdict ? VERDICT_TEXT[shownVerdict].title : "판단하기 어려워요",
+    title: notice ? notice.title : shownVerdict ? VERDICT_TEXT[shownVerdict].title : "사진을 다시 찍어 주세요",
     detail: top?.safety ? `조심하세요. ${top.safety}` : undefined,
     action: todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined,
@@ -312,10 +333,10 @@ export default function Home() {
     const text = buildShareText({
       itemName: item.name,
       symptom,
-      title: notice?.title ?? (shownVerdict ? VERDICT_TEXT[shownVerdict].title : "판단하기 어려워요"),
+      title: notice?.title ?? (shownVerdict ? VERDICT_TEXT[shownVerdict].title : "사진을 다시 찍어 주세요"),
       repairRange: top ? range(top.repairMin, top.repairMax) : undefined,
       priceLabel: price?.source === "user" ? "산 가격" : "새 제품 가격",
-      priceRange: price ? range(price.min, price.max) : undefined,
+      priceRange: top && price ? range(price.min, price.max) : undefined,
       cause: top?.name,
       contact,
     });
@@ -470,6 +491,23 @@ export default function Home() {
 
         {step === "loading" && <p className="spinner">{media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "사진을 살펴보고 있어요…"}</p>}
 
+        {step === "error" && item && (
+          <>
+            <section className="verdict" role="alert">
+              <h1>잠시 후 다시 시도해 주세요</h1>
+              <p>인터넷이 잠깐 끊겼거나 진단이 늦어지고 있어요. 적어 주신 내용은 그대로 있어요.</p>
+              <button className="btn btn-primary big" onClick={run}>다시 시도</button>
+            </section>
+            {helpLink && (
+              <section className="section todo">
+                <h2>바로 물어보고 싶다면</h2>
+                <BigAction link={{ ...helpLink, label: helpLink.tel ? helpLink.label : helpLabel }} onClick={(l) => send("next_action", { itemId, verdict: "error", value: l })} />
+              </section>
+            )}
+            <button className="btn btn-secondary big" onClick={() => setStep("input")}>입력 화면으로 돌아가기</button>
+          </>
+        )}
+
         {step === "result" && result && item && (
           <>
             <ReadAloud text={speechText} />
@@ -486,9 +524,10 @@ export default function Home() {
                 {top.safety && <p className="warn">⚠️ {top.safety}</p>}
               </section>
             ) : (
-              <section className="verdict">
-                <h1>{notice ? notice.title : "판단하기 어려워요"}</h1>
-                <p>{notice ? notice.body : "사진만으로는 알기 어려워요. 서비스센터에 물어보세요."}</p>
+              <section className="verdict" role="alert">
+                <h1>사진을 다시 찍어 주세요</h1>
+                <p>고장 난 물건이 잘 보이지 않아 고치는 값과 새로 사는 값을 알려 드릴 수 없어요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요.</p>
+                <button className="btn btn-primary big" onClick={retake}>다시 시도</button>
               </section>
             )}
 
@@ -579,7 +618,7 @@ export default function Home() {
                   })}
                 </ul>
               )}
-              {price && <p className="small">값 근거: {PRICE_SOURCE_TEXT[price.source]} · 고치는 값: {COST_SOURCE}, {COST_DATE}</p>}
+              {price && top && <p className="small">값 근거: {PRICE_SOURCE_TEXT[price.source]} · 고치는 값: {COST_SOURCE}, {COST_DATE}</p>}
               <p className="small">
                 AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.
                 {result.mode === "demo" && " 지금은 데모 모드라 증상 글자로만 추정했어요."}
