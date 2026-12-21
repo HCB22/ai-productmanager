@@ -23,7 +23,7 @@ erDiagram
   AUTH_USERS ||--o{ DIAGNOSES : "만든다 (cascade)"
   AUTH_USERS ||--o{ FEEDBACK : "남긴다 (cascade)"
   DIAGNOSES ||--o| FEEDBACK : "1건에 0~1개 (cascade)"
-  DIAGNOSES ||--o{ EVENTS : "이어진 행동 (set null)"
+  DIAGNOSES |o--o{ EVENTS : "이어진 행동 (NULL 허용, 삭제 시 set null)"
 
   AUTH_USERS {
     uuid id PK "Supabase Auth 익명 사용자"
@@ -41,6 +41,13 @@ erDiagram
     text verdict
     int repair_min
     int repair_max
+    text_array fault_ids "고장 후보"
+    text route
+    int new_price_min
+    int new_price_max
+    text price_source
+    text ownership
+    text rule_version
     timestamptz created_at
   }
   FEEDBACK {
@@ -75,6 +82,12 @@ erDiagram
 | age | TEXT | NOT NULL, CHECK in (lt1, 1to3, 3to5, gt5) | 아니오 | 사용 기간 (구간만, 구매일 저장 안 함) |
 | verdict | TEXT | NOT NULL, CHECK in (repair, diy, replace, consider) | 아니오 | 결론 |
 | repair_min / repair_max | INTEGER | ≥ 0, **repair_min ≤ repair_max** | 아니오 | 예상 수리비(원) |
+| fault_ids | TEXT[] | NOT NULL, DEFAULT '{}', 최대 5개 | 아니오 | **왜 그 결론인지**: 고장 후보 ID(가능성 높은 순) |
+| route | TEXT | CHECK in (service_center, local_shop, diy), NULL 허용(이전 기록) | 아니오 | 추천 수리처 |
+| new_price_min / new_price_max | INTEGER | ≥ 0, min ≤ max | 아니오 | 결론 재현: 계산에 쓴 새 제품 가격(원) |
+| price_source | TEXT | CHECK in (user, ai, table) | 아니오 | 새 제품 가격 출처 |
+| ownership | TEXT | NOT NULL, DEFAULT 'own', CHECK in (own, rental_option, rental_sub) | 아니오 | 소유 형태(결론보다 먼저 적용) |
+| rule_version | TEXT | 20자 이하 | 아니오 | 결론 규칙 버전(`verdict.ts` RULE_VERSION) |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT now() | 아니오 | 정렬·보유기간 계산 |
 
 ### `public.feedback` — 👍/👎 · 진단이 지워지면 함께 삭제
@@ -94,8 +107,8 @@ erDiagram
 |---|---|---|:---:|---|
 | id | BIGINT | PK, IDENTITY | 아니오 | 이벤트 식별 |
 | type | TEXT | NOT NULL, CHECK in (diagnose, helpful, next_action, share, wrong_number, quote_check) | 아니오 | 지표 종류 |
-| data | JSONB | NOT NULL, 객체만 | 아니오 (사진·증상 원문·user_id 넣지 않음) | 품목, 결론, 응답 시간, 프롬프트 버전 |
-| diagnosis_id | UUID | FK diagnoses ON DELETE SET NULL | 아니오 | 진단과 이어진 행동 집계(North Star) |
+| data | JSONB | NOT NULL, 객체만, 4KB 이하 | 아니오 (사진·증상 원문·user_id 넣지 않음) | 품목, 결론, 응답 시간, 프롬프트 버전 |
+| diagnosis_id | UUID | FK diagnoses ON DELETE SET NULL, NULL 허용, diagnose 이벤트는 진단당 1건(부분 UNIQUE) | 아니오 | 진단과 이어진 행동 집계(North Star) |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT now() | 아니오 | 일별 집계 |
 
 **저장하지 않는 것**: 사진·동영상 원본, 정확한 위치(카카오 검색은 브라우저에서만), 이름·연락처, IP, 생년월일·주민번호, 견적 금액 원문.
@@ -105,7 +118,7 @@ erDiagram
 | 역할 | diagnoses | feedback | events |
 |---|---|---|---|
 | 비로그인 (anon 키만) | ❌ 권한 없음 | ❌ 권한 없음 | ❌ |
-| 익명 로그인 사용자 (authenticated) | 본인 행만 조회·등록·삭제 (수정 없음) | 본인 행만 조회·등록·수정·삭제, 남의 진단엔 등록 불가 | ❌ |
+| 익명 로그인 사용자 (authenticated) | 본인 행만 조회·등록·삭제 (수정 없음) | 본인 행만 조회·등록·수정·삭제, 남의 진단엔 등록 불가 | **내 진단의 diagnose 이벤트 1건만 등록**, 조회 불가 |
 | 서버 (service role, Vercel 환경변수) | 전체 | 전체 | 등록·조회 |
 | **관리자 = 프로젝트 소유자 (변희철)** | Supabase 대시보드(Table Editor·SQL 편집기)로만 전체 조회·수정 | 같음 | 같음 |
 
@@ -166,3 +179,23 @@ erDiagram
 | 👍/👎 수정 때 진단 소유 확인 없음 | 수정 정책에도 "그 진단이 내 것인지" 확인 추가 | 남의 진단으로 옮기기 거부 ✅, 👍→👎 바꾸기 정상 ✅ |
 | 무료 프로젝트 7일 미사용 시 일시정지 | GitHub Actions가 월·목 09:00(KST)에 가벼운 요청 (`.github/workflows/supabase-keepalive.yml`) | 실행 기록은 Actions 탭 |
 | 익명 가입 봇 | Supabase 공격 방지에서 Cloudflare Turnstile 캡차 켬(12-21), 사이트는 가입할 때 토큰 전송 | 토큰 없는 가입 거부 ✅ (`captcha_failed`, Actions "Captcha check"로 언제든 다시 확인) |
+
+## 6. DB 설계 리뷰 반영 (12-21, `supabase/migrations/20261221_diagnosis_reason_events_link.sql`)
+
+**우선 고칠 것 → 모두 반영**
+
+| 리뷰 | 반영 |
+|---|---|
+| 진단 원인이 없음 | `fault_ids`(고장 후보), `route`(수리처) 추가. "지난 진단 다시 보기"에 **추정 원인** 표시 |
+| 진단–이벤트를 연결할 수 없는 순서 | 브라우저가 진단 UUID를 **먼저 만들고 → 진단 저장 → 성공하면 그 ID로 diagnose 이벤트**. 진단당 1건만(부분 UNIQUE), 내 진단에만(RLS). 서버 `logEvent`는 진단 행이 없으면(FK 오류 23503) **ID 없이 다시 남겨** 이벤트가 사라지지 않음. 앱(app/)은 아직 진단을 DB에 저장하지 않아 diagnose 이벤트를 ID 없이 남기고, 저장 기능을 붙일 때 같은 순서를 따름 |
+| 관계선 표기 | `DIAGNOSES \|\|--o{ EVENTS` → `DIAGNOSES \|o--o{ EVENTS` (진단 없는 이벤트 허용. 이 문서, TDD.md, Day 04 시트) |
+
+**검토할 것 → 결정**
+
+| 항목 | 결정 |
+|---|---|
+| category는 item으로 알 수 있음 | 열은 유지(카테고리별 조회·RLS와 무관한 편의). 대신 **코드가 item 표에서 category를 정해 저장**하고 사용자 선택값은 쓰지 않음 → 어긋날 수 없음 |
+| verdict를 재현할 수 없음 | `new_price_min/max`, `price_source`, `ownership`, `rule_version` 추가. `decide()` 입력(고장 수리비·새 제품 가격·사용 기간)이 모두 남음 |
+| item·brand가 참조 테이블 없는 코드 ID | 규칙: **한 번 쓴 품목·브랜드·고장 ID는 바꾸거나 지우지 않음**(이름만 바꾸고 ID 유지, 없앨 땐 목록에서 숨김). 컬럼 주석에도 기록 |
+| feedback.user_id 중복 | 유지. RLS 등록·수정 정책이 진단 소유자를 확인해 어긋날 수 없음 |
+| 👍/👎가 두 곳에 | **집계 기준은 feedback 테이블 하나**(진단당 최신 1개). events의 `helpful`은 앱이 진단 저장을 붙이기 전까지의 클릭 기록이라 지표에 쓰지 않음 |
