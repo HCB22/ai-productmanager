@@ -22,7 +22,7 @@
       });
       const text = await r.text();
       const body = text ? JSON.parse(text) : null;
-      if (!r.ok) throw new Error((body && (body.msg || body.message)) || `HTTP ${r.status}`);
+      if (!r.ok) { const e = new Error((body && (body.msg || body.message)) || `HTTP ${r.status}`); e.status = r.status; throw e; }
       return body;
     } finally { clearTimeout(t); }
   }
@@ -80,7 +80,12 @@
     if (pending) return pending;
     pending = (async () => {
       let b = null;
-      if (s && s.refresh) { try { b = await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: s.refresh }) }); } catch (_) { b = null; } }
+      if (s && s.refresh) {
+        // 연장 토큰이 "무효"(400·401)일 때만 새 계정을 만들어요. 인터넷 끊김·서버 오류면 그대로 실패시켜
+        // 다음에 다시 연장하게 해요(새 계정이 생기면 이 기기의 지난 기록과 연결이 끊기니까요).
+        try { b = await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: s.refresh }) }); }
+        catch (e) { if (e.status !== 400 && e.status !== 401) throw e; b = null; }
+      }
       if (!b) {
         // 캡차가 실패해도(광고 차단, 시간 초과 등) 토큰 없이 가입을 시도해요.
         // Supabase에서 캡차를 켜 두면 토큰 없는 가입은 Supabase가 막으니 보안은 그대로예요.
