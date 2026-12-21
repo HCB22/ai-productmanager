@@ -1,0 +1,24 @@
+# 캡차 점검(수동 실행): 캡차 토큰 없이 익명 가입을 시도해 Supabase가 거부하는지 확인해요.
+# 거부되면 성공(캡차 켜짐), 가입되면 실패(캡차 꺼짐)로 표시돼요.
+name: Captcha check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: preview/diagnose/config.js
+          sparse-checkout-cone-mode: false
+      - name: Sign up without captcha token
+        run: |
+          URL=$(grep -oE 'SUPABASE_URL: *"[^"]+"' preview/diagnose/config.js | cut -d'"' -f2)
+          KEY=$(grep -oE 'SUPABASE_KEY: *"[^"]+"' preview/diagnose/config.js | cut -d'"' -f2)
+          CODE=$(curl -s -o body.json -w '%{http_code}' -X POST "$URL/auth/v1/signup" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "HTTP $CODE"; grep -oE '"(msg|error_code|message)":"[^"]*"' body.json || true
+          if [ "$CODE" = "200" ]; then echo "::error::캡차 없이 가입됨 — Supabase 캡차가 꺼져 있어요"; exit 1; fi
+          grep -qi captcha body.json && echo "OK: 캡차 없는 가입이 거부됨"
