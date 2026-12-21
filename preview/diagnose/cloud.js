@@ -98,10 +98,20 @@
     try { return await pending; } finally { pending = null; }
   }
 
+  // 기록 저장 동의를 서버(consents 표)에도 남겨요. DB는 동의가 살아 있는 사용자만 진단을 저장하게 막아요.
+  const CKEY = "fot-consent-db";
+  async function ensureConsent(s) {
+    if (localStorage.getItem(CKEY) === s.uid) return;
+    await call("/rest/v1/consents?on_conflict=user_id,purpose,version", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ purpose: "history_storage", version: "v1", withdrawn_at: null }) }, s.access);
+    try { localStorage.setItem(CKEY, s.uid); } catch (_) {}
+  }
+
   window.FOTCloud = {
     // 진단 1건 저장 → 행 id (row.id는 브라우저가 미리 만든 UUID)
     async save(row) {
       const s = await session();
+      await ensureConsent(s);
       const r = await call("/rest/v1/diagnoses", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row) }, s.access);
       return r[0].id;
     },
@@ -128,6 +138,15 @@
       if (!s) return;
       const n = await session();
       await call(`/rest/v1/diagnoses?user_id=eq.${n.uid}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }, n.access);
+    },
+    // 동의 철회: 동의 기록에 철회 시각을 남기고 서버의 내 진단 기록을 지워요
+    async withdraw() {
+      const s = load();
+      if (!s) return;
+      const n = await session();
+      await call(`/rest/v1/consents?user_id=eq.${n.uid}&purpose=eq.history_storage`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ withdrawn_at: new Date().toISOString() }) }, n.access);
+      await call(`/rest/v1/diagnoses?user_id=eq.${n.uid}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }, n.access);
+      try { localStorage.removeItem(CKEY); } catch (_) {}
     },
     uid: () => load()?.uid ?? null,
   };

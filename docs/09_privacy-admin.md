@@ -1,0 +1,55 @@
+# 🔐 고칠지도 개인정보 관리 문서 (MVP 규모)
+
+> 강의 「법적으로 관리해야 하는 문서 및 기록」에 맞춘 운영 문서예요. 고칠지도는 운영자 1명(변희철)의 교육용 MVP라 규모에 맞게 간단히 적고, 정식 출시 전에 다시 검토해요.
+> 처리방침(공개): [`preview/diagnose/privacy.html`](../preview/diagnose/privacy.html) · DB 점검: [`docs/08`](08_db-privacy-checklist.md)
+
+## 1. 개인정보 내부 관리계획 (요약)
+
+| 항목 | 내용 |
+|---|---|
+| 개인정보 보호책임자 | 변희철 (운영자 1명, 개인정보취급자도 본인뿐) |
+| 처리하는 정보 | 익명 사용자 ID, 진단 결과(품목·증상·결론 등), 👍/👎, 동의 이력, 익명 이용 통계. 이름·연락처·사진·위치 없음 |
+| 최소 수집 | 증상 속 전화번호·이메일은 DB 트리거가 저장 전에 가림. 사진은 기기 안에서만 처리 |
+| 접근 통제 | 모든 테이블 RLS(본인 행만). 관리자는 Supabase 대시보드로만 접근, 앱 내 관리자 기능 없음. service_role 키는 앱·Git에 두지 않음 |
+| 접근 권한 관리 | 권한을 주거나 바꾸면 아래 2장에 날짜와 함께 기록 |
+| 접속기록 | 아래 3장 |
+| 보유·파기 | 진단·이벤트 1년, 1년 미사용 익명 계정 삭제(pg_cron 매일 03:00 KST), 하루 횟수 기록 7일 |
+| 암호화 | 전송 HTTPS, 저장은 Supabase 기본 디스크 암호화. 비밀번호는 받지 않음 |
+| 점검 | 기능을 바꿀 때마다 Supabase Security Advisor 확인, 처리방침·이 문서 갱신 |
+| 사고 대응 | 유출이 의심되면 ① 캡차·익명 가입 끄기 ② 키 교체 ③ 영향 범위 확인 ④ 처리방침 화면에 공지 |
+
+## 2. 접근 권한 관리 기록 (부여·변경·말소)
+
+| 날짜 (KST) | 대상 | 내용 | 근거 |
+|---|---|---|---|
+| 2026-12-21 | 운영자(변희철) | Supabase 프로젝트 gochiljido 소유자 = 유일한 관리자 | 프로젝트 생성 |
+| 2026-12-21 | authenticated(익명 사용자) | diagnoses 조회·등록·삭제, feedback 조회·등록·수정·삭제 (본인 행만) | PR 24 |
+| 2026-12-21 | anon(로그인 전) | 모든 테이블 권한 회수 | PR 24 |
+| 2026-12-21 | service_role(서버) | events 등록 (앱 서버 환경변수에만 키 보관, 아직 배포 안 함) | PR 29 |
+| 2026-12-21 | authenticated | diagnoses 수정·TRUNCATE 등 불필요 권한 회수 | PR 31 |
+| 2026-12-21 | authenticated | events: 내 진단의 diagnose 이벤트만 등록 | PR 35 |
+| 2026-12-21 | anon·authenticated | public 새 테이블·시퀀스 기본 권한 말소 | PR 36 |
+| 2026-12-21 | authenticated | consents 조회·등록·수정(본인 행만), 진단 저장은 동의가 있을 때만 | 이번 PR |
+
+## 3. 개인정보처리시스템 접속기록
+
+- **무엇을 남겨야 하나**: 개인정보취급자(여기서는 운영자)가 개인정보처리시스템(Supabase)에 접속해 조회·수정·삭제한 기록. 일반 사용자의 앱 이용 기록 전체가 아니에요.
+- **지금 상태**: Supabase가 API·인증·DB 로그를 남기지만 **무료 플랜은 보관 기간이 짧아** 1년 기준을 채우지 못해요.
+- **MVP 계획**: 운영자가 대시보드에서 실제 사용자 기록을 열람·수정·삭제할 때마다 아래 표에 직접 적어요(날짜, 한 일, 이유). 테스트 데이터만 다룰 땐 적지 않아요.
+- **정식 출시 계획**: 유료 플랜 전환 + 로그 외부 보관(Log Drain 등)으로 1년 이상 자동 보관. 관리자 화면(F6)을 만들면 관리자 조회를 DB 표에 자동 기록.
+
+| 날짜 (KST) | 접속자 | 한 일 | 이유 |
+|---|---|---|---|
+| 2026-12-21 | 변희철 | 테스트 진단 기록 확인 (가상 데이터) | 기능 테스트 |
+
+## 4. 개인정보 처리 위탁·외부 서비스
+
+| 업체 | 하는 일 | 전달 정보 | 위치 | 약관·처리방침 |
+|---|---|---|---|---|
+| Supabase | DB·익명 인증 | 1장의 처리 정보 | 대한민국(서울 리전) | [Privacy](https://supabase.com/privacy) · [DPA](https://supabase.com/legal/dpa) |
+| Cloudflare (Turnstile) | 봇 가입 차단 | 브라우저 신호 | 해외 | [Turnstile Privacy](https://www.cloudflare.com/turnstile-privacy-policy/) |
+| Kakao (지도 SDK) | 가까운 수리점 검색 | 위치·동네 이름(누를 때만, 고칠지도 저장 안 함) | 대한민국 | [카카오 개인정보처리방침](https://www.kakao.com/policy/privacy) |
+| GitHub Pages | 시험판 호스팅 | 접속 IP 등 | 미국 | [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
+| Anthropic (Claude API) | **정식 서비스 예정**: 사진·증상 AI 분석 | 줄인 사진, 증상 | 미국 (국외 이전) | [Privacy](https://www.anthropic.com/legal/privacy) · [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) |
+
+정식 서비스에서 Claude API를 쓰기 전에: 처리방침에 국외 이전 항목(이전 국가·업체·항목·시기·방법·보유 기간) 추가, 사진 올리기 전 별도 안내·동의, Anthropic 데이터 보관 정책 확인.
