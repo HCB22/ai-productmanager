@@ -16,7 +16,7 @@
 | 서버 | Next.js API Routes (Vercel 서버리스) | AI·카카오 키를 브라우저에 두지 않으려면 서버가 필요한데, 따로 서버를 운영할 인력이 없음 |
 | DB | Supabase PostgreSQL (서울 리전) | 진단 기록·👍/👎·지표 이벤트 저장. 인증·보안 규칙(RLS)·대시보드가 같이 옴 |
 | 인증 | Supabase 익명 로그인 + 닉네임(별명) | PRD 비목표 "회원가입 없음"을 지키면서 기기별 내 기록만 보게 함. "비회원으로 시작하기" → 닉네임 → 동의 |
-| AI | Claude API(이미지 입력) + 코드 규칙 | 사진 속 고장·라벨 글자를 읽고, 결론(고치기/바꾸기)은 코드가 계산 |
+| AI | 시험판: Supabase Edge Function `ai-diagnose` → OpenRouter 무료 비전 모델(동의한 사람만, [docs/11](docs/11_ai-openrouter.md)) / 앱: Claude API(이미지 입력) + 코드 규칙 | 사진 속 고장·라벨 글자를 읽고, 결론(고치기/바꾸기)은 코드가 계산 |
 | 외부 연동 | 카카오 지도·로컬 검색, Web Speech API, 공유(Web Share) | 시니어가 "전화 한 번·버튼 한 번"으로 끝내게 |
 | 배포 | Vercel(정식) + GitHub Pages(시험판) | 무료, GitHub에 올리면 자동 배포 |
 
@@ -328,7 +328,7 @@ sequenceDiagram
 | 이상한 입력 | 서버에서 길이 자르기(증상 300자, 제품명 80자), 좌표 범위 검사, DB check 제약(글자 수·허용 값) | ✅ |
 | AI 응답 조작·환각 | zod 검사, 목록에 없는 고장 ID·번호 모양 아닌 라벨 값 버림, 연락처는 고정 표에서만 | ✅ |
 | DB 저장 남용 | 사용자당 하루 50건(지워도 줄지 않는 카운터), 저장 시각은 DB가 정함, 이벤트는 정해진 항목만 | ✅ |
-| API 남용(비용 폭탄) | 사용자·IP별 하루 진단 횟수 제한, Anthropic 콘솔 월 사용 한도 설정 | ⬜ |
+| API 남용(비용 폭탄) | 시험판 AI: 사용자 하루 5번·전체 하루 40번(DB 함수 `ai_quota_take`), 무료 모델만 사용. 앱(Claude API): Anthropic 콘솔 월 사용 한도 설정 | 🔶 시험판 ✅ |
 | 통신 도청 | HTTPS만 (Vercel·GitHub Pages·Supabase 기본) | ✅ |
 
 ---
