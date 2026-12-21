@@ -201,6 +201,7 @@ main{max-width:920px}
 </div>
 <div id="callView" hidden></div>
 <script src="config.js"></script>
+<script src="cloud.js"></script>
 <script>
 var FX = (() => {
   var __defProp = Object.defineProperty;
@@ -1128,12 +1129,21 @@ const S = { step: "home", category: "", itemId: "", brand: "other", media: null,
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "" };
+const fresh = { category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "" };
 
 // 지난 진단: 이 기기에만 저장 (사진·동영상은 저장하지 않음)
 const KEY = "fot-history";
 const loadHist = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) { return []; } };
 const saveHist = (h) => { try { localStorage.setItem(KEY, JSON.stringify(h.slice(0, 10))); } catch (_) {} };
+
+// 서버(Supabase) 기록: config.js에 키가 있을 때만. 실패하면 이 기기 기록만 써요.
+const CLOUD = window.FOTCloud;
+const fb = (x) => (Array.isArray(x.feedback) ? x.feedback[0] : x.feedback);
+const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
+function refreshCloud() {
+  if (!CLOUD) return;
+  CLOUD.list().then((rows) => { S.cloudHist = rows.map(fromCloud); S.cloudOk = true; if (S.step === "home") render(); }, () => { S.cloudOk = false; if (S.step === "home") render(); });
+}
 
 function progress(k, title) {
   return `<div class="prog" aria-label="${k}단계 중 3단계"><div class="prog-top"><button class="back" data-go="back">← 이전</button><span class="prog-n">${k} / 3</span></div>
@@ -1164,14 +1174,14 @@ function priceNote() {
 }
 
 function homeView() {
-  const h = loadHist();
+  const h = S.cloudOk && S.cloudHist ? S.cloudHist : loadHist();
   return `<section class="hero">
       <h1>고칠지도</h1>
       <p>고장 난 물건을 사진으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
       <button class="btn btn-primary big" data-go="s1">진단 시작하기</button>
       <p class="small">세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(itemById(x.itemId)?.name ?? "")}</strong><span>${esc(x.title)}</span></button></li>`).join("")}</ul>
-      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">기록은 이 기기에만 남아요. 사진은 저장하지 않아요.</p></section>` : ""}`;
+      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있어요." : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}`;
 }
 
 function s1View() {
@@ -1293,8 +1303,8 @@ function resultView() {
       <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
       <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
-    <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join("")}</div>
-    ${S.voted ? `<p class="small">의견 고마워요!</p>` : ""}</div>
+    <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}">${x}</button>`).join("")}</div>
+    ${S.voted ? `<p class="small">${S.voteFail ? "의견을 저장하지 못했어요. 잠시 후 다시 눌러 주세요." : "의견 고마워요! 바꾸려면 다른 쪽을 누르세요."}</p>` : ""}</div>
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
 }
 
@@ -1435,6 +1445,11 @@ async function runDiagnose(save) {
     const h = loadHist();
     h.unshift({ category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase });
     saveHist(h);
+    if (CLOUD) {
+      const cost = faultById(S.result.candidates[0].faultId);
+      CLOUD.save({ category: S.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v, repair_min: cost.repairMin, repair_max: cost.repairMax })
+        .then((id) => { S.diagId = id; h[0].id = id; saveHist(h); refreshCloud(); }, () => {});
+    }
   }
 }
 
@@ -1448,8 +1463,8 @@ main.addEventListener("click", (e) => {
   else if (d.go === "restart") { ttsStop(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
-  else if (d.go === "clearHist") { saveHist([]); render(); }
-  else if (d.hist) { const x = loadHist()[+d.hist]; if (x) { Object.assign(S, fresh, x); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
+  else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; render(); if (CLOUD) CLOUD.clear().then(refreshCloud, refreshCloud); }
+  else if (d.hist) { const x = loadHist()[+d.hist]; if (x) { Object.assign(S, fresh, x, { diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
   else if (d.cat) set({ category: d.cat, itemId: "", brand: "other", symptom: "" });
   else if (d.item) set({ itemId: d.item });
   else if (d.brand) set({ brand: d.brand });
@@ -1471,7 +1486,10 @@ main.addEventListener("click", (e) => {
   }
   else if (d.hint) set({ symptom: d.hint });
   else if (d.age) set({ age: d.age });
-  else if (d.vote) set({ voted: d.vote });
+  else if (d.vote) {
+    set({ voted: d.vote, voteFail: false });
+    if (CLOUD && S.diagId) CLOUD.vote(S.diagId, d.vote === "👍").then(refreshCloud, () => set({ voteFail: true }));
+  }
   else if (d.pick) document.getElementById(d.pick).click();
   else if (b.id === "run") runDiagnose(true);
 });
@@ -1502,11 +1520,12 @@ function applyEasy(on) {
   try { localStorage.setItem("easy", on ? "1" : "0"); } catch (_) {}
 }
 easyBtn.onclick = () => applyEasy(root.className !== "easy");
-document.getElementById("brand").onclick = () => { ttsStop(); set({ ...fresh, step: "home", speaking: false }); };
+document.getElementById("brand").onclick = () => { ttsStop(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
 let easy = true;
 try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
 applyEasy(easy);
 render();
+refreshCloud();
 }
 
 </script>
