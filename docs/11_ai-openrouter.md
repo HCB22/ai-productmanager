@@ -69,6 +69,6 @@ sequenceDiagram
 ## 7. 파일
 
 - `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v1`)
-- `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙 묶음 (`build.sh`로 생성, 직접 고치지 않음)
+- `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙에서 필요한 것만 뽑은 파일 (`build.sh` → `gen.mjs`로 생성, 직접 고치지 않음)
 - `supabase/migrations/20261221_ai_analysis.sql` — 동의 목적 추가, `ai_usage`, `ai_quota_take()`
 - `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html` (v3)
