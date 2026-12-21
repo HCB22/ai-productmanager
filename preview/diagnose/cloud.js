@@ -27,6 +27,50 @@
     } finally { clearTimeout(t); }
   }
 
+  // 봇이 익명 계정을 마구 만들지 못하게 Cloudflare Turnstile 캡차를 붙여요.
+  // config.js의 TURNSTILE_SITE_KEY(공개용 사이트 키)가 비어 있으면 캡차 없이 예전처럼 동작해요.
+  // 사이트 키를 넣은 뒤에 Supabase > Authentication > Attack Protection에서 캡차를 켜고 비밀 키를 넣으세요.
+  // 캡차는 새 익명 계정을 만들 때만 해요. 이미 만든 기기는 refresh 토큰으로 이어 가서 다시 묻지 않아요.
+  const SITEKEY = C.TURNSTILE_SITE_KEY || "";
+  let tsLoading = null;
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (tsLoading) return tsLoading;
+    tsLoading = new Promise((ok, no) => {
+      const sc = document.createElement("script");
+      sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      sc.async = true;
+      sc.onload = () => (window.turnstile ? ok(window.turnstile) : no(new Error("captcha load failed")));
+      sc.onerror = () => { tsLoading = null; no(new Error("captcha load failed")); };
+      document.head.appendChild(sc);
+    });
+    return tsLoading;
+  }
+  async function captchaToken() {
+    if (!SITEKEY) return null;
+    const ts = await loadTurnstile();
+    // 보통은 화면에 아무것도 안 보이고, Cloudflare가 확인이 더 필요하다고 볼 때만 화면 아래에 상자가 떠요.
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999";
+    document.body.appendChild(box);
+    let id = null;
+    try {
+      return await new Promise((ok, no) => {
+        const timer = setTimeout(() => no(new Error("captcha timeout")), 60000);
+        id = ts.render(box, {
+          sitekey: SITEKEY,
+          appearance: "interaction-only",
+          language: "ko",
+          callback: (token) => { clearTimeout(timer); ok(token); },
+          "error-callback": () => { clearTimeout(timer); no(new Error("captcha failed")); return true; },
+        });
+      });
+    } finally {
+      try { if (id != null) ts.remove(id); } catch (_) {}
+      box.remove();
+    }
+  }
+
   const toSession = (b) => ({ access: b.access_token, refresh: b.refresh_token, exp: b.expires_at || Math.floor(Date.now() / 1000) + (b.expires_in || 3600), uid: b.user.id });
 
   let pending = null;
@@ -37,7 +81,13 @@
     pending = (async () => {
       let b = null;
       if (s && s.refresh) { try { b = await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: s.refresh }) }); } catch (_) { b = null; } }
-      if (!b) b = await call("/auth/v1/signup", { method: "POST", body: "{}" });
+      if (!b) {
+        // 캡차가 실패해도(광고 차단, 시간 초과 등) 토큰 없이 가입을 시도해요.
+        // Supabase에서 캡차를 켜 두면 토큰 없는 가입은 Supabase가 막으니 보안은 그대로예요.
+        let token = null;
+        try { token = await captchaToken(); } catch (_) { token = null; }
+        b = await call("/auth/v1/signup", { method: "POST", body: JSON.stringify(token ? { gotrue_meta_security: { captcha_token: token } } : {}) });
+      }
       const n = toSession(b); keep(n); return n;
     })();
     try { return await pending; } finally { pending = null; }
