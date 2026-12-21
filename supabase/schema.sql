@@ -38,12 +38,13 @@ create policy "own feedback insert" on public.feedback for insert to authenticat
   (select auth.uid()) = user_id
   and exists (select 1 from public.diagnoses d where d.id = diagnosis_id and d.user_id = (select auth.uid()))
 );
+-- (수정 정책은 아래 2026-12-21 후속에서 진단 소유 확인을 넣어 다시 만든다)
 create policy "own feedback update" on public.feedback for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "own feedback delete" on public.feedback for delete to authenticated using ((select auth.uid()) = user_id);
 
 revoke all on public.diagnoses, public.feedback from anon;
 grant select, insert, delete on public.diagnoses to authenticated;
-grant select, insert, update, delete on public.feedback to authenticated;
+grant select, insert, update, delete on public.feedback to authenticated;  -- update는 👍/👎 바꾸기(upsert)에 필요
 
 -- ───────── 2026-12-21 DB·개인정보 점검 반영 (docs/08_db-privacy-checklist.md) ─────────
 
@@ -118,3 +119,33 @@ comment on column public.diagnoses.repair_min is '예상 수리비 하한(원, K
 comment on column public.diagnoses.repair_max is '예상 수리비 상한(원, KRW)';
 comment on table  public.feedback  is '진단 1건당 👍/👎 1개. 목적: 결정 도움 비율 지표. 진단 삭제 시 함께 삭제';
 comment on table  public.events    is '지표 이벤트. user_id·사진·증상 원문 없음. service role만 접근. 보유 1년';
+
+-- ───────── 2026-12-21 DB 점검 후속 (저장 횟수 제한, 권한 회수, 피드백 수정 정책) ─────────
+-- 1) 한 사용자당 24시간 진단 저장 50건까지 (봇 대량 저장으로 무료 용량이 차는 것 방지)
+create or replace function public.diagnoses_rate_limit()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.diagnoses
+       where user_id = new.user_id and created_at > now() - interval '24 hours') >= 50 then
+    raise exception 'daily diagnosis limit reached' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function public.diagnoses_rate_limit() from public, anon, authenticated;
+
+create trigger diagnoses_rate_limit
+  before insert on public.diagnoses
+  for each row execute function public.diagnoses_rate_limit();
+
+-- 2) 로그인 사용자 권한은 앱이 쓰는 것만 남긴다
+revoke update, truncate, references, trigger on public.diagnoses from authenticated;
+revoke truncate, references, trigger on public.feedback from authenticated;
+
+-- 3) 👍/👎 수정할 때도 "그 진단이 내 것인지" 확인
+drop policy "own feedback update" on public.feedback;
+create policy "own feedback update" on public.feedback for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.diagnoses d where d.id = diagnosis_id and d.user_id = (select auth.uid()))
+  );
