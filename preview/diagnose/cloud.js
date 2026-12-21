@@ -82,7 +82,10 @@
       let b = null;
       if (s && s.refresh) { try { b = await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: s.refresh }) }); } catch (_) { b = null; } }
       if (!b) {
-        const token = await captchaToken();
+        // 캡차가 실패해도(광고 차단, 시간 초과 등) 토큰 없이 가입을 시도해요.
+        // Supabase에서 캡차를 켜 두면 토큰 없는 가입은 Supabase가 막으니 보안은 그대로예요.
+        let token = null;
+        try { token = await captchaToken(); } catch (_) { token = null; }
         b = await call("/auth/v1/signup", { method: "POST", body: JSON.stringify(token ? { gotrue_meta_security: { captcha_token: token } } : {}) });
       }
       const n = toSession(b); keep(n); return n;
