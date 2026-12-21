@@ -184,6 +184,10 @@ main{max-width:920px}
 .cats .cat{min-height:130px;flex-direction:column;gap:4px;font-size:1.25em}
 .cats .cat .small{font-weight:400;margin:0;font-size:.7em}
 
+/* 버튼이 안 눌릴 때 이유 한 줄 */
+.hint{margin:16px 0 8px;font-weight:700;color:var(--ink);border-left:6px solid var(--acc);padding-left:12px}
+.hint[hidden]{display:none}
+
 </style>
 </head>
 <body>
@@ -235,7 +239,7 @@ var FX = (() => {
     buildSpeech: () => buildSpeech,
     contactSteps: () => contactSteps,
     decide: () => decide,
-    demoDiagnose: () => demoDiagnose,
+    demoDiagnose: () => demoDiagnose2,
     eWasteAnswer: () => eWasteAnswer,
     eWasteRules: () => eWasteRules,
     fallbackRoute: () => fallbackRoute,
@@ -800,25 +804,28 @@ var FX = (() => {
     return { spectrogram: b64(c.toDataURL("image/png")), summary };
   }
 
-  // src/demo.ts
-  function demoDiagnose(itemId, symptom, audioSummary) {
-    const faults = faultsForItem(itemId);
+  // ../app/src/lib/demo.ts
+  function askRoute(category) {
+    return category === "clothing" ? "local_shop" : "service_center";
+  }
+  function demoDiagnose(faults, symptom, audioSummary) {
     const text = symptom.replace(/\s/g, "");
-    const scored = faults.map((f) => {
+    const top = faults.map((f) => {
       const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w)));
       return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
-    }).sort((a, b) => b.hits - a.hits);
-    const top = scored.filter((s) => s.hits > 0).slice(0, 3);
-    const picked = top.length ? top : scored.slice(0, 2);
-    const first = picked[0].f;
-    const item = itemById(itemId);
+    }).filter((s) => s.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);
+    const item = itemById(faults[0].itemId);
+    if (top.length === 0) {
+      return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "demo" };
+    }
+    const first = top[0].f;
     return {
-      candidates: picked.map((s, i) => ({
+      candidates: top.map((s, i) => ({
         faultId: s.f.id,
-        likelihood: top.length ? i === 0 ? "high" : "medium" : "low",
-        reason: top.length ? `\uC785\uB825\uD55C \uC99D\uC0C1\uC774 \u2018${s.matched}\u2019 \uC99D\uC0C1\uACFC \uBE44\uC2B7\uD574\uC694.` : "\uC99D\uC0C1 \uC815\uBCF4\uAC00 \uC801\uC5B4 \uD754\uD55C \uC6D0\uC778\uC744 \uBCF4\uC5EC \uB4DC\uB824\uC694."
+        likelihood: i === 0 ? "high" : "medium",
+        reason: `\uC785\uB825\uD55C \uC99D\uC0C1\uC774 \u2018${s.matched}\u2019 \uC99D\uC0C1\uACFC \uBE44\uC2B7\uD574\uC694.`
       })),
-      unsure: top.length === 0,
+      unsure: false,
       route: fallbackRoute(item.category, first.diy, !!first.safety),
       observation: audioSummary ? `\uB3D9\uC601\uC0C1 \uC18C\uB9AC \uBD84\uC11D: ${audioSummary}` : "",
       productGuess: null,
@@ -826,6 +833,11 @@ var FX = (() => {
       label: null,
       mode: "demo"
     };
+  }
+
+  // src/demo.ts
+  function demoDiagnose2(itemId, symptom, audioSummary) {
+    return demoDiagnose(faultsForItem(itemId), symptom, audioSummary);
   }
 
   // ../app/src/lib/price.ts
@@ -1004,6 +1016,8 @@ const HINTS = {
   appliance: ["전원이 안 켜져요", "이상한 소리가 나요", "금방 꺼져요", "소리가 안 나요", "안 데워져요", "잘 모르겠어요"],
   clothing: ["지퍼가 고장 났어요", "구멍이 났어요·찢어졌어요", "단추가 떨어졌어요", "밑창·굽이 떨어졌어요", "끈·손잡이가 끊어졌어요", "잘 모르겠어요"],
 };
+const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
+const MODEL_URL = "model/model.json";
 const CAT_ICON = { appliance: "🔌", clothing: "👕" };
 const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" };
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
@@ -1168,6 +1182,7 @@ function s1View() {
     <div class="grid items">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true" class="ico">${ITEM_ICON[i.id] ?? ""}</span>${i.name}</button>`).join("")}</div>
     ${app ? `<div class="section"><div class="step">어느 회사 제품인가요?</div>
       <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join("")}</div></div>` : ""}
+    ${S.itemId ? "" : `<p class="hint" role="status">고장 난 물건을 하나 골라 주세요.</p>`}
     <button class="btn btn-primary big next" data-go="s2" ${S.itemId ? "" : "disabled"}>다음</button>`;
 }
 
@@ -1206,6 +1221,7 @@ function s3View() {
       <label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
       <div id="priceNote">${priceNote()}</div>
       ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div>` : ""}</details>
+    <p class="hint" id="runHint" role="status" ${S.media || S.symptom ? "hidden" : ""}>${RUN_HINT}</p>
     <button class="btn btn-primary big next" id="run" ${S.media || S.symptom ? "" : "disabled"}>진단하기</button>`;
 }
 
@@ -1282,9 +1298,50 @@ function resultView() {
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
 }
 
+// 진단이 안 될 때도 보여 줄 연결 버튼: 가전은 서비스센터, 옷·신발·가방은 수선집
+function helpView() {
+  const item = itemById(S.itemId);
+  if (!item) return "";
+  const who = resolveBrand(S.brand, S.productName, "");
+  let l;
+  if (item.category === "appliance") {
+    const s0 = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: null, purchase: S.purchase })[0];
+    l = s0?.id === "maker" && s0.links[0] ? s0.links[0] : { ...mapLinks(item.id)[0], label: "서비스센터 찾기 (지도)" };
+  } else l = { ...repairLinks("local_shop", who.brand, item.id, item.category)[0] };
+  const btn = l.tel
+    ? `<a class="btn btn-primary big" href="tel:${l.tel}">📞 서비스센터 연결 ${l.tel}</a><p class="small">${esc(l.label)} · <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">홈페이지</a></p>`
+    : `<a class="btn btn-primary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`;
+  return `<section class="section todo"><h2>${item.category === "appliance" ? "서비스센터에 바로 물어보기" : "수선집에 바로 물어보기"}</h2>${btn}</section>`;
+}
+
+// 사진이나 증상으로 물건·고장을 알아보지 못했을 때: 값을 보여 주지 않음
+function unsureView() {
+  const item = itemById(S.itemId);
+  const photo = S.result.why === "photo";
+  return `<section class="verdict" role="alert">
+      <div class="label">${esc(item?.name ?? "")} 진단</div>
+      <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
+      <p>${photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
+      <p class="small">물건이나 고장을 알아보지 못해서 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p></section>
+    <button class="btn btn-primary big" data-go="${photo ? "retake" : "retry"}">다시 시도</button>
+    ${helpView()}
+    <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
+}
+
+// 인터넷이 끊겼거나 사진 확인이 실패했을 때
+function errorView() {
+  return `<section class="verdict" role="alert">
+      <h1>잠시 후 다시 시도해 주세요</h1>
+      <p>인터넷이 잠깐 끊겼거나 사진 확인이 늦어지고 있어요. 적어 주신 내용은 그대로 있어요.</p></section>
+    <button class="btn btn-primary big" id="run">다시 시도</button>
+    ${helpView()}
+    <button class="btn btn-secondary big" data-go="s3">앞 화면으로 돌아가기</button>`;
+}
+
 function render() {
   main.innerHTML = S.step === "home" ? homeView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
-    : S.step === "loading" ? `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>` : resultView();
+    : S.step === "loading" ? `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`
+    : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
 }
 
 function openCall() {
@@ -1306,6 +1363,7 @@ async function onFile(f, slot) {
   try {
     const m = f.type.startsWith("video/") ? await prepareVideo(f) : await preparePhoto(f);
     set({ [slot]: m, preparing: false });
+    if (slot === "media" && m.kind === "photo") loadPhotoCheck().catch(() => {});
   } catch (e) {
     set({ preparing: false, error: e?.message || "파일을 읽을 수 없어요." });
   }
@@ -1330,8 +1388,46 @@ function toggleMic() {
   } catch (_) { set({ micOff: true, micNote: "이 화면에서는 말하기를 쓸 수 없어요. 아래에 적어 주세요." }); }
 }
 
-function runDiagnose(save) {
+// 사진 확인 기능(photo-check.js + model/)은 사진을 올릴 때 불러옴
+let photoCheck = null;
+function loadPhotoCheck() {
+  if (!photoCheck) photoCheck = new Promise((ok, no) => {
+    const sc = document.createElement("script");
+    sc.src = "photo-check.js";
+    sc.onload = () => window.FXPhoto ? ok(window.FXPhoto) : no(new Error("load"));
+    sc.onerror = () => no(new Error("load"));
+    document.head.appendChild(sc);
+  }).then((P) => { P.preload(MODEL_URL).catch(() => {}); return P; }).catch((e) => { photoCheck = null; throw e; });
+  return photoCheck;
+}
+
+// 사진이 물건 사진인지 확인. 엉뚱한 사진이면 false, 확인 자체가 실패하면 throw
+async function photoLooksOk(m) {
+  if (m?.kind !== "photo") return true;
+  const P = await loadPhotoCheck();
+  const img = m.images[0];
+  const c = await P.checkPhoto(`data:${img.type};base64,${img.data}`, MODEL_URL);
+  return c.ok;
+}
+
+async function runDiagnose(save) {
+  if (save) {
+    rec?.stop();
+    set({ step: "loading" });
+    const wait = new Promise((r) => setTimeout(r, 900));
+    let ok;
+    try {
+      if (navigator.onLine === false) throw new Error("offline");
+      ok = await photoLooksOk(S.media);
+    } catch (_) {
+      await wait;
+      return set({ step: "error", result: null });
+    }
+    await wait;
+    if (!ok) return set({ step: "result", result: { candidates: [], unsure: true, why: "photo" } });
+  }
   const result = demoDiagnose(S.itemId, S.symptom === "잘 모르겠어요" ? "" : S.symptom, S.media?.audioSummary);
+  if (!result.candidates.length) return set({ step: "result", result: { ...result, why: "symptom" } });
   set({ step: "result", result });
   if (save) {
     const { v } = compute();
@@ -1351,6 +1447,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "back") { rec?.stop(); if (S.step === "s1" && S.category) set({ category: "", itemId: "" }); else set({ step: BACK[S.step] ?? "home" }); }
   else if (d.go === "restart") { ttsStop(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
+  else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
   else if (d.go === "clearHist") { saveHist([]); render(); }
   else if (d.hist) { const x = loadHist()[+d.hist]; if (x) { Object.assign(S, fresh, x); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
   else if (d.cat) set({ category: d.cat, itemId: "", brand: "other", symptom: "" });
@@ -1376,7 +1473,7 @@ main.addEventListener("click", (e) => {
   else if (d.age) set({ age: d.age });
   else if (d.vote) set({ voted: d.vote });
   else if (d.pick) document.getElementById(d.pick).click();
-  else if (b.id === "run") { rec?.stop(); set({ step: "loading" }); setTimeout(() => runDiagnose(true), 900); }
+  else if (b.id === "run") runDiagnose(true);
 });
 main.addEventListener("input", (e) => {
   if (e.target.id === "productName") S.productName = e.target.value;
@@ -1385,6 +1482,8 @@ main.addEventListener("input", (e) => {
     S.symptom = e.target.value;
     const run = document.getElementById("run");
     if (run) run.disabled = !(S.media || S.symptom);
+    const hint = document.getElementById("runHint");
+    if (hint) hint.hidden = !!(S.media || S.symptom);
   }
 });
 main.addEventListener("change", (e) => {

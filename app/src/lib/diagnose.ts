@@ -4,6 +4,9 @@ import { z } from "zod";
 import { faultById, faultsForItem, itemById, type FaultType } from "../data/faults";
 import { fallbackRoute, type RepairRoute } from "../data/repair-links";
 import { cleanKc, cleanTel, type ProductLabel } from "./contacts";
+import { askRoute, demoDiagnose } from "./demo";
+
+export { askRoute, demoDiagnose };
 
 export const PROMPT_VERSION = "v4";
 export const MODEL = "claude-opus-5-5";
@@ -105,15 +108,19 @@ export async function diagnose(input: {
 
   const out = res.parsed_output;
   if (res.stop_reason === "refusal" || !out) {
-    return { candidates: [], unsure: true, route: "service_center", observation: "", productGuess: null, priceGuess: null, label: null, mode: "ai" };
+    return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "ai" };
   }
   const valid = new Set(faults.map((f) => f.id));
-  const candidates = out.candidates.filter((c) => valid.has(c.faultId));
+  // 물건·고장을 알아보지 못했으면(unsure) 원인 후보를 버림: 화면이 수리비·새 제품 값을 지어내지 않게
+  const candidates = out.unsure ? [] : out.candidates.filter((c) => valid.has(c.faultId));
+  if (candidates.length === 0) {
+    return { candidates: [], unsure: true, route: askRoute(item.category), observation: out.observation, productGuess: out.productGuess, priceGuess: null, label: readLabel(out.label), mode: "ai" };
+  }
   const top = candidates[0] ? faultById(candidates[0].faultId) : undefined;
   // 위험한 고장인데 diy를 고르면 서비스센터로 바꿈 (안전 우선)
   let route = out.route;
   if (top && route === "diy" && (top.safety || top.diy === "pro")) route = fallbackRoute(item.category, top.diy, !!top.safety);
-  return { candidates, unsure: out.unsure || candidates.length === 0, route, observation: out.observation, productGuess: out.productGuess, priceGuess: out.priceGuess, label: readLabel(out.label), mode: "ai" };
+  return { candidates, unsure: false, route, observation: out.observation, productGuess: out.productGuess, priceGuess: out.priceGuess, label: readLabel(out.label), mode: "ai" };
 }
 
 // 라벨에서 읽은 글자 중 전화번호·KC번호 모양이 아닌 것은 버림
@@ -121,33 +128,4 @@ function readLabel(l: ProductLabel | null): ProductLabel | null {
   if (!l) return null;
   const out = { maker: l.maker?.trim().slice(0, 40) || null, tel: cleanTel(l.tel), kcNumber: cleanKc(l.kcNumber) };
   return out.maker || out.tel || out.kcNumber ? out : null;
-}
-
-// API 키가 없을 때: 증상 키워드로 고장 유형을 고르는 데모 모드
-export function demoDiagnose(faults: FaultType[], symptom: string, audioSummary?: string): DiagnoseResult {
-  const text = symptom.replace(/\s/g, "");
-  const scored = faults
-    .map((f) => {
-      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w)));
-      return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
-    })
-    .sort((a, b) => b.hits - a.hits);
-  const top = scored.filter((s) => s.hits > 0).slice(0, 3);
-  const picked = top.length ? top : scored.slice(0, 2);
-  const first = picked[0].f;
-  const item = itemById(first.itemId)!;
-  return {
-    candidates: picked.map((s, i) => ({
-      faultId: s.f.id,
-      likelihood: top.length ? (i === 0 ? "high" : "medium") : "low",
-      reason: top.length ? `입력한 증상이 ‘${s.matched}’ 증상과 비슷해요.` : "증상 정보가 적어 흔한 원인을 보여 드려요.",
-    })),
-    unsure: top.length === 0,
-    route: fallbackRoute(item.category, first.diy, !!first.safety),
-    observation: audioSummary ? `동영상 소리 분석: ${audioSummary}` : "",
-    productGuess: null,
-    priceGuess: null,
-    label: null,
-    mode: "demo",
-  };
 }
