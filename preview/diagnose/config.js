@@ -8,4 +8,8 @@ window.FOT_CONFIG = {
   // 테이블의 RLS 정책이 "내 기록만" 보고 쓰게 막아요. service_role 키는 절대 넣지 마세요.
   SUPABASE_URL: "https://mxyagiomvtgwhjmnpfuq.supabase.co",
   SUPABASE_KEY: "sb_publishable_sXkBeRAyjoKIfG3Idz43pw_OXZpdkoH",
+  // 익명 가입 봇 막기(Cloudflare Turnstile). 공개용 "사이트 키"만 여기에 넣어요. "비밀 키"는 Supabase 대시보드에만 넣으세요.
+  // Cloudflare > Turnstile에서 위젯을 만들 때 도메인 hcb22.github.io 를 등록해야 해요.
+  // 비워 두면 캡차 없이 동작해요. 키를 넣고 배포한 다음에 Supabase에서 캡차를 켜야 로그인이 막히지 않아요.
+  TURNSTILE_SITE_KEY: "",
 };
