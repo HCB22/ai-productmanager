@@ -2,6 +2,9 @@
 // 새 제품 가격은 lib/price.ts의 pickPrice로 고릅니다 (직접 입력 > AI 추정 > 평균표).
 import type { DiyLevel } from "../data/faults.ts";
 
+// 결론 규칙 버전: decide()의 기준(비율·나이 조건)을 바꾸면 올려요. 진단 기록(diagnoses.rule_version)에 같이 저장돼요.
+export const RULE_VERSION = "v1";
+
 export type AgeBand = "lt1" | "1to3" | "3to5" | "gt5";
 export type Verdict = "diy" | "repair" | "replace" | "consider";
 

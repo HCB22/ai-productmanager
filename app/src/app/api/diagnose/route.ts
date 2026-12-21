@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { diagnose, PROMPT_VERSION, type MediaInput } from "@/lib/diagnose";
 import { logEvent } from "@/lib/log";
 import { OWNERSHIPS } from "@/lib/ownership";
+import { RULE_VERSION } from "@/lib/verdict";
 
 const OWNERSHIP_IDS = OWNERSHIPS.map((o) => o.id);
 
@@ -36,6 +37,8 @@ export async function POST(req: Request) {
       productName: typeof body.productName === "string" && body.productName.trim() ? body.productName.trim().slice(0, 80) : undefined,
     });
     // 사진·동영상과 증상 원문은 저장하지 않음
+    // 이 시점에는 진단 행이 아직 없어서 diagnosis_id 없이 남겨요. 진단을 DB에 저장하는 화면(시험판 preview/diagnose)은
+    // 브라우저가 UUID를 먼저 만들고 → 진단 저장 → 그 ID로 diagnose 이벤트를 남겨요(supabase/schema.sql 참고).
     await logEvent("diagnose", {
       item_id: body.itemId,
       input_kind: body.kind === "video" ? "video" : "photo",
@@ -50,6 +53,7 @@ export async function POST(req: Request) {
       ownership: OWNERSHIP_IDS.find((o) => o === body.ownership) ?? "own",
       product_recognized: result.productGuess !== null,
       prompt_version: PROMPT_VERSION,
+      rule_version: RULE_VERSION,
       latency_ms: Date.now() - started,
     });
     return NextResponse.json(result);

@@ -94,18 +94,23 @@
   }
 
   window.FOTCloud = {
-    // 진단 1건 저장 → 새 행 id
+    // 진단 1건 저장 → 행 id (row.id는 브라우저가 미리 만든 UUID)
     async save(row) {
       const s = await session();
       const r = await call("/rest/v1/diagnoses", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row) }, s.access);
       return r[0].id;
+    },
+    // 진단이 "저장된 뒤에" 그 ID로 diagnose 이벤트 1건 남기기 (RLS: 내 진단에만, 진단당 1건, 조회 불가)
+    async logDiagnose(diagnosisId, data) {
+      const s = await session();
+      await call("/rest/v1/events", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ type: "diagnose", diagnosis_id: diagnosisId, data }) }, s.access);
     },
     // 내 진단 기록 최근 10건 (RLS가 남의 기록은 걸러 줌)
     async list() {
       const s = load();
       if (!s) return [];
       const n = await session();
-      return call("/rest/v1/diagnoses?select=id,category,item,brand,symptom,age,verdict,created_at,feedback(helpful)&order=created_at.desc&limit=10", {}, n.access);
+      return call("/rest/v1/diagnoses?select=id,category,item,brand,symptom,age,verdict,fault_ids,route,created_at,feedback(helpful)&order=created_at.desc&limit=10", {}, n.access);
     },
     // 👍/👎 저장, 바꾸면 수정 (diagnosis_id 하나에 한 건)
     async vote(diagnosisId, helpful) {

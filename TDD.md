@@ -143,7 +143,7 @@ erDiagram
   AUTH_USERS ||--o{ DIAGNOSES : "만든다"
   AUTH_USERS ||--o{ FEEDBACK : "남긴다"
   DIAGNOSES ||--o| FEEDBACK : "1건에 1개"
-  DIAGNOSES ||--o{ EVENTS : "이어진 행동"
+  DIAGNOSES |o--o{ EVENTS : "이어진 행동 (NULL 허용)"
 
   AUTH_USERS {
     uuid id PK "Supabase 익명 사용자"
@@ -160,6 +160,13 @@ erDiagram
     text verdict "repair | diy | replace | consider"
     int repair_min "고치는 값 하한"
     int repair_max "고치는 값 상한"
+    text_array fault_ids "고장 후보 (왜 그 결론인지)"
+    text route "service_center | local_shop | diy"
+    int new_price_min "결론에 쓴 새 제품 가격"
+    int new_price_max
+    text price_source "user | ai | table"
+    text ownership "own | rental_option | rental_sub"
+    text rule_version "결론 규칙 버전"
     timestamptz created_at
   }
   FEEDBACK {
@@ -180,6 +187,7 @@ erDiagram
 ### 3-3. 테이블 설명
 - `diagnoses`, `feedback`: ✅ `supabase/schema.sql`에 있고 실제 Supabase 프로젝트(gochiljido, 서울)에 만들어져 있어요. 진단을 지우면 피드백도 같이 지워져요(cascade).
 - `events`: ✅ `app/src/lib/log.ts`가 쓰는 지표 테이블. 서버(service role)만 쓰고, 사용자는 읽지도 쓰지도 못해요. 전체 정의는 `supabase/schema.sql`, 테이블 정의서·개인정보 점검표는 [`docs/08_db-privacy-checklist.md`](docs/08_db-privacy-checklist.md).
+- 진단 → 이벤트 순서: 브라우저가 진단 UUID를 먼저 만들고 → 진단 저장 → 그 ID로 diagnose 이벤트(진단당 1건). 저장 실패 시 서버는 ID 없이 남겨요. 👍/👎 집계 기준은 `feedback` 하나예요. 자세한 결정은 [`docs/08`](docs/08_db-privacy-checklist.md) 6장.
 - 보유기간: 진단·이벤트 1년, 1년간 안 쓴 익명 계정은 삭제(`pg_cron` 매일 03:00 KST). 증상의 전화번호·이메일은 저장 전에 가려요.
 - PRD v0.3에서 추가된 `ownership`(내 것/월세 옵션/렌탈), `no_media`(사진 없이 진단)는 지금 `events.data`에 남기고, 진단 기록 화면에 필요해지면 `diagnoses` 열로 옮겨요. 견적 금액은 저장하지 않고 범위 판정(`quote_band`)만 남겨요.
 
