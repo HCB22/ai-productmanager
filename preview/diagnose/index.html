@@ -197,7 +197,7 @@ main{max-width:920px}
     <button class="toggle" id="easyBtn" aria-pressed="true">글씨 작게</button>
   </nav>
   <main id="main"></main>
-  <footer>고칠지도 · AI 프로덕트 매니저 과정 팀 프로젝트 · HTML 프로토타입</footer>
+  <footer>고칠지도 · AI 프로덕트 매니저 과정 1인 프로젝트 · HTML 프로토타입</footer>
 </div>
 <div id="callView" hidden></div>
 <script src="config.js"></script>
@@ -1131,7 +1131,7 @@ const S = { step: "home", category: "", itemId: "", brand: "other", media: null,
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "" };
+const fresh = { category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null };
 
 // 지난 진단: 이 기기에만 저장 (사진·동영상은 저장하지 않음)
 const KEY = "fot-history";
@@ -1454,13 +1454,13 @@ async function runDiagnose(save) {
       const r = S.result, cost = faultById(r.candidates[0].faultId);
       const id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
       const faultIds = r.candidates.map((c) => c.faultId).slice(0, 5);
-      CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
+      S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
         repair_min: cost.repairMin, repair_max: cost.repairMax, fault_ids: faultIds, route: r.route,
         new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION })
         .then((saved) => {
           S.diagId = saved; h[0].id = saved; saveHist(h); refreshCloud();
           CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
-        }, () => {});
+        }, () => {});  // 실패해도 이 기기 기록은 남아요
     }
   }
 }
@@ -1500,7 +1500,10 @@ main.addEventListener("click", (e) => {
   else if (d.age) set({ age: d.age });
   else if (d.vote) {
     set({ voted: d.vote, voteFail: false });
-    if (CLOUD && S.diagId) CLOUD.vote(S.diagId, d.vote === "👍").then(refreshCloud, () => set({ voteFail: true }));
+    // 진단 저장이 아직 끝나지 않았으면 끝날 때까지 기다렸다가 보내요. 저장이 실패했으면 "저장하지 못했어요"를 보여요.
+    if (CLOUD) (S.diagId ? Promise.resolve() : (S.savePromise || Promise.resolve()))
+      .then(() => { if (!S.diagId) throw new Error("not saved"); return CLOUD.vote(S.diagId, d.vote === "👍"); })
+      .then(refreshCloud, () => set({ voteFail: true }));
   }
   else if (d.pick) document.getElementById(d.pick).click();
   else if (b.id === "run") runDiagnose(true);
