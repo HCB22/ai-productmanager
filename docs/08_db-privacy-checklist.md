@@ -1,0 +1,152 @@
+# 🗄️ 고칠지도 DB 설계·개인정보 점검 (Day 05)
+
+> 강의자료 「데이터베이스 테이블 설계와 개인정보 보호」의 제출물 3가지(ERD, 테이블 정의서, 접근 권한표·개인정보 체크리스트)를 고칠지도에 맞춰 채운 문서예요.
+> 실제 스키마: [`supabase/schema.sql`](../supabase/schema.sql) · 이번 변경: [`supabase/migrations/20261221_privacy_db_review.sql`](../supabase/migrations/20261221_privacy_db_review.sql) · 전체 기술 설계: [`TDD.md`](../TDD.md)
+> 작성: 변희철 (1인 프로젝트) · 2026-12-21
+
+## 0. 설계 전 결정 사항
+
+| 항목 | 고칠지도의 결정 |
+|---|---|
+| 서비스 기능 | 사진·증상 → AI 진단 → 고칠지 버릴지 판단 → A/S·수리점 연결. DB는 **지난 진단 다시 보기**와 **👍/👎 지표**에만 씀 |
+| 엔티티와 관계 | 사용자(익명) 1:N 진단, 진단 1:0..1 피드백, 진단 1:N 이벤트 |
+| 필수 정보 | 품목, 증상, 사용 기간, 결론, 수리비 범위. **이름·이메일·전화·주소·사진·위치는 수집 안 함** |
+| 무결성·보안 | 모든 테이블 PK, FK + cascade, CHECK(허용 값·글자 수), RLS(본인 행만) |
+| 운영 계획 | 조회는 "최근 10건" 하나뿐 → `(user_id, created_at desc)` 인덱스. 보유 1년 후 자동 파기 |
+
+명명 규칙: 테이블은 복수형 영어 소문자(`diagnoses`, `feedback`, `events`), 컬럼은 `snake_case`, 시각은 `_at` + `timestamptz`, 금액은 원 단위 `int`(컬럼 주석에 KRW 표기).
+
+## 1. ERD (제출물 1)
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--o{ DIAGNOSES : "만든다 (cascade)"
+  AUTH_USERS ||--o{ FEEDBACK : "남긴다 (cascade)"
+  DIAGNOSES ||--o| FEEDBACK : "1건에 0~1개 (cascade)"
+  DIAGNOSES ||--o{ EVENTS : "이어진 행동 (set null)"
+
+  AUTH_USERS {
+    uuid id PK "Supabase Auth 익명 사용자"
+    boolean is_anonymous
+    timestamptz last_sign_in_at
+  }
+  DIAGNOSES {
+    uuid id PK
+    uuid user_id FK
+    text category
+    text item
+    text brand
+    text symptom
+    text age
+    text verdict
+    int repair_min
+    int repair_max
+    timestamptz created_at
+  }
+  FEEDBACK {
+    uuid diagnosis_id PK "FK diagnoses.id"
+    uuid user_id FK
+    boolean helpful
+    timestamptz updated_at
+  }
+  EVENTS {
+    bigint id PK
+    text type
+    jsonb data
+    uuid diagnosis_id FK "선택"
+    timestamptz created_at
+  }
+```
+
+인증 정보(토큰)는 Supabase Auth(`auth.users`)가 관리하고, 서비스 테이블에는 이메일·비밀번호를 복제하지 않아요. 익명 로그인이라 이메일·비밀번호 자체가 없어요.
+
+## 2. 테이블 정의서 (제출물 2)
+
+### `public.diagnoses` — 진단 기록 · 보유 1년 또는 사용자가 지울 때 즉시
+
+| 컬럼명 | 자료형 | 제약조건 | 개인정보 | 수집 목적 |
+|---|---|---|:---:|---|
+| id | UUID | PK, DEFAULT gen_random_uuid() | 아니오 | 진단 식별 |
+| user_id | UUID | NOT NULL, FK auth.users ON DELETE CASCADE, DEFAULT auth.uid() | 예 (기기 식별 익명 ID) | 본인 기록만 보여 주기 |
+| category | TEXT | NOT NULL, CHECK in (appliance, clothing) | 아니오 | 분류 |
+| item | TEXT | NOT NULL, 1~40자 | 아니오 | 품목 ID (예: kettle) |
+| brand | TEXT | 40자 이하, NULL 허용 | 아니오 | 브랜드 A/S 연결 |
+| symptom | TEXT | NOT NULL, 1~200자, **전화번호·이메일 자동 가림(트리거)** | 주의 (자유 입력) | 지난 진단 다시 보기 |
+| age | TEXT | NOT NULL, CHECK in (lt1, 1to3, 3to5, gt5) | 아니오 | 사용 기간 (구간만, 구매일 저장 안 함) |
+| verdict | TEXT | NOT NULL, CHECK in (repair, diy, replace, consider) | 아니오 | 결론 |
+| repair_min / repair_max | INTEGER | ≥ 0, **repair_min ≤ repair_max** | 아니오 | 예상 수리비(원) |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT now() | 아니오 | 정렬·보유기간 계산 |
+
+### `public.feedback` — 👍/👎 · 진단이 지워지면 함께 삭제
+
+| 컬럼명 | 자료형 | 제약조건 | 개인정보 | 수집 목적 |
+|---|---|---|:---:|---|
+| diagnosis_id | UUID | PK, FK diagnoses ON DELETE CASCADE (진단 1건에 1개) | 아니오 | 어떤 진단의 평가인지 |
+| user_id | UUID | NOT NULL, FK auth.users ON DELETE CASCADE | 예 (익명 ID) | RLS 판단용 |
+| helpful | BOOLEAN | NOT NULL | 아니오 | 결정 도움 비율(목표 70%) |
+| updated_at | TIMESTAMPTZ | NOT NULL, **DB 트리거가 now()로 갱신** | 아니오 | 마지막 평가 시각 |
+
+`feedback.user_id`는 `diagnoses.user_id`와 같은 값이라 엄밀히는 중복이지만, RLS 조건을 단순하고 빠르게 하려고 일부러 남겨요. insert 정책이 "그 진단이 내 것인지"를 확인해서 값이 어긋날 수 없어요.
+
+### `public.events` — 지표 이벤트 · 보유 1년
+
+| 컬럼명 | 자료형 | 제약조건 | 개인정보 | 수집 목적 |
+|---|---|---|:---:|---|
+| id | BIGINT | PK, IDENTITY | 아니오 | 이벤트 식별 |
+| type | TEXT | NOT NULL, CHECK in (diagnose, helpful, next_action, share, wrong_number, quote_check) | 아니오 | 지표 종류 |
+| data | JSONB | NOT NULL, 객체만 | 아니오 (사진·증상 원문·user_id 넣지 않음) | 품목, 결론, 응답 시간, 프롬프트 버전 |
+| diagnosis_id | UUID | FK diagnoses ON DELETE SET NULL | 아니오 | 진단과 이어진 행동 집계(North Star) |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT now() | 아니오 | 일별 집계 |
+
+**저장하지 않는 것**: 사진·동영상 원본, 정확한 위치(카카오 검색은 브라우저에서만), 이름·연락처, IP, 생년월일·주민번호, 견적 금액 원문.
+
+## 3. 접근 권한표 (제출물 3-1)
+
+| 역할 | diagnoses | feedback | events |
+|---|---|---|---|
+| 비로그인 (anon 키만) | ❌ 권한 없음 | ❌ 권한 없음 | ❌ |
+| 익명 로그인 사용자 (authenticated) | 본인 행만 조회·등록·삭제 (수정 없음) | 본인 행만 조회·등록·수정·삭제, 남의 진단엔 등록 불가 | ❌ |
+| 서버 (service role, Vercel 환경변수) | 전체 (관리용) | 전체 | 등록·조회 |
+| 관리자 화면 (F6, 예정) | 서버 API를 통해 집계만, 개별 기록 열람 없음 | 집계만 | 집계만 |
+
+**테스트 시나리오** (TC-01~06, Day 04 시트에서 실제 프로젝트로 확인 ✅)
+
+| 시나리오 | 기대 결과 |
+|---|---|
+| 사용자 A가 본인 진단 조회 | 성공 |
+| 사용자 B가 A의 진단 조회 | 0건 (RLS 차단) |
+| 사용자 B가 A의 진단에 👍 등록 | 거부 |
+| 비로그인으로 diagnoses 조회 | 권한 없음 |
+| A가 "기록 지우기" | A의 진단·피드백 모두 삭제, B 기록은 그대로 |
+| 증상에 "010-1234-5678"을 적고 저장 | `[전화번호 가림]`으로 저장 |
+
+## 4. 개인정보·DB 점검표 (제출물 3-2)
+
+**구조 및 무결성**
+- [x] PK·FK와 관계 설정이 적절한가? — 3개 테이블 모두 PK, FK 삭제 규칙(cascade / set null) 명시
+- [x] 자료형, 필수값, 중복 제약을 정했는가? — NOT NULL, CHECK(허용 값·글자 수·수리비 범위), feedback PK로 진단당 1개
+- [x] 불필요한 중복 컬럼을 제거했는가? — feedback.user_id만 RLS용으로 의도적으로 남김(위 설명)
+- [x] ERD와 실제 테이블 정의가 일치하는가? — 이 문서·`schema.sql`·Supabase gochiljido 동일
+
+**개인정보 및 보안**
+- [x] 수집 목적과 적법한 근거가 있는가? — 이름·연락처 등 식별 정보를 받지 않고, 익명 ID와 진단 결과만 "지난 진단 다시 보기"(사용자가 요청한 기능)를 위해 저장. 기록 화면에 "사진과 위치는 저장하지 않아요", "1년이 지나면 자동으로 지워져요" 안내와 "기록 지우기" 버튼. 별도 동의 테이블(`consents`)은 카카오 로그인 등 선택 정보를 받게 될 때 추가
+- [x] 비밀번호 평문 저장 및 비밀키 노출이 없는가? — 비밀번호 없음(익명 로그인). 브라우저에는 publishable 키만, service role·Claude·카카오 REST 키는 서버 환경변수에만, `.env`는 Git 제외
+- [x] 사용자별 접근 정책을 테스트했는가? — 위 시나리오(A/B/비로그인) 실제 프로젝트에서 통과
+- [x] 보유 기간 및 삭제 방식을 정했는가? — 진단·이벤트 1년, 1년간 안 쓴 익명 계정은 계정째 삭제(기록도 cascade). `pg_cron`이 매일 03:00(KST) `purge_expired_data()` 실행. 논리 삭제(deleted_at) 대신 실제 삭제
+
+**외부 AI·운영**
+- [x] 외부 AI API에 필요한 정보만 보내는가? — 기기에서 줄인 사진과 증상만 Claude API로 전송, 이름·연락처 없음. 서버는 받은 사진을 저장하지 않음
+- [ ] 국외 이전 고지 — Claude API(미국)로 사진·증상이 전송됨을 처리방침과 업로드 화면에 적기 (정식 출시 전)
+- [x] 로그에 개인정보가 남지 않는가? — events에 사진·증상 원문·user_id 없음
+- [x] 개발·테스트는 가상 데이터로 — DB에 남은 1건은 테스트용 가상 진단
+
+## 5. 이번에 바꾼 것 (강의 기준 점검 결과)
+
+| 점검에서 나온 문제 | 고친 방법 |
+|---|---|
+| 증상 칸에 전화번호·이메일을 적으면 그대로 저장됨 (최소 수집) | 저장 직전 트리거가 가림 |
+| 수리비 하한이 상한보다 커도 저장됨 (무결성) | CHECK 제약 추가 |
+| 👍/👎 수정 시각을 브라우저가 보냄 (갱신 규칙) | DB 트리거가 now()로 채움 |
+| events 테이블이 ERD에만 있고 실제로 없음 (ERD 불일치) | 테이블 생성, 서버만 접근 |
+| 보유기간·파기 규칙 없음 | 1년 자동 파기 + 오래된 익명 계정 삭제 |
+| 테이블 정의가 문서에만 있음 | 테이블·컬럼 주석(COMMENT)으로 DB 안에도 기록 |

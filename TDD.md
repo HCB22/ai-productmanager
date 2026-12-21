@@ -77,7 +77,7 @@ flowchart LR
 | 정식 앱 | `app/` | 진단 입력 → AI 진단 → 결과 → 수리처 연결. API Routes 포함 | 🟡 P0 기능 구현, 배포 전 |
 | 시험판 | `preview/`, `preview/diagnose/` | 시니어용 3단계 화면·말로 설명·큰 글씨 결과를 휴대폰에서 먼저 시험. 서버 없이 기기 안 규칙 진단 | ✅ GitHub Pages |
 | 진단 기록 저장 | `preview/diagnose/cloud.js` → 앱으로 옮길 예정 | Supabase 익명 로그인 + 내 기록 저장·조회·삭제 | ✅ 시험판 / ⬜ 앱 |
-| DB 스키마 | `supabase/schema.sql` | 테이블·RLS 정책 | ✅ (events 테이블은 ⬜) |
+| DB 스키마 | `supabase/schema.sql` | 테이블·RLS 정책·보유기간 파기 | ✅ |
 | 모바일 포장 | `mobile/` (Capacitor) | 배포 주소를 앱 껍데기로 감싸 스토어용 빌드 | 🟡 준비만, MVP 이후 |
 | HTML 프로토타입 | `prototype/` | 발표·시연용 한 파일 (`app/src`에서 빌드) | ✅ |
 
@@ -169,7 +169,7 @@ erDiagram
     timestamptz updated_at
   }
   EVENTS {
-    bigint id PK "⬜ 추가 예정"
+    bigint id PK
     text type "diagnose | helpful | next_action | share | wrong_number | quote_check"
     jsonb data "품목, 결론, route, 지연시간, 프롬프트 버전 등 (사진·증상 원문 없음)"
     uuid diagnosis_id FK "선택"
@@ -179,21 +179,8 @@ erDiagram
 
 ### 3-3. 테이블 설명
 - `diagnoses`, `feedback`: ✅ `supabase/schema.sql`에 있고 실제 Supabase 프로젝트(gochiljido, 서울)에 만들어져 있어요. 진단을 지우면 피드백도 같이 지워져요(cascade).
-- `events`: ⬜ `app/src/lib/log.ts`가 이미 이 테이블에 쓰도록 되어 있지만 스키마에 아직 없어요. 앱 배포 전에 아래처럼 추가해요. 서버(service role)만 쓰고, 사용자는 읽지도 쓰지도 못해요.
-
-```sql
-create table public.events (
-  id bigint generated always as identity primary key,
-  type text not null check (char_length(type) <= 40),
-  data jsonb not null default '{}',
-  diagnosis_id uuid references public.diagnoses(id) on delete set null,
-  created_at timestamptz not null default now()
-);
-create index events_type_created_idx on public.events (type, created_at desc);
-alter table public.events enable row level security;  -- 정책 없음 = anon·authenticated 접근 불가
-revoke all on public.events from anon, authenticated;
-```
-
+- `events`: ✅ `app/src/lib/log.ts`가 쓰는 지표 테이블. 서버(service role)만 쓰고, 사용자는 읽지도 쓰지도 못해요. 전체 정의는 `supabase/schema.sql`, 테이블 정의서·개인정보 점검표는 [`docs/08_db-privacy-checklist.md`](docs/08_db-privacy-checklist.md).
+- 보유기간: 진단·이벤트 1년, 1년간 안 쓴 익명 계정은 삭제(`pg_cron` 매일 03:00 KST). 증상의 전화번호·이메일은 저장 전에 가려요.
 - PRD v0.3에서 추가된 `ownership`(내 것/월세 옵션/렌탈), `no_media`(사진 없이 진단)는 지금 `events.data`에 남기고, 진단 기록 화면에 필요해지면 `diagnoses` 열로 옮겨요. 견적 금액은 저장하지 않고 범위 판정(`quote_band`)만 남겨요.
 
 ---
@@ -383,7 +370,7 @@ flowchart LR
 | 시험판 | `preview/` | main에 머지하면 GitHub Pages가 자동 배포 (https://hcb22.github.io/ai-productmanager/preview/) | ✅ |
 | 정식 앱 | `app/` | Vercel에 저장소 연결, Root Directory = `app`, main 머지 시 자동 배포. PR마다 미리보기 주소 | ⬜ |
 | 환경변수 (Vercel) | `ANTHROPIC_API_KEY`, `KAKAO_REST_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, 공개용 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_KEY` | Vercel 프로젝트 설정 | ⬜ |
-| DB | Supabase gochiljido (서울, 무료) | `supabase/schema.sql`을 SQL 편집기 또는 마이그레이션으로 적용 | ✅ (events ⬜) |
+| DB | Supabase gochiljido (서울, 무료) | `supabase/schema.sql`을 SQL 편집기 또는 마이그레이션으로 적용 | ✅ |
 | 모바일 앱 | `mobile/` Capacitor | 배포 주소를 감싸 Android·iOS 빌드. MVP 이후 | ⬜ |
 
 **왜 Vercel인가**: Next.js를 만든 회사라 설정이 거의 없고, 무료 플랜으로 MVP 트래픽이 충분하며, PR마다 미리보기 주소가 생겨 머지 전에 휴대폰으로 바로 확인할 수 있어요.
