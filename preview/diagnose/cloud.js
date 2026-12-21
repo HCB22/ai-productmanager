@@ -1,5 +1,5 @@
 // 진단 기록·피드백을 Supabase에 저장 (사진·위치는 보내지 않음)
-// 로그인 화면 없이 Supabase 익명 로그인으로 이 기기만의 사용자 ID를 만들고,
+// 로그인 화면 없이("비회원으로 시작하기") Supabase 익명 로그인으로 이 기기만의 사용자 ID(UUID)를 만들고,
 // 테이블의 RLS 정책이 "내 user_id 행만" 보고 쓰게 막아요.
 // config.js에 SUPABASE_URL·SUPABASE_KEY(공개용 publishable 키)가 없으면 아무것도 하지 않아요.
 (function () {
@@ -99,19 +99,42 @@
   }
 
   // 기록 저장 동의를 서버(consents 표)에도 남겨요. DB는 동의가 살아 있는 사용자만 진단을 저장하게 막아요.
-  const CKEY = "fot-consent-db";
+  const CKEY = "fot-consent-db", CONSENT_V = "v2";  // 처리방침·동의 문구 버전 (ui.js CONSENT_VERSION과 같게)
   async function ensureConsent(s) {
-    if (localStorage.getItem(CKEY) === s.uid) return;
+    if (localStorage.getItem(CKEY) === s.uid + ":" + CONSENT_V) return;
     await call("/rest/v1/consents?on_conflict=user_id,purpose,version", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ purpose: "history_storage", version: "v1", withdrawn_at: null }) }, s.access);
-    try { localStorage.setItem(CKEY, s.uid); } catch (_) {}
+      body: JSON.stringify({ purpose: "history_storage", version: CONSENT_V, withdrawn_at: null }) }, s.access);
+    try { localStorage.setItem(CKEY, s.uid + ":" + CONSENT_V); } catch (_) {}
   }
 
+  // 닉네임: 기록 저장에 동의한 사람만 서버 profiles 표에 저장 (화면 인사용 별명, 로그인 수단 아님)
+  const NKEY = "fot-nick-db";
+  async function ensureProfile(s, nickname) {
+    if (!nickname || localStorage.getItem(NKEY) === s.uid + ":" + nickname) return;
+    await call("/rest/v1/profiles?on_conflict=user_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ nickname }) }, s.access);
+    try { localStorage.setItem(NKEY, s.uid + ":" + nickname); } catch (_) {}
+  }
+  const forget = () => { try { [SKEY, CKEY, NKEY].forEach((k) => localStorage.removeItem(k)); } catch (_) {} };
+
   window.FOTCloud = {
-    // 진단 1건 저장 → 행 id (row.id는 브라우저가 미리 만든 UUID)
-    async save(row) {
+    // 기록 저장에 동의한 직후: 이 기기의 세션이 있으면 다시 쓰고, 없을 때만 익명 로그인 → 동의 기록 → 닉네임
+    async start(nickname) {
       const s = await session();
       await ensureConsent(s);
+      await ensureProfile(s, nickname).catch(() => {});
+      return s.uid;
+    },
+    async setNickname(nickname) {
+      const s = await session();
+      await ensureConsent(s);
+      await ensureProfile(s, nickname);
+    },
+    // 진단 1건 저장 → 행 id (row.id는 브라우저가 미리 만든 UUID)
+    async save(row, nickname) {
+      const s = await session();
+      await ensureConsent(s);
+      await ensureProfile(s, nickname).catch(() => {});
       const r = await call("/rest/v1/diagnoses", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row) }, s.access);
       return r[0].id;
     },
@@ -139,15 +162,18 @@
       const n = await session();
       await call(`/rest/v1/diagnoses?user_id=eq.${n.uid}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }, n.access);
     },
-    // 동의 철회: 동의 기록에 철회 시각을 남기고 서버의 내 진단 기록을 지워요
+    // 동의 철회: 익명 계정을 통째로 지워요 (진단·👍/👎·동의 기록·닉네임이 함께 지워짐). 이 기기의 세션도 버려요.
+    // 다시 동의하면 새 익명 계정이 만들어져요. 인터넷이 끊겨 실패하면 다음에 열 때 다시 시도해요.
     async withdraw() {
       const s = load();
-      if (!s) return;
+      if (!s) { forget(); return; }
+      try { localStorage.setItem("fot-withdraw-pending", "1"); } catch (_) {}
       const n = await session();
-      await call(`/rest/v1/consents?user_id=eq.${n.uid}&purpose=eq.history_storage`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ withdrawn_at: new Date().toISOString() }) }, n.access);
-      await call(`/rest/v1/diagnoses?user_id=eq.${n.uid}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }, n.access);
-      try { localStorage.removeItem(CKEY); } catch (_) {}
+      await call("/rest/v1/rpc/delete_my_account", { method: "POST", body: "{}" }, n.access);
+      forget();
+      try { localStorage.removeItem("fot-withdraw-pending"); } catch (_) {}
     },
+    pendingWithdraw: () => { try { return localStorage.getItem("fot-withdraw-pending") === "1"; } catch (_) { return false; } },
     uid: () => load()?.uid ?? null,
   };
 })();

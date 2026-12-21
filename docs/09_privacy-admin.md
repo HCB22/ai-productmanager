@@ -29,7 +29,8 @@
 | 2026-12-21 | authenticated | diagnoses 수정·TRUNCATE 등 불필요 권한 회수 | PR 31 |
 | 2026-12-21 | authenticated | events: 내 진단의 diagnose 이벤트만 등록 | PR 35 |
 | 2026-12-21 | anon·authenticated | public 새 테이블·시퀀스 기본 권한 말소 | PR 36 |
-| 2026-12-21 | authenticated | consents 조회·등록·수정(본인 행만), 진단 저장은 동의가 있을 때만 | 이번 PR |
+| 2026-12-21 | authenticated | consents 조회·등록·수정(본인 행만), 진단 저장은 동의가 있을 때만 | PR 37 |
+| 2026-12-21 | authenticated | profiles(닉네임) 조회·등록·수정(본인 행, 동의 있을 때만), `delete_my_account()` 실행(자기 익명 계정만) / anon은 실행 권한 없음 | 이번 PR |
 
 ## 3. 개인정보처리시스템 접속기록
 
