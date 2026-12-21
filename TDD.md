@@ -15,7 +15,7 @@
 | 화면 | Next.js(App Router) 모바일 웹 + PWA | 화면과 서버 API를 한 프로젝트에서 만들고, 설치 없이 휴대폰에서 바로 씀 |
 | 서버 | Next.js API Routes (Vercel 서버리스) | AI·카카오 키를 브라우저에 두지 않으려면 서버가 필요한데, 따로 서버를 운영할 인력이 없음 |
 | DB | Supabase PostgreSQL (서울 리전) | 진단 기록·👍/👎·지표 이벤트 저장. 인증·보안 규칙(RLS)·대시보드가 같이 옴 |
-| 인증 | Supabase 익명 로그인 | PRD 비목표 "회원가입 없음"을 지키면서 기기별 내 기록만 보게 함 |
+| 인증 | Supabase 익명 로그인 + 닉네임(별명) | PRD 비목표 "회원가입 없음"을 지키면서 기기별 내 기록만 보게 함. "비회원으로 시작하기" → 닉네임 → 동의 |
 | AI | Claude API(이미지 입력) + 코드 규칙 | 사진 속 고장·라벨 글자를 읽고, 결론(고치기/바꾸기)은 코드가 계산 |
 | 외부 연동 | 카카오 지도·로컬 검색, Web Speech API, 공유(Web Share) | 시니어가 "전화 한 번·버튼 한 번"으로 끝내게 |
 | 배포 | Vercel(정식) + GitHub Pages(시험판) | 무료, GitHub에 올리면 자동 배포 |
@@ -144,6 +144,8 @@ erDiagram
   AUTH_USERS ||--o{ FEEDBACK : "남긴다"
   DIAGNOSES ||--o| FEEDBACK : "1건에 1개"
   DIAGNOSES |o--o{ EVENTS : "이어진 행동 (NULL 허용)"
+  AUTH_USERS ||--o{ CONSENTS : "동의·철회"
+  AUTH_USERS ||--o| PROFILES : "닉네임 0~1개"
 
   AUTH_USERS {
     uuid id PK "Supabase 익명 사용자"
@@ -182,12 +184,26 @@ erDiagram
     uuid diagnosis_id FK "선택"
     timestamptz created_at
   }
+  CONSENTS {
+    uuid user_id PK "FK auth.users.id"
+    text purpose PK "history_storage"
+    text version PK "처리방침 버전 (v2)"
+    timestamptz agreed_at
+    timestamptz withdrawn_at
+  }
+  PROFILES {
+    uuid user_id PK "FK auth.users.id"
+    text nickname "2~12자, 중복 허용, 로그인 수단 아님"
+    timestamptz created_at
+    timestamptz updated_at
+  }
 ```
 
 ### 3-3. 테이블 설명
 - `diagnoses`, `feedback`: ✅ `supabase/schema.sql`에 있고 실제 Supabase 프로젝트(gochiljido, 서울)에 만들어져 있어요. 진단을 지우면 피드백도 같이 지워져요(cascade).
 - `events`: ✅ `app/src/lib/log.ts`가 쓰는 지표 테이블. 서버(service role)만 쓰고, 사용자는 읽지도 쓰지도 못해요. 전체 정의는 `supabase/schema.sql`, 테이블 정의서·개인정보 점검표는 [`docs/08_db-privacy-checklist.md`](docs/08_db-privacy-checklist.md).
 - 진단 → 이벤트 순서: 브라우저가 진단 UUID를 먼저 만들고 → 진단 저장 → 그 ID로 diagnose 이벤트(진단당 1건). 저장 실패 시 서버는 ID 없이 남겨요. 👍/👎 집계 기준은 `feedback` 하나예요. 자세한 결정은 [`docs/08`](docs/08_db-privacy-checklist.md) 6장.
+- `consents`, `profiles`: 기록 저장 동의 이력과 닉네임. 동의가 살아 있어야 진단·닉네임을 서버에 저장할 수 있어요(RLS). 익명 계정을 지우면 함께 지워져요. 정의는 [`docs/08`](docs/08_db-privacy-checklist.md) 2장.
 - 보유기간: 진단·이벤트 1년, 1년간 안 쓴 익명 계정은 삭제(`pg_cron` 매일 03:00 KST). 증상의 전화번호·이메일은 저장 전에 가려요.
 - PRD v0.3에서 추가된 `ownership`(내 것/월세 옵션/렌탈), `no_media`(사진 없이 진단)는 지금 `events.data`에 남기고, 진단 기록 화면에 필요해지면 `diagnoses` 열로 옮겨요. 견적 금액은 저장하지 않고 범위 판정(`quote_band`)만 남겨요.
 
@@ -240,7 +256,7 @@ sequenceDiagram
 | **Claude API** (Anthropic) | 사진·장면·소리 그림 이해, 라벨 글자 읽기 | 서버에서 `@anthropic-ai/sdk` `messages` + 구조화 출력 | 서버 환경변수 `ANTHROPIC_API_KEY` | 데모 규칙 진단, 500이면 "잠시 후 다시 시도해 주세요" | ✅ |
 | **카카오 로컬 REST** | 근처 서비스센터·수리점 검색 (정식 앱) | 서버 `/api/centers`에서 `dapi.kakao.com/v2/local/search/keyword.json` | `KAKAO_REST_API_KEY` | `{fallback:true}` → 카카오맵 검색 링크 | ✅ 코드 / ⬜ 키 |
 | **카카오맵 JS SDK** | 근처 장소 검색 (시험판) | 브라우저 `kakao.maps.services.Places.keywordSearch` | `preview/diagnose/config.js` `KAKAO_JS_KEY` (도메인 제한) | 지도 검색 링크 | ✅ 실제 동작 확인 |
-| **Supabase Auth + REST** | 익명 로그인, 진단 기록 | `/auth/v1/signup`, `/rest/v1/diagnoses` (fetch, 8초 타임아웃) | 공개용 publishable 키만 브라우저에 | 이 기기 기록만 | ✅ 시험판 |
+| **Supabase Auth + REST** | 익명 로그인, 진단 기록, 동의, 닉네임, 계정 삭제 | `/auth/v1/signup`, `/rest/v1/diagnoses`·`consents`·`profiles`, `/rest/v1/rpc/delete_my_account` (fetch, 8초 타임아웃) | 공개용 publishable 키만 브라우저에 | 이 기기 기록만 | ✅ 시험판 |
 | **Web Speech API** | 결과 읽어 주기, 말로 증상 설명(시험판) | 브라우저 내장 | 없음 | 한국어 음성 설치 안내 | ✅ |
 | **Web Share API** | 가족에게 보내기 | `navigator.share` | 없음 | 글 복사 | ✅ |
 | **전화·링크** | 서비스센터 전화, 폐가전 수거(1599-0903), 기부처 | `tel:` 링크, 직접 확인한 고정 표 | 없음 | — | ✅ (번호 검수 필요) |
@@ -288,10 +304,15 @@ sequenceDiagram
 ## 7. 회원관리 및 보안
 
 ### 7-1. 회원관리
-- **회원가입·로그인 화면 없음** (PRD 비목표). 시니어가 아이디·비밀번호에서 막히지 않게 해요.
-- **Supabase 익명 로그인**: 처음 진단을 저장할 때 기기마다 익명 사용자 ID와 토큰이 만들어져요. 토큰은 `localStorage`에 두고 만료되면 refresh 토큰으로 다시 받아요.
-- **한계와 다음 단계**: 브라우저 데이터를 지우거나 기기를 바꾸면 기록이 이어지지 않아요. MVP 이후 필요하면 같은 익명 계정에 카카오 로그인을 "연결"해서 기록을 옮길 수 있어요(Supabase identity linking).
-- **기록 지우기**: 사용자가 "기록 지우기"를 누르면 내 `diagnoses`·`feedback`이 삭제돼요.
+- **회원가입·로그인 화면 없음** (PRD 비목표). 이메일·비밀번호 로그인은 처음부터 없어요. 시니어가 아이디·비밀번호에서 막히지 않게 해요.
+- **비회원으로 시작하기 → 닉네임 → 동의**: 첫 화면 버튼은 "비회원으로 시작하기". 닉네임(2~12자 별명, 건너뛰면 "고칠이 1234"처럼 자동)을 정하고, 처음이면 기록 저장 동의 화면이 나와요.
+- **Supabase 익명 로그인 (UUID)**: 기록 저장에 **동의한 순간** 이 기기의 세션을 확인해서, 있으면 다시 쓰고 없을 때만 익명 로그인을 해요(`FOTCloud.start`). 동의하지 않으면 익명 계정을 아예 만들지 않아요. 토큰은 `localStorage`에 두고 만료되면 refresh 토큰으로 다시 받아요.
+- **닉네임**: 화면 인사용 별명일 뿐 로그인 수단이 아니에요(비밀번호 없음, 중복 허용). 동의한 사람만 `profiles`에 저장, 아니면 이 기기에만.
+- **중복 계정 방지**: ① 기기에 세션이 있으면 재사용 ② 동시에 여러 번 요청해도 1번만 생성(진행 중 요청 공유) ③ 인터넷·서버 오류면 새 계정을 만들지 않고 다음에 다시 연장(토큰이 무효인 400·401일 때만 새로 만듦) ④ 새 계정을 만들 때만 캡차(Turnstile) ⑤ Supabase Auth의 IP당 익명 가입 횟수 제한 ⑥ 계정당 하루 저장 50건.
+- **보유·삭제**: 1년 동안 안 쓴 익명 계정은 매일 03:00 자동 삭제(`purge_expired_data`). "기록 저장 없이"로 바꾸면 `delete_my_account()`로 **익명 계정째 삭제**(진단·👍/👎·동의·닉네임 함께). 실패하면 다음에 열 때 다시 시도해요. "기록 지우기"는 진단·👍/👎만 지워요.
+- **관리자**: 관리자는 Supabase 대시보드에 로그인한 프로젝트 소유자뿐이에요. 익명 사용자에게 관리자 역할·정책·함수 권한을 주지 않아요.
+- **한계와 다음 단계**: 브라우저 데이터를 지우거나 기기를 바꾸면 기록이 이어지지 않아요(닉네임만으로는 찾을 수 없음). 필요해지면 같은 익명 계정에 카카오 로그인을 "연결"해서 옮겨요(Supabase identity linking). 앱(`app/`, Next.js)은 아직 배포 전이라 로그인·기록 저장이 없고, 배포할 때 시험판의 `cloud.js` 흐름을 그대로 옮겨요.
+- 변경 전후와 테스트 방법: [`docs/10_anonymous-nickname.md`](docs/10_anonymous-nickname.md)
 
 ### 7-2. 보안
 
@@ -299,6 +320,8 @@ sequenceDiagram
 |---|---|:---:|
 | 다른 사람 기록 보기·고치기 | 모든 테이블 RLS 켬, 정책 `auth.uid() = user_id`, anon 역할 권한 없음 | ✅ |
 | 남의 진단에 피드백 달기 | feedback insert 정책에서 그 진단이 내 것인지 확인 | ✅ |
+| 익명 계정 남발 | 세션 재사용, 동의할 때만 생성, 오류 시 새로 안 만듦, 캡차, IP당 가입 제한 | ✅ |
+| 익명 사용자가 관리자 권한 얻기 | 관리자 역할·정책 없음, 보안 함수(`purge_expired_data` 등) 실행 권한 없음, `delete_my_account()`는 자기 익명 계정만 | ✅ |
 | 관리자 권한 남용·유출 | 관리자 = 프로젝트 소유자(변희철)뿐, Supabase 대시보드로만 접근. 앱 내 관리자 기능은 MVP 제외(만들 때 admin 역할 + 전용 RLS 정책) | ✅ |
 | 비밀 키 유출 | Claude·카카오 REST·service role 키는 Vercel 환경변수에만. 브라우저에는 publishable·도메인 제한 키만. `.env`는 Git에 올리지 않음 | ✅ |
 | 개인정보 | 사진·동영상·위치·증상 원문은 저장·로그 안 함. 업로드 화면에 "사진은 저장하지 않아요" 안내 | ✅ |
@@ -361,7 +384,7 @@ PRD 일정(Day 1~15)에 맞춰, **P0만으로 MVP가 성립**하도록 순서를
 | 타입 검사·빌드 | 전체 | `npm run typecheck`, `npm run build` | PR마다 |
 | AI 정확도 | 테스트 사진 30개 | 스크립트로 `/api/diagnose` 호출 → 정답이 후보 3개 안인지, 판단 불가율, 응답 시간 | 프롬프트·모델 바꿀 때 |
 | 기능 테스트 (TC) | 수업 TC-01~06 (정상 진단, 버튼 비활성 안내, 엉뚱한 사진, 인터넷 끊김, 기록 저장·조회·삭제, 피드백) | 실제 휴대폰 + 시험판·앱 | 기능 추가 때 |
-| 보안 테스트 | RLS | 다른 익명 사용자 토큰으로 남의 기록 조회·삭제가 막히는지, Supabase Advisors 경고 0 | DB 바꿀 때 |
+| 보안 테스트 | RLS | 다른 익명 사용자 토큰으로 남의 기록·닉네임 조회·등록·수정·삭제가 막히는지, 익명 사용자가 관리자 함수를 못 쓰는지, Supabase Advisors 경고 0 (TC는 docs/10) | DB 바꿀 때 |
 | 사용자 테스트 | 1인 가구·시니어 | 직접 써 보게 하고 막힌 곳·걸린 시간 기록, 👍 비율 | Day 12~13 |
 
 ### 10-2. 배포

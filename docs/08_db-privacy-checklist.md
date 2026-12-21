@@ -24,6 +24,8 @@ erDiagram
   AUTH_USERS ||--o{ FEEDBACK : "남긴다 (cascade)"
   DIAGNOSES ||--o| FEEDBACK : "1건에 0~1개 (cascade)"
   DIAGNOSES |o--o{ EVENTS : "이어진 행동 (NULL 허용, 삭제 시 set null)"
+  AUTH_USERS ||--o{ CONSENTS : "동의·철회 (cascade)"
+  AUTH_USERS ||--o| PROFILES : "닉네임 0~1개 (cascade)"
 
   AUTH_USERS {
     uuid id PK "Supabase Auth 익명 사용자"
@@ -62,6 +64,19 @@ erDiagram
     jsonb data
     uuid diagnosis_id FK "선택"
     timestamptz created_at
+  }
+  CONSENTS {
+    uuid user_id PK "FK auth.users.id"
+    text purpose PK "history_storage"
+    text version PK "v2"
+    timestamptz agreed_at
+    timestamptz withdrawn_at
+  }
+  PROFILES {
+    uuid user_id PK "FK auth.users.id"
+    text nickname "2~12자, 중복 허용"
+    timestamptz created_at
+    timestamptz updated_at
   }
 ```
 
@@ -117,10 +132,21 @@ erDiagram
 |---|---|---|:---:|---|
 | user_id | UUID | PK(복합), FK auth.users ON DELETE CASCADE, DEFAULT auth.uid() | 예 (익명 ID) | 누가 동의했는지 |
 | purpose | TEXT | PK(복합), CHECK in (history_storage) | 아니오 | 동의 항목: 진단 기록 서버 보관 |
-| version | TEXT | PK(복합), 1~20자 | 아니오 | 처리방침 버전 (v1) |
+| version | TEXT | PK(복합), 1~20자 | 아니오 | 처리방침 버전 (v1 → 12-21 닉네임 추가로 v2) |
 | agreed_at / withdrawn_at | TIMESTAMPTZ | DB 트리거가 now()로 기록 | 아니오 | 동의·철회 시각 |
 
 동의가 살아 있지 않으면(`withdrawn_at` 있음 또는 행 없음) diagnoses 등록 정책이 저장을 거부해요.
+
+### `public.profiles` — 닉네임 · 익명 계정 삭제 시 함께 삭제
+
+| 컬럼명 | 자료형 | 제약조건 | 개인정보 | 수집 목적 |
+|---|---|---|:---:|---|
+| user_id | UUID | PK, FK auth.users ON DELETE CASCADE, DEFAULT auth.uid() | 예 (익명 ID) | 누구의 닉네임인지 |
+| nickname | TEXT | NOT NULL, 2~12자, 앞뒤 공백·`@ < > / \`·링크·숫자 7개 이상·제어문자 거부, 중복 허용 | 낮음 (별명) | 화면 인사("○○님, 반가워요") |
+| created_at / updated_at | TIMESTAMPTZ | DB 트리거가 now()로 기록 | 아니오 | 언제 정했는지 |
+
+- 닉네임은 **로그인 수단이 아니에요**(비밀번호 없음, 다른 기기에서 기록을 찾는 데 쓰지 않음). 그래서 중복을 허용하고, 남이 닉네임으로 계정을 찾을 방법도 없어요.
+- 기록 저장에 **동의한 사람만** 서버에 저장돼요(등록·수정 정책이 살아 있는 동의를 확인). 동의하지 않으면 이 기기(localStorage)에만 있어요.
 
 **저장하지 않는 것**: 사진·동영상 원본, 정확한 위치(카카오 검색은 브라우저에서만), 이름·연락처, IP, 생년월일·주민번호, 견적 금액 원문.
 
@@ -132,6 +158,8 @@ erDiagram
 | 익명 로그인 사용자 (authenticated) | 본인 행만 조회·등록·삭제 (수정 없음) | 본인 행만 조회·등록·수정·삭제, 남의 진단엔 등록 불가 | **내 진단의 diagnose 이벤트 1건만 등록**, 조회 불가 |
 | 서버 (service role, Vercel 환경변수) | 전체 | 전체 | 등록·조회 |
 | consents (동의 기록) | 익명 사용자: 본인 행 조회·등록·수정(철회) / 비로그인: 권한 없음 | | |
+| profiles (닉네임) | 익명 사용자: 본인 행 조회·등록·수정(동의 있을 때만), 삭제는 계정 삭제로만 / 비로그인: 권한 없음 | | |
+| `delete_my_account()` 함수 | 익명 사용자: **자기 익명 계정 1개만** 삭제 / 비로그인: 실행 권한 없음 / 이메일 등 일반 계정은 이 함수로 못 지움 | | |
 | **관리자 = 프로젝트 소유자 (변희철)** | Supabase 대시보드(Table Editor·SQL 편집기)로만 전체 조회·수정 | 같음 | 같음 |
 
 - **앱 안의 관리자 기능은 MVP에서 제외**해요. 관리자 화면(수리비 표 수정, 제휴 수리점 관리, 통계)을 만들 때 관리자 계정에 역할(예: `app_metadata.role = admin`)을 붙이고, 그 역할만 전체 조회하도록 RLS 정책을 추가해요.

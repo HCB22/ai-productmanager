@@ -192,6 +192,11 @@ main{max-width:920px}
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 footer a, .small a { color: inherit; }
 .consent .list li { margin-bottom: .6em; }
+/* 닉네임 */
+.hello{font-size:1.15em;margin:0 0 8px}
+.nick .field input{font-size:1.2em}
+.nick .btn{margin-top:12px}
+.warn[hidden]{display:none}
 
 </style>
 </head>
@@ -1146,10 +1151,23 @@ const saveHist = (h) => { try { localStorage.setItem(KEY, JSON.stringify(h.slice
 // 서버(Supabase) 기록: config.js에 키가 있을 때만. 실패하면 이 기기 기록만 써요.
 const CLOUD = window.FOTCloud;
 // 기록 저장 동의 (개인정보 처리방침 v1). 동의하지 않아도 진단은 그대로 쓸 수 있고, 기록은 이 기기에만 남아요.
-const CONSENT_KEY = "fot-consent", CONSENT_VERSION = "v1";
+const CONSENT_KEY = "fot-consent", CONSENT_VERSION = "v2";  // v2: 닉네임 추가, 철회 시 익명 계정 삭제
 const loadConsent = () => { try { const c = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null"); return c && c.v === CONSENT_VERSION ? c : null; } catch (_) { return null; } };
 const keepConsent = (save) => { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, save, at: new Date().toISOString() })); } catch (_) {} };
 const cloudOn = () => !!CLOUD && loadConsent()?.save === true;  // 서버 기록은 동의한 기기에서만
+// 닉네임: 화면 인사용 별명(로그인 수단 아님). 이 기기에 두고, 기록 저장에 동의했을 때만 서버에도 저장해요.
+const NICK_KEY = "fot-nick";
+const loadNick = () => { try { return localStorage.getItem(NICK_KEY) || ""; } catch (_) { return ""; } };
+const keepNick = (n) => { try { localStorage.setItem(NICK_KEY, n); } catch (_) {} };
+const autoNick = () => "고칠이 " + String(Math.floor(1000 + Math.random() * 9000));
+// DB와 같은 규칙: 2~12자, 이메일·링크·숫자 7개 이상(전화번호 등) 안 됨
+function nickProblem(n) {
+  if (n.length < 2 || n.length > 12) return "2~12자로 적어 주세요.";
+  if (/[@<>/\\]/.test(n) || /(https?:|www\.|\.com|\.kr|\.net)/i.test(n)) return "이메일이나 주소 말고 별명을 적어 주세요.";
+  if (/[0-9]{7,}/.test(n.replace(/[^0-9]/g, ""))) return "전화번호처럼 보여요. 숫자는 6개까지만 써 주세요.";
+  if (/[\u0000-\u001f\u007f]/.test(n)) return "쓸 수 없는 글자가 있어요.";
+  return "";
+}
 const fb = (x) => (Array.isArray(x.feedback) ? x.feedback[0] : x.feedback);
 const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
 function refreshCloud() {
@@ -1187,14 +1205,16 @@ function priceNote() {
 
 function homeView() {
   const h = S.cloudOk && S.cloudHist ? S.cloudHist : loadHist();
+  const nick = loadNick();
   return `<section class="hero">
       <h1>고칠지도</h1>
+      ${nick ? `<p class="hello"><b>${esc(nick)}</b>님, 반가워요.</p>` : ""}
       <p>고장 난 물건을 사진으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
-      <button class="btn btn-primary big" data-go="s1">진단 시작하기</button>
-      <p class="small">세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
+      <button class="btn btn-primary big" data-go="s1">${nick ? "진단 시작하기" : "비회원으로 시작하기"}</button>
+      <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(itemById(x.itemId)?.name ?? "")}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
       <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요." : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
-    <p class="small"><a href="privacy.html">개인정보 처리방침</a> · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button></p>`;
+    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button></p>`;
 }
 
 function s1View() {
@@ -1361,13 +1381,27 @@ function errorView() {
     <button class="btn btn-secondary big" data-go="s3">앞 화면으로 돌아가기</button>`;
 }
 
+function nickView() {
+  const cur = S.nickDraft ?? loadNick();
+  const p = cur ? nickProblem(cur.trim()) : "";
+  return `<section class="section nick"><button class="back" data-go="home">← 처음으로</button>
+    <h1>뭐라고 불러 드릴까요?</h1>
+    <p>회원가입은 없어요. 화면에서 부를 <b>별명</b>만 정해 주세요.</p>
+    <label class="field">닉네임 (2~12자)<input id="nickInput" type="text" maxlength="12" autocomplete="off" placeholder="${esc(S.nickHint)}" value="${esc(cur)}"></label>
+    <p class="warn" id="nickWarn" ${p ? "" : "hidden"}>${esc(p)}</p>
+    <p class="small">실명, 전화번호, 이메일은 넣지 마세요. 다른 사람과 같아도 괜찮아요.</p>
+    <button class="btn btn-primary big" data-go="nickOk" id="nickOk" ${cur.trim() && !p ? "" : "disabled"}>이 닉네임으로 하기</button>
+    <button class="btn btn-secondary big" data-go="nickSkip">건너뛰기 (자동 닉네임: ${esc(S.nickHint)})</button></section>`;
+}
+
 function consentView() {
   const c = loadConsent();
   return `<section class="section consent"><h1>시작하기 전에 알려 드려요</h1>
     <ul class="list">
       <li><b>사진과 동영상은 이 휴대폰 안에서만</b> 살펴봐요. 어디에도 보내거나 저장하지 않아요.</li>
       <li>이름, 전화번호, 주소는 <b>받지 않아요.</b> 가까운 수리점을 찾을 때만 위치를 카카오맵 검색에 쓰고, 저장하지 않아요.</li>
-      <li><b>동의하시면</b> 진단 결과(물건 종류, 증상, 결론)를 "지난 진단 다시 보기"를 위해 서울에 있는 서버에 <b>1년 동안</b> 보관해요. 언제든 "기록 지우기"로 바로 지울 수 있어요.</li>
+      <li><b>동의하시면</b> 진단 결과(물건 종류, 증상, 결론)와 닉네임을 "지난 진단 다시 보기"를 위해 서울에 있는 서버에 <b>1년 동안</b> 보관해요. 언제든 "기록 지우기"로 바로 지울 수 있어요.</li>
+      <li>나중에 "기록 저장 없이"로 바꾸면 서버의 기록과 닉네임, 이 기기의 익명 번호를 <b>모두 지워요.</b></li>
       <li>동의하지 않아도 진단은 똑같이 쓸 수 있어요. 그때는 기록이 이 기기에만 남아요.</li>
     </ul>
     <p class="small">정식 서비스에서 사진을 외국(미국)의 AI 서버로 보내게 되면, 그때 다시 여쭤볼게요.</p>
@@ -1377,7 +1411,7 @@ function consentView() {
 }
 
 function render() {
-  main.innerHTML = S.step === "home" ? homeView() : S.step === "consent" ? consentView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
+  main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
     : S.step === "loading" ? `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`
     : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
 }
@@ -1482,7 +1516,7 @@ async function runDiagnose(save) {
       const faultIds = r.candidates.map((c) => c.faultId).slice(0, 5);
       S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
         repair_min: cost.repairMin, repair_max: cost.repairMax, fault_ids: faultIds, route: r.route,
-        new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION })
+        new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION }, loadNick())
         .then((saved) => {
           S.diagId = saved; h[0].id = saved; saveHist(h); refreshCloud();
           CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
@@ -1496,15 +1530,30 @@ main.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
-  if (d.go === "s1" && S.step === "home" && !loadConsent()) set({ step: "consent", afterConsent: "s1" });
+  // 비회원으로 시작하기: 닉네임 → (처음이면) 동의 화면 → 진단. 로그인·가입 화면은 없어요.
+  if (d.go === "s1" && S.step === "home" && !loadNick()) set({ step: "nick", nickDraft: null, nickHint: autoNick(), afterNick: loadConsent() ? "s1" : "consent", afterConsent: "s1" });
+  else if (d.go === "s1" && S.step === "home" && !loadConsent()) set({ step: "consent", afterConsent: "s1" });
   else if (d.go === "s1" || d.go === "s2" || d.go === "s3") set({ step: d.go });
+  else if (d.go === "home") set({ step: "home" });
+  else if (d.go === "nick") set({ step: "nick", nickDraft: null, nickHint: loadNick() || autoNick(), afterNick: "home" });
+  else if (d.go === "nickOk" || d.go === "nickSkip") {
+    const n = d.go === "nickSkip" ? (loadNick() || S.nickHint) : (S.nickDraft ?? loadNick()).trim();
+    if (nickProblem(n)) return;
+    keepNick(n);
+    if (cloudOn()) CLOUD.setNickname(n).catch(() => {});
+    set({ step: S.afterNick || "home", nickDraft: null });
+  }
   else if (d.go === "consent") set({ step: "consent", afterConsent: "home" });
-  else if (d.go === "agree") { keepConsent(true); set({ step: S.afterConsent || "s1" }); refreshCloud(); }
+  else if (d.go === "agree") {
+    keepConsent(true); set({ step: S.afterConsent || "s1" });
+    // 동의한 지금: 이 기기 세션이 있으면 다시 쓰고, 없을 때만 익명 로그인 (동의하지 않으면 계정을 만들지 않아요)
+    if (CLOUD) CLOUD.start(loadNick()).then(refreshCloud, refreshCloud);
+  }
   else if (d.go === "noSave") {
     // 이미 서버 저장에 동의했던 기기면: 동의를 철회하고 서버 기록을 지워요(이 기기 기록은 남김)
     const was = loadConsent()?.save === true;
     keepConsent(false); S.cloudOk = false; S.cloudHist = null;
-    if (was && CLOUD) CLOUD.withdraw().catch(() => {});
+    if (was && CLOUD) CLOUD.withdraw().catch(() => {});  // 익명 계정째 삭제 (실패하면 다음에 열 때 다시)
     set({ step: S.afterConsent || "s1" });
   }
   else if (d.go === "back") { rec?.stop(); if (S.step === "s1" && S.category) set({ category: "", itemId: "" }); else set({ step: BACK[S.step] ?? "home" }); }
@@ -1546,6 +1595,12 @@ main.addEventListener("click", (e) => {
 });
 main.addEventListener("input", (e) => {
   if (e.target.id === "productName") S.productName = e.target.value;
+  if (e.target.id === "nickInput") {
+    S.nickDraft = e.target.value;
+    const p = S.nickDraft.trim() ? nickProblem(S.nickDraft.trim()) : "";
+    const w = document.getElementById("nickWarn"); if (w) { w.textContent = p; w.hidden = !p; }
+    const ok = document.getElementById("nickOk"); if (ok) ok.disabled = !S.nickDraft.trim() || !!p;
+  }
   if (e.target.id === "priceText") { S.priceText = e.target.value; document.getElementById("priceNote").innerHTML = priceNote(); }
   if (e.target.id === "symptom") {
     S.symptom = e.target.value;
@@ -1576,6 +1631,8 @@ let easy = true;
 try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
 applyEasy(easy);
 render();
+// 지난번 동의 철회 때 인터넷이 끊겨 계정 삭제가 안 됐으면 지금 다시 해요
+if (CLOUD && CLOUD.pendingWithdraw() && loadConsent()?.save !== true) CLOUD.withdraw().catch(() => {});
 refreshCloud();
 }
 
