@@ -182,7 +182,7 @@
       forget();
       try { localStorage.removeItem("fot-withdraw-pending"); } catch (_) {}
     },
-    // AI 사진 분석: 사진(장면)·증상·물건 종류를 Edge Function(ai-diagnose)으로 보내 OpenRouter 무료 AI 결과를 받아요.
+    // AI 사진 분석: 사진(장면)·증상·물건 종류를 Edge Function(ai-diagnose)으로 보내 Google Gemini(막히면 OpenRouter 무료 모델) 결과를 받아요.
     // 기록 저장에 동의하지 않은 기기도 쓸 수 있게, 필요할 때 익명 계정을 만들어요(하루 사용 횟수를 세기 위해).
     // 실패하면 throw (e.code: no_key·no_consent·user_limit·global_limit·busy·timeout·upstream·bad_answer) → 화면은 기본 진단으로.
     async aiDiagnose(payload) {

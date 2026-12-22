@@ -52,7 +52,7 @@
 | 사진 확인 모델 | 사진을 올릴 때 | 없음 (같은 사이트의 모델 파일을 받아 **휴대폰 안에서** 확인) | 사진은 밖으로 안 나감 |
 | 가족에게 보내기 | 사용자가 누를 때만 | 결과 요약 문장 (사용자가 고른 앱으로) | 휴대폰 공유 기능 |
 
-앱(`app/`, 배포 전)은 정식 서비스에서 사진·증상을 Claude API(미국)로 보내요. 그때 처리방침에 국외 이전을 추가하고 다시 동의를 받아요([docs/09](09_privacy-admin.md) 4장).
+앱(`app/`, 배포 전)은 정식 서비스에서 사진·증상을 Google Gemini API(미국)로 보내요. 그때 처리방침에 국외 이전을 추가하고 다시 동의를 받아요([docs/09](09_privacy-admin.md) 4장).
 
 ## 4. 익명 계정 보유·삭제·중복 생성 방지
 
@@ -71,7 +71,7 @@
 
 ## 5. 비밀키 점검
 - 브라우저 코드(`preview/diagnose/config.js`)에는 **공개용 키만**: Supabase publishable 키, 카카오 JavaScript 키(도메인 제한), Turnstile 사이트 키.
-- Claude API 키, 카카오 REST 키, Supabase service role 키는 `app/`의 서버 코드에서 환경변수(`process.env`)로만 읽고, Git에는 빈 값의 `app/.env.example`만 있어요.
+- Gemini API 키, 카카오 REST 키, Supabase service role 키는 `app/`의 서버 코드에서 환경변수(`process.env`)로만 읽고, Git에는 빈 값의 `app/.env.example`만 있어요.
 - 확인 방법: 저장소 전체에서 `sb_secret_`, `service_role` 키 모양(`eyJhbGci…`), `sk-ant-` 검색 → 0건 (2026-12-21).
 
 ## 6. 테스트 방법과 결과

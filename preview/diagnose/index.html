@@ -1336,7 +1336,7 @@ const speakBtn = () => `<div class="section"><button class="btn btn-secondary bi
 const shareSection = () => `<section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
       ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
       ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>`;
-const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(무료 모델)가 사진을 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
+const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(${/^google\/gemini/.test(r.model || "") ? "Google Gemini" : "무료 모델"})가 사진을 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
 // 서비스센터에 맡길 때 할 일 한 줄 + 순서대로 물어볼 곳
 const serviceTodo = (steps, itemId) => (steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
   : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(itemId)[0] });
@@ -1607,7 +1607,7 @@ function aiPayload() {
 function aiResult(x) {
   if (!x || !Array.isArray(x.candidates)) return null;
   const candidates = x.candidates.filter((c) => faultById(c.faultId)?.itemId === S.itemId);
-  return { candidates: x.unsure ? [] : candidates, unsure: !!x.unsure || !candidates.length, route: x.route, observation: x.observation || "", productGuess: x.productGuess || null, priceGuess: null, label: x.label || null, mode: "ai" };
+  return { candidates: x.unsure ? [] : candidates, unsure: !!x.unsure || !candidates.length, route: x.route, observation: x.observation || "", productGuess: x.productGuess || null, priceGuess: null, label: x.label || null, mode: "ai", model: typeof x.model === "string" ? x.model.slice(0, 60) : null };
 }
 
 async function runDiagnose(save) {

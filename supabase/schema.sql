@@ -390,7 +390,7 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
--- ───────── 2026-12-21 AI 사진 분석 (OpenRouter 무료 모델) ─────────
+-- ───────── 2026-12-21 AI 사진 분석 (12-22부터 Google Gemini 무료 등급 먼저, 예비 OpenRouter 무료 모델) ─────────
 -- 사진은 DB에 저장하지 않아요. 여기서는 ① AI 분석 동의(국외 이전 동의)와 ② 하루 사용 횟수만 다뤄요.
 
 -- 1) 동의 목적에 'ai_analysis'(사진·증상을 국외 AI로 보내 분석) 추가
@@ -398,7 +398,7 @@ alter table public.consents drop constraint consents_purpose_check;
 alter table public.consents add constraint consents_purpose_check
   check (purpose in ('history_storage', 'ai_analysis'));
 
--- 2) 하루 사용 횟수 (KST 날짜 × 익명 사용자). 무료 모델은 OpenRouter 계정 전체가 하루 50번이라 서비스 전체 상한도 둬요.
+-- 2) 하루 사용 횟수 (KST 날짜 × 익명 사용자). 무료 등급은 계정(Gemini는 Google Cloud 프로젝트) 전체 하루 한도가 있어서 서비스 전체 상한도 둬요. 실패한 호출도 세요.
 create table public.ai_usage (
   day     date not null,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -411,7 +411,7 @@ revoke all on public.ai_usage from anon, authenticated;
 
 -- 3) 한 번 쓸 때마다 부르는 함수 (Edge Function이 사용자 토큰으로 호출).
 --    동의가 없으면 'no_consent', 한 사람 하루 5번을 넘으면 'user_limit', 서비스 전체 하루 40번을 넘으면 'global_limit'.
---    상한을 바꾸려면 아래 숫자 두 개만 고쳐 다시 실행하세요 (OpenRouter에 10크레딧 이상 충전하면 무료 모델 하루 1,000번).
+--    상한을 바꾸려면 아래 숫자 두 개만 고쳐 다시 실행하세요 (Gemini 무료 한도는 aistudio.google.com/rate-limit 에서 확인. 유료 등급으로 바꾸면 더 올려도 돼요).
 create or replace function public.ai_quota_take()
 returns text language plpgsql security definer set search_path = '' as $$
 declare

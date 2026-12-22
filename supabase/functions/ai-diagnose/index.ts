@@ -1,7 +1,8 @@
 // 고칠지도 AI 사진 분석 (Supabase Edge Function)
-// 브라우저(preview/diagnose) → 이 함수 → OpenRouter 무료 비전 모델 → 결과 검증 → 브라우저
+// 브라우저(preview/diagnose) → 이 함수 → Google Gemini API(무료 등급, 먼저) / OpenRouter 무료 모델(예비) → 결과 검증 → 브라우저
 //
-// - OpenRouter 키는 Supabase 비밀 값(OPENROUTER_API_KEY)에만 둡니다. 브라우저·GitHub에는 절대 넣지 않아요.
+// - 키는 Supabase 비밀 값(GEMINI_API_KEY, 예비 OPENROUTER_API_KEY)에만 둡니다. 브라우저·GitHub에는 절대 넣지 않아요.
+//   둘 중 하나만 있어도 돼요. 둘 다 없으면 no_key(503) → 화면은 기본 진단.
 // - 사진·증상은 분석에만 쓰고 저장하지 않아요(로그에도 남기지 않음).
 // - AI 분석 동의(consents.purpose = 'ai_analysis')가 있는 사용자만, 하루 횟수 안에서만 씁니다(DB 함수 ai_quota_take).
 // - AI 답은 그대로 믿지 않아요: 목록에 없는 고장은 버리고, 위험한 고장을 "직접 수리"로 고르면 서비스센터로 바꾸고,
@@ -9,9 +10,9 @@
 import { askRoute, cleanKc, cleanTel, fallbackRoute, faultById, faultsForItem, itemById } from "./_shared.js";
 
 export const PROMPT_VERSION = "or-v1";
-// 무료 비전 모델: 앞의 것이 막히면(혼잡·한도) 다음 것을 차례로 시도해요. 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적으세요.
-// Google Gemini 무료 등급(비밀 값 GEMINI_API_KEY가 있으면 먼저 시도). 바꾸려면 비밀 값 GEMINI_MODELS에 쉼표로 적기
-const DEFAULT_GEMINI = ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
+// 1순위 Google Gemini 무료 등급(비밀 값 GEMINI_API_KEY). 앞의 것이 막히면(혼잡·한도·없는 모델) 다음 것을 차례로 시도. 바꾸려면 비밀 값 GEMINI_MODELS에 쉼표로 적기
+const DEFAULT_GEMINI = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+// 2순위(예비) OpenRouter 무료 비전 모델(비밀 값 OPENROUTER_API_KEY). 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적기
 const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "openrouter/free"];
 const TIMEOUT_MS = 40_000;
 const MAX_IMAGES = 6;
@@ -111,13 +112,13 @@ function checkResult(itemId: string, out: Record<string, unknown> | null) {
   };
 }
 
-async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: string) {
+async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: string | undefined) {
   const item = itemById(input.itemId)!;
   const faults = faultsForItem(input.itemId)
     .map((f: { id: string; name: string; symptoms: string[]; diy: string; safety?: string }) =>
       `- ${f.id}: ${f.name} (대표 증상: ${f.symptoms.join(", ")}; 직접 수리: ${f.diy}${f.safety ? "; 위험: 전문가만" : ""})`)
     .join("\n");
-  // Gemma(Google AI Studio)는 system 역할을 받지 않아서, 지시문을 사용자 메시지 맨 앞에 넣음
+  // 지시문은 사용자 메시지 맨 앞에 넣음 (OpenRouter의 Gemma는 system 역할을 받지 않음, Gemini도 같은 형식으로 보냄)
   const content: unknown[] = [{ type: "text", text: SYSTEM }];
   for (const m of input.media) {
     content.push({ type: "text", text: m.label });
@@ -134,12 +135,12 @@ async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: s
     ].filter(Boolean).join("\n"),
   });
   const envList = (name: string) => (Deno.env.get(name) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const list = envList("AI_MODELS").length ? envList("AI_MODELS") : DEFAULT_MODELS;
+  const list = !key ? [] : envList("AI_MODELS").length ? envList("AI_MODELS") : DEFAULT_MODELS;
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   const geminiList = geminiKey ? (envList("GEMINI_MODELS").length ? envList("GEMINI_MODELS") : DEFAULT_GEMINI) : [];
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  // 모델을 하나씩 차례로 시도: Gemini(희철님 키, 무료 등급) → OpenRouter 무료 모델. 실패 이유는 모델마다 모아서 알려 줌
+  // 모델을 하나씩 차례로 시도: Gemini(무료 등급) → OpenRouter 무료 모델(키가 있을 때만). 실패 이유는 모델마다 모아서 알려 줌
   const fails: string[] = [];
   let lastStatus = 0;
   try {
@@ -208,7 +209,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
 
   const key = Deno.env.get("OPENROUTER_API_KEY");
-  if (!key) return json(req, { error: "no_key" }, 503); // 키를 아직 안 넣었으면 화면이 기본 진단으로 넘어가요
+  if (!key && !Deno.env.get("GEMINI_API_KEY")) return json(req, { error: "no_key" }, 503); // 키가 하나도 없으면 화면이 기본 진단으로 넘어가요
 
   const auth = req.headers.get("authorization") ?? "";
   if (!auth.startsWith("Bearer ")) return json(req, { error: "no_user" }, 401);
@@ -228,8 +229,8 @@ Deno.serve(async (req) => {
   const started = Date.now();
   const res = await callModel(input, key);
   if ("error" in res) {
-    console.error(JSON.stringify({ at: "openrouter", error: res.error, status: res.status, detail: res.detail }));
-    // detail: OpenRouter가 알려 준 이유(키 오류·모델 없음 등). 키나 사진은 들어 있지 않아요. 원인 확인용
+    console.error(JSON.stringify({ at: "ai_failed", error: res.error, status: res.status, detail: res.detail }));
+    // detail: Gemini·OpenRouter가 모델마다 알려 준 이유(키 오류·모델 없음·혼잡 등). 키나 사진은 들어 있지 않아요. 원인 확인용
     return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 900) || null }, res.error === "busy" ? 429 : 502);
   }
   const result = checkResult(input.itemId, parseJson(res.text));
