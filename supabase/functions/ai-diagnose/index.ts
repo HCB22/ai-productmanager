@@ -9,8 +9,8 @@
 import { askRoute, cleanKc, cleanTel, fallbackRoute, faultById, faultsForItem, itemById } from "./_shared.js";
 
 export const PROMPT_VERSION = "or-v1";
-// 무료 비전 모델: 앞의 것이 막히면(혼잡·한도) OpenRouter가 다음 것으로 넘겨요. 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적으세요.
-const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"];
+// 무료 비전 모델: 앞의 것이 막히면(혼잡·한도) 다음 것을 차례로 시도해요. 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적으세요.
+const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free"];
 const TIMEOUT_MS = 40_000;
 const MAX_IMAGES = 6;
 const MAX_TOTAL = 8_000_000; // base64 글자 수 합계
@@ -115,7 +115,8 @@ async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: s
     .map((f: { id: string; name: string; symptoms: string[]; diy: string; safety?: string }) =>
       `- ${f.id}: ${f.name} (대표 증상: ${f.symptoms.join(", ")}; 직접 수리: ${f.diy}${f.safety ? "; 위험: 전문가만" : ""})`)
     .join("\n");
-  const content: unknown[] = [];
+  // Gemma(Google AI Studio)는 system 역할을 받지 않아서, 지시문을 사용자 메시지 맨 앞에 넣음
+  const content: unknown[] = [{ type: "text", text: SYSTEM }];
   for (const m of input.media) {
     content.push({ type: "text", text: m.label });
     content.push({ type: "image_url", image_url: { url: `data:${m.type};base64,${m.data}` } });
@@ -130,32 +131,43 @@ async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: s
       `\n고장 유형 목록:\n${faults}`,
     ].filter(Boolean).join("\n"),
   });
-  const models = (Deno.env.get("AI_MODELS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const envModels = (Deno.env.get("AI_MODELS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const list = envModels.length ? envModels : DEFAULT_MODELS;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  // 모델을 하나씩 차례로 시도: 앞 모델이 막히면 다음 모델로, 실패 이유는 모델마다 모아서 알려 줌
+  const fails: string[] = [];
+  let lastStatus = 0;
   try {
-    const r = await fetch(Deno.env.get("OPENROUTER_URL") ?? "https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      signal: ctrl.signal,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://hcb22.github.io/ai-productmanager/",
-        "X-Title": "Gochiljido",
-      },
-      body: JSON.stringify({
-        models: models.length ? models : DEFAULT_MODELS,
-        messages: [{ role: "system", content: SYSTEM }, { role: "user", content }],
-        temperature: 0.2,
-        max_tokens: 1500,
-      }),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok || !body?.choices?.[0]) return { error: r.status === 429 ? "busy" : "upstream", status: r.status, detail: [body?.error?.message, body?.error?.metadata?.provider_name, body?.error?.metadata?.raw].filter(Boolean).map(String).join(" | ") };
-    const text = body.choices[0].message?.content;
-    return { text: typeof text === "string" ? text : Array.isArray(text) ? text.map((p: { text?: string }) => p.text ?? "").join("") : "", model: body.model as string };
+    for (const model of list) {
+      const r = await fetch(Deno.env.get("OPENROUTER_URL") ?? "https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://hcb22.github.io/ai-productmanager/",
+          "X-Title": "Gochiljido",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content }],
+          temperature: 0.2,
+          max_tokens: 1500,
+        }),
+      });
+      const body = await r.json().catch(() => null);
+      if (r.ok && body?.choices?.[0]) {
+        const text = body.choices[0].message?.content;
+        return { text: typeof text === "string" ? text : Array.isArray(text) ? text.map((p: { text?: string }) => p.text ?? "").join("") : "", model: (body.model as string) ?? model };
+      }
+      lastStatus = r.status;
+      fails.push(`${model}: ${[r.status, body?.error?.message, body?.error?.metadata?.provider_name, body?.error?.metadata?.raw].filter(Boolean).map(String).join(" | ").slice(0, 280)}`);
+      if (r.status === 401 || r.status === 402) break; // 키·크레딧 문제는 다른 모델도 똑같음
+    }
+    return { error: lastStatus === 429 ? "busy" : "upstream", status: lastStatus, detail: fails.join(" || ") };
   } catch (e) {
-    return { error: (e as Error).name === "AbortError" ? "timeout" : "upstream" };
+    return { error: (e as Error).name === "AbortError" ? "timeout" : "upstream", detail: fails.join(" || ") };
   } finally {
     clearTimeout(timer);
   }
@@ -188,7 +200,7 @@ Deno.serve(async (req) => {
   if ("error" in res) {
     console.error(JSON.stringify({ at: "openrouter", error: res.error, status: res.status, detail: res.detail }));
     // detail: OpenRouter가 알려 준 이유(키 오류·모델 없음 등). 키나 사진은 들어 있지 않아요. 원인 확인용
-    return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 600) || null }, res.error === "busy" ? 429 : 502);
+    return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 900) || null }, res.error === "busy" ? 429 : 502);
   }
   const result = checkResult(input.itemId, parseJson(res.text));
   // 사진·증상 원문은 로그에 남기지 않고, 지표용 요약만 남김
