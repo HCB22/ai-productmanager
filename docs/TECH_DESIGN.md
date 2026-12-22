@@ -13,9 +13,9 @@
 | 구성 요소 | 기술 | 역할 |
 |---|---|---|
 | 프론트엔드 | 정적 HTML/JS (preview/diagnose), Next.js 앱(app/) | 3단계 진단 화면, 결과, 기록 |
-| 백엔드 | Supabase REST(PostgREST) + Next.js API Routes(app/, Claude 호출용) | 기록 저장 API, AI 키 보호 |
+| 백엔드 | Supabase REST(PostgREST) + Next.js API Routes(app/, Gemini 호출용) + Supabase Edge Function `ai-diagnose`(시험판 AI) | 기록 저장 API, AI 키 보호 |
 | 데이터베이스 | Supabase PostgreSQL (서울 리전) | diagnoses, feedback 테이블 |
-| AI | 시험 페이지: 기기 안 MobileNet 사진 확인 → (동의 시) OpenRouter 무료 비전 모델, 실패하면 규칙 / 앱: Claude API | 사진·증상으로 원인 후보와 다음 행동 |
+| AI | 시험 페이지: 기기 안 MobileNet 사진 확인 → (동의 시) Google Gemini API 무료 등급(막히면 OpenRouter 무료 모델), 실패하면 규칙 / 앱: Google Gemini API | 사진·증상으로 원인 후보와 다음 행동 |
 | 인증 | Supabase 익명 로그인 | 가입 없이 기기별 사용자 ID, RLS 기준 |
 | 배포 | GitHub Pages (테스트 사이트), Vercel (정식 예정) | |
 
@@ -30,7 +30,7 @@
 - 두 테이블 모두 RLS 켬. SELECT/INSERT/DELETE(진단), SELECT/INSERT/UPDATE/DELETE(피드백) 모두 `auth.uid() = user_id`
 - anon(로그인 전) 역할은 테이블 접근 권한 없음
 - 브라우저에는 공개용 publishable 키만 `preview/diagnose/config.js`에 둔다. service_role 키는 쓰지 않는다
-- Claude·카카오 REST 키는 서버 환경변수(`ANTHROPIC_API_KEY`, `KAKAO_REST_API_KEY`)
+- Gemini·카카오 REST 키는 서버 환경변수(`GEMINI_API_KEY`, `KAKAO_REST_API_KEY`), 시험판 AI 키는 Supabase 비밀 값
 
 ## 오류 처리
 - 저장 실패·인터넷 끊김: 진단은 그대로 보여 주고 이 기기(localStorage) 기록만 남김

@@ -63,6 +63,7 @@ AI 프로덕트 매니저 과정 15일 1인 프로젝트 (기획·디자인·개
 | 기술 설계서 (TDD) | `TDD.md` | 🟡 초안 (MVP 기술 선정·ERD·개발 순서) |
 | 수리비 시세·고장 유형 데이터 | `data/` | ⬜ |
 | 프롬프트 기록표 | `prompts/prompt-log.md` | ⬜ |
+| AI 사진 분석 연결 (Google Gemini, 예비 OpenRouter) | `docs/11_ai-openrouter.md` | ✅ 시험판 실제 동작 확인 (12-22) |
 | 동작하는 MVP | `app/` | 🟡 P0 구현 (사진·동영상, 수리처 링크, 데모 모드) |
 | 실험 기록표 | `experiments/experiment-log.md` | ⬜ |
 | 배포 URL·모니터링 | 아래 링크 | ⬜ |

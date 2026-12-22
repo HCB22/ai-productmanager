@@ -43,7 +43,7 @@ npx cap open ios         # Xcode에서 ▶ 실행 → Product > Archive
 ## 🙋 직접 하셔야 할 일 (제가 대신 할 수 없는 것)
 | # | 할 일 | 비용 | 비고 |
 |:-:|------|------|------|
-| 1 | `app/`을 **Vercel에 배포**하고 환경 변수 `ANTHROPIC_API_KEY` 넣기 | 무료 플랜 가능 (API 사용료 별도) | 없으면 데모 모드로 동작 |
+| 1 | `app/`을 **Vercel에 배포**하고 환경 변수 `GEMINI_API_KEY` 넣기 | 무료 플랜 가능 (API 사용료 별도) | 없으면 데모 모드로 동작 |
 | 2 | 앱 ID·앱 이름 확정 | | `capacitor.config.ts` |
 | 3 | **Google Play 개발자 계정** | 1회 25달러 | 새 개인 계정은 출시 전 테스터 12명이 14일 동안 비공개 테스트해야 해요 |
 | 4 | **Apple Developer Program** | 연 99달러 | Mac 필요 |

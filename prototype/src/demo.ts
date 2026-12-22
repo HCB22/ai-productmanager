@@ -1,4 +1,4 @@
-// 서버 없이 동작하는 데모 진단 (앱의 demoDiagnose와 같은 규칙, Anthropic SDK 의존성 없이)
+// 서버 없이 동작하는 데모 진단 (앱의 demoDiagnose와 같은 규칙, AI SDK 의존성 없이)
 import { faultsForItem, itemById } from "../../app/src/data/faults.ts";
 import { fallbackRoute } from "../../app/src/data/repair-links.ts";
 

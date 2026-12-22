@@ -16,7 +16,7 @@
 | 서버 | Next.js API Routes (Vercel 서버리스) | AI·카카오 키를 브라우저에 두지 않으려면 서버가 필요한데, 따로 서버를 운영할 인력이 없음 |
 | DB | Supabase PostgreSQL (서울 리전) | 진단 기록·👍/👎·지표 이벤트 저장. 인증·보안 규칙(RLS)·대시보드가 같이 옴 |
 | 인증 | Supabase 익명 로그인 + 닉네임(별명) | PRD 비목표 "회원가입 없음"을 지키면서 기기별 내 기록만 보게 함. "비회원으로 시작하기" → 닉네임 → 동의 |
-| AI | 시험판: Supabase Edge Function `ai-diagnose` → OpenRouter 무료 비전 모델(동의한 사람만, [docs/11](docs/11_ai-openrouter.md)) / 앱: Claude API(이미지 입력) + 코드 규칙 | 사진 속 고장·라벨 글자를 읽고, 결론(고치기/바꾸기)은 코드가 계산 |
+| AI | 시험판: Supabase Edge Function `ai-diagnose` → Google Gemini API 무료 등급(막히면 OpenRouter 무료 모델, 동의한 사람만, [docs/11](docs/11_ai-openrouter.md)) / 앱: Google Gemini API(이미지 입력) + 코드 규칙 | 사진 속 고장·라벨 글자를 읽고, 결론(고치기/바꾸기)은 코드가 계산 |
 | 외부 연동 | 카카오 지도·로컬 검색, Web Speech API, 공유(Web Share) | 시니어가 "전화 한 번·버튼 한 번"으로 끝내게 |
 | 배포 | Vercel(정식) + GitHub Pages(시험판) | 무료, GitHub에 올리면 자동 배포 |
 
@@ -52,11 +52,11 @@ flowchart LR
     PG[("PostgreSQL<br/>diagnoses · feedback · events")]
   end
 
-  CLAUDE["Claude API<br/>이미지 이해"]
+  GEMINI["Google Gemini API<br/>이미지 이해"]
   KAKAO["카카오 로컬 검색<br/>카카오맵"]
 
   UI --> MEDIA --> DX
-  DX --> CLAUDE
+  DX --> GEMINI
   DX --> RULE
   RULE --> DATA
   UI --> CT --> KAKAO
@@ -83,7 +83,7 @@ flowchart LR
 
 ### 1-3. 왜 이 구조인가
 - **서버를 따로 두지 않음**: 1인 프로젝트이고 기간이 15일이라 서버 운영(배포·보안 패치·모니터링)을 할 여력이 없어요. Next.js API Routes는 화면 코드와 같은 저장소에 있고 Vercel이 알아서 실행해 줘요.
-- **사진은 기기 안에서 줄이고, 원본은 어디에도 저장하지 않음**: PRD 비목표(사진·동영상 저장 안 함)와 개인정보 리스크(얼굴·집 내부) 때문이에요. 서버는 줄인 사진을 Claude에 넘기고 바로 버려요.
+- **사진은 기기 안에서 줄이고, 원본은 어디에도 저장하지 않음**: PRD 비목표(사진·동영상 저장 안 함)와 개인정보 리스크(얼굴·집 내부) 때문이에요. 서버는 줄인 사진을 Gemini에 넘기고 바로 버려요.
 - **시험판과 정식 앱을 나눔**: 시니어 화면은 실제 휴대폰에서 자주 고쳐 봐야 해서, 서버 없이 바로 올라가는 정적 시험판으로 빠르게 확인하고, 확정된 화면을 `app/`으로 옮겨요.
 
 ---
@@ -98,7 +98,7 @@ flowchart LR
 | **TypeScript** | 전체 | 고장 유형·결론 규칙처럼 값이 많은 데이터를 실수 없이 다루려고 |
 | **기본 CSS (globals.css)** | 화면 | 디자인은 새로 시작하는 중이라 UI 라이브러리를 묶지 않음. 큰 글씨·큰 버튼만 기본값 |
 | **PWA (manifest + service worker)** | `app/public/sw.js`, `manifest.ts` | 앱 스토어 없이 "홈 화면에 추가"로 앱처럼 씀. 인터넷이 끊기면 안내 화면(`offline.html`) |
-| **Canvas API** | `app/src/lib/media.ts` | 사진을 긴 변 1024px로 줄이고, 동영상에서 장면 4컷과 소리 그림(스펙트로그램)을 만듦. Claude API가 동영상·소리를 직접 받지 않기 때문 |
+| **Canvas API** | `app/src/lib/media.ts` | 사진을 긴 변 1024px로 줄이고, 동영상에서 장면 4컷과 소리 그림(스펙트로그램)을 만듦. 동영상 원본을 보내면 비용·시간·개인정보 부담이 커서 장면과 소리 그림만 보냄 |
 | **Web Speech API** | `lib/speech.ts` | 결과 읽어 주기(ko-KR, 0.85배). 무료이고 서버로 소리를 보내지 않음 |
 | **Web Share API** | `lib/share.ts` | "가족에게 보내기" → 카카오톡·문자 공유 창. 안 되는 기기는 글 복사 |
 
@@ -117,10 +117,10 @@ flowchart LR
 |---|---|
 | **Next.js API Routes (Node 런타임)** | 키 보호용 얇은 서버로 충분. 별도 서버 불필요 |
 | **zod** | AI 응답을 정해진 JSON 형태로 검사. 형식이 틀리면 화면에 내보내지 않음 |
-| **@anthropic-ai/sdk** | Claude 공식 SDK. 구조화 출력(zod 스키마)을 바로 씀 |
+| **Gemini API (fetch 직접 호출)** | SDK 없이 REST `generateContent` 한 번. zod 스키마를 JSON Schema로 바꿔 `responseJsonSchema`로 보내고, 받은 답을 zod로 다시 검사 |
 | **Supabase REST (fetch 직접 호출)** | 시험판은 SDK 없이 `fetch`만으로 충분해서 파일이 가벼움. 앱으로 옮길 때 `@supabase/supabase-js`로 바꿔도 됨 |
 
-**데모 모드**: `ANTHROPIC_API_KEY`가 없거나 사진이 없으면 `lib/demo.ts`의 증상 글자 규칙으로 진단해요. 키 없이도 시연·테스트가 되고, 증상이 어떤 고장과도 맞지 않으면 값을 지어내지 않고 "알아보지 못했어요"를 보여 줘요.
+**데모 모드**: `GEMINI_API_KEY`가 없거나 사진이 없으면 `lib/demo.ts`의 증상 글자 규칙으로 진단해요. 키 없이도 시연·테스트가 되고, 증상이 어떤 고장과도 맞지 않으면 값을 지어내지 않고 "알아보지 못했어요"를 보여 줘요.
 
 ---
 
@@ -218,7 +218,7 @@ sequenceDiagram
   actor U as 사용자
   participant B as 브라우저
   participant S as /api/diagnose
-  participant C as Claude API
+  participant C as Gemini API
   participant R as 결론 규칙(코드)
   participant D as Supabase
 
@@ -253,7 +253,7 @@ sequenceDiagram
 
 | API | 용도 | 연동 방식 | 키 위치 | 실패할 때 | 상태 |
 |---|---|---|---|---|:---:|
-| **Claude API** (Anthropic) | 사진·장면·소리 그림 이해, 라벨 글자 읽기 | 서버에서 `@anthropic-ai/sdk` `messages` + 구조화 출력 | 서버 환경변수 `ANTHROPIC_API_KEY` | 데모 규칙 진단, 500이면 "잠시 후 다시 시도해 주세요" | ✅ |
+| **Google Gemini API** | 사진·장면·소리 그림 이해, 라벨 글자 읽기 | 앱: 서버 `lib/diagnose.ts`에서 REST `generateContent` + JSON 스키마. 시험판: Supabase Edge Function `ai-diagnose` (Gemini 먼저, 막히면 OpenRouter 무료 모델 예비) | 앱: 서버 환경변수 `GEMINI_API_KEY` / 시험판: Supabase 비밀 값 `GEMINI_API_KEY`(+예비 `OPENROUTER_API_KEY`) | 데모 규칙 진단, 500이면 "잠시 후 다시 시도해 주세요" | ✅ 시험판 실제 동작 확인(12-22) |
 | **카카오 로컬 REST** | 근처 서비스센터·수리점 검색 (정식 앱) | 서버 `/api/centers`에서 `dapi.kakao.com/v2/local/search/keyword.json` | `KAKAO_REST_API_KEY` | `{fallback:true}` → 카카오맵 검색 링크 | ✅ 코드 / ⬜ 키 |
 | **카카오맵 JS SDK** | 근처 장소 검색 (시험판) | 브라우저 `kakao.maps.services.Places.keywordSearch` | `preview/diagnose/config.js` `KAKAO_JS_KEY` (도메인 제한) | 지도 검색 링크 | ✅ 실제 동작 확인 |
 | **Supabase Auth + REST** | 익명 로그인, 진단 기록, 동의, 닉네임, 계정 삭제 | `/auth/v1/signup`, `/rest/v1/diagnoses`·`consents`·`profiles`, `/rest/v1/rpc/delete_my_account` (fetch, 8초 타임아웃) | 공개용 publishable 키만 브라우저에 | 이 기기 기록만 | ✅ 시험판 |
@@ -262,7 +262,7 @@ sequenceDiagram
 | **전화·링크** | 서비스센터 전화, 폐가전 수거(1599-0903), 기부처 | `tel:` 링크, 직접 확인한 고정 표 | 없음 | — | ✅ (번호 검수 필요) |
 
 **원칙**
-- 비밀 키(Claude, 카카오 REST, Supabase service role)는 **서버 환경변수에만**. 브라우저에는 도메인 제한이 걸린 공개 키(카카오 JS, Supabase publishable)만.
+- 비밀 키(Gemini, 카카오 REST, Supabase service role)는 **서버 환경변수에만**. 브라우저에는 도메인 제한이 걸린 공개 키(카카오 JS, Supabase publishable)만.
 - 주소·전화번호는 AI가 만들지 않고 공식 홈페이지에서 직접 확인한 표(`repair-links.ts`)에서만 꺼내요. 사진 라벨에서 읽은 번호는 "라벨에 적힌 번호"로 따로 표시해요.
 - 위치(위도·경도)는 검색 요청에만 쓰고 저장·로그하지 않아요.
 
@@ -274,7 +274,7 @@ sequenceDiagram
 
 ### 6-1. AI가 하는 일과 하지 않는 일 (PRD 7장)
 
-| AI(Claude)가 하는 일 | 코드가 하는 일 | 아무도 하지 않는 일 |
+| AI(Gemini)가 하는 일 | 코드가 하는 일 | 아무도 하지 않는 일 |
 |---|---|---|
 | 사진·장면·소리 그림 + 증상 → 고장 유형 목록에서 후보 ≤3 | 결론(고치기/바꾸기) 계산 | 목록에 없는 원인·가격·주소·번호 지어내기 |
 | 수리처 종류(route) 고르기 | 수리비·새 제품가 비교, 소유 형태 우선 규칙 | 위험한 DIY 안내 (전자레인지 내부, 220V 분해) |
@@ -285,18 +285,18 @@ sequenceDiagram
 
 | 기술 | 어디서 | 고른 이유 |
 |---|---|---|
-| **Claude API (이미지 입력 모델)** | 서버 `lib/diagnose.ts` (지금 `claude-opus-5-5`, 프롬프트 v4) | 한국어 설명이 자연스럽고, 사진 속 작은 라벨 글자 읽기·구조화 JSON 출력이 안정적. 자체 학습 없이 바로 씀 |
-| **구조화 출력 (zod 스키마)** | 응답 형식 고정 | 화면이 깨지지 않게, 후보 수·값 범위를 코드로 강제 |
+| **Google Gemini API (이미지 입력 모델)** | 앱 서버 `lib/diagnose.ts` (기본 `gemini-3.1-flash-lite`, 프롬프트 v4), 시험판 Edge Function `ai-diagnose` | 희철 결정(12-22): 무료 등급으로 시작, 사진 1장 진단이 1원 안팎이라 유료로 바꿔도 부담이 작음. 한국어 답과 JSON 출력이 안정적이고 자체 학습 없이 바로 씀 |
+| **구조화 출력 (zod 스키마 → JSON Schema)** | 응답 형식 고정 | 화면이 깨지지 않게, 후보 수·값 범위를 코드로 강제 |
 | **프롬프트 안에 고장 유형 목록 넣기 (작은 RAG)** | 품목별 `faultsForItem()` | 원인을 고장 유형 DB 안에서만 고르게 해서 지어내기를 막음. 벡터 DB가 필요 없을 만큼 목록이 작음(품목당 3~6개) |
-| **동영상 → 장면 4컷 + 스펙트로그램** | 브라우저 `media.ts` | Claude가 동영상·소리를 직접 받지 않아서, "소리를 그림으로" 바꿔 덜컹·윙 소리를 보게 함 |
-| **MobileNet v2 (기기 안, TensorFlow.js)** | 시험판 `photo-check.js` | 서버 없이 풍경·음식·동물 같은 엉뚱한 사진을 거름. 정식 앱은 Claude의 `unsure`로 같은 일을 함 |
+| **동영상 → 장면 4컷 + 스펙트로그램** | 브라우저 `media.ts` | 동영상 원본 대신 가벼운 장면과 "소리 그림"만 보내 덜컹·윙 소리를 보게 함 (비용·개인정보 절약) |
+| **MobileNet v2 (기기 안, TensorFlow.js)** | 시험판 `photo-check.js` | 서버 없이 풍경·음식·동물 같은 엉뚱한 사진을 거름. 정식 앱은 AI(Gemini)의 `unsure`로 같은 일을 함 |
 
 **쓰지 않는 것**: 자체 모델 학습·파인튜닝(데이터 없음, 기간 부족), 벡터 DB(목록이 작음), 동영상 원본 전송(비용·개인정보).
 
 ### 6-3. 품질 관리
 - **프롬프트 버전**: `PROMPT_VERSION`을 모든 진단 이벤트에 남겨 버전별 👍 비율·판단 불가율을 비교해요. 바뀐 내용은 `prompts/prompt-log.md`(⬜)에 기록해요.
 - **테스트 세트 30개**: 품목별 실제 고장 사진 + 정답 고장 ID. 목표: 정답이 후보 3개 안에 80% 이상, 판단 불가 20% 이하, 응답 15초 이내(p90, 동영상 포함).
-- **모델 선택**: 지금은 정확도 우선으로 가장 좋은 모델을 쓰고, 테스트 세트로 `claude-sonnet-5-5` 같은 더 싼 모델과 비교해 정확도 차이가 작으면 바꿔요 (비용 줄이기).
+- **모델 선택**: 지금은 무료 등급의 가벼운 모델(`gemini-3.1-flash-lite`)을 쓰고, 테스트 세트로 더 큰 Gemini 모델과 비교해 정확도 차이가 크면 바꿔요. 정식 출시 땐 유료 등급으로 (무료 등급은 입력이 학습·사람 검토에 쓰이고 만 18세 이상 조건이 있음, [docs/11](docs/11_ai-openrouter.md) 2-2).
 - **비용 관리**: 이미지 축소(긴 변 1024px), 하루 진단 횟수 제한(⬜, 사용자별 10회 제안), 키 없으면 데모 모드.
 
 ---
@@ -323,12 +323,12 @@ sequenceDiagram
 | 익명 계정 남발 | 세션 재사용, 동의할 때만 생성, 오류 시 새로 안 만듦, 캡차, IP당 가입 제한 | ✅ |
 | 익명 사용자가 관리자 권한 얻기 | 관리자 역할·정책 없음, 보안 함수(`purge_expired_data` 등) 실행 권한 없음, `delete_my_account()`는 자기 익명 계정만 | ✅ |
 | 관리자 권한 남용·유출 | 관리자 = 프로젝트 소유자(변희철)뿐, Supabase 대시보드로만 접근. 앱 내 관리자 기능은 MVP 제외(만들 때 admin 역할 + 전용 RLS 정책) | ✅ |
-| 비밀 키 유출 | Claude·카카오 REST·service role 키는 Vercel 환경변수에만. 브라우저에는 publishable·도메인 제한 키만. `.env`는 Git에 올리지 않음 | ✅ |
+| 비밀 키 유출 | Gemini·카카오 REST·service role 키는 Vercel 환경변수(시험판은 Supabase 비밀 값)에만. 브라우저에는 publishable·도메인 제한 키만. `.env`는 Git에 올리지 않음 | ✅ |
 | 개인정보 | 사진·동영상·위치·증상 원문은 저장·로그 안 함. 업로드 화면에 "사진은 저장하지 않아요" 안내 | ✅ |
 | 이상한 입력 | 서버에서 길이 자르기(증상 300자, 제품명 80자), 좌표 범위 검사, DB check 제약(글자 수·허용 값) | ✅ |
 | AI 응답 조작·환각 | zod 검사, 목록에 없는 고장 ID·번호 모양 아닌 라벨 값 버림, 연락처는 고정 표에서만 | ✅ |
 | DB 저장 남용 | 사용자당 하루 50건(지워도 줄지 않는 카운터), 저장 시각은 DB가 정함, 이벤트는 정해진 항목만 | ✅ |
-| API 남용(비용 폭탄) | 시험판 AI: 사용자 하루 5번·전체 하루 40번(DB 함수 `ai_quota_take`), 무료 모델만 사용. 앱(Claude API): Anthropic 콘솔 월 사용 한도 설정 | 🔶 시험판 ✅ |
+| API 남용(비용 폭탄) | 시험판 AI: 사용자 하루 5번·전체 하루 40번(DB 함수 `ai_quota_take`), 무료 등급만 사용. 앱: 유료로 바꾸면 Google Cloud 결제 예산 알림·한도 설정 | 🔶 시험판 ✅ |
 | 통신 도청 | HTTPS만 (Vercel·GitHub Pages·Supabase 기본) | ✅ |
 
 ---
@@ -402,7 +402,7 @@ flowchart LR
 |---|---|---|:---:|
 | 시험판 | `preview/` | main에 머지하면 GitHub Pages가 자동 배포 (https://hcb22.github.io/ai-productmanager/preview/) | ✅ |
 | 정식 앱 | `app/` | Vercel에 저장소 연결, Root Directory = `app`, main 머지 시 자동 배포. PR마다 미리보기 주소 | ⬜ |
-| 환경변수 (Vercel) | `ANTHROPIC_API_KEY`, `KAKAO_REST_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, 공개용 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_KEY` | Vercel 프로젝트 설정 | ⬜ |
+| 환경변수 (Vercel) | `GEMINI_API_KEY`, `KAKAO_REST_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, 공개용 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_KEY` | Vercel 프로젝트 설정 | ⬜ |
 | DB | Supabase gochiljido (서울, 무료) | `supabase/schema.sql`을 SQL 편집기 또는 마이그레이션으로 적용 | ✅ |
 | 모바일 앱 | `mobile/` Capacitor | 배포 주소를 감싸 Android·iOS 빌드. MVP 이후 | ⬜ |
 

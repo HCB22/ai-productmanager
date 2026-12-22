@@ -11,8 +11,8 @@ window.FOT_CONFIG = {
   // 익명 가입 봇 막기(Cloudflare Turnstile). 공개용 "사이트 키"만 여기에 넣어요. "비밀 키"는 Supabase 대시보드에만 넣으세요.
   // Cloudflare > Turnstile에서 위젯을 만들 때 도메인 hcb22.github.io 를 등록해야 해요.
   // 비워 두면 캡차 없이 동작해요. 키를 넣고 배포한 다음에 Supabase에서 캡차를 켜야 로그인이 막히지 않아요.
-  // AI 사진 분석(Supabase Edge Function ai-diagnose → OpenRouter 무료 모델). false로 바꾸면 AI를 묻지 않고 기본 진단만 써요.
-  // OpenRouter 키는 여기 넣지 않아요. Supabase > Edge Functions > Secrets 의 OPENROUTER_API_KEY 에만 넣어요.
+  // AI 사진 분석(Supabase Edge Function ai-diagnose → Google Gemini, 막히면 OpenRouter 무료 모델). false로 바꾸면 AI를 묻지 않고 기본 진단만 써요.
+  // AI 키는 여기 넣지 않아요. Supabase > Edge Functions > Secrets 의 GEMINI_API_KEY(예비 OPENROUTER_API_KEY)에만 넣어요.
   AI_ENABLED: true,
   TURNSTILE_SITE_KEY: "0x4AAAAAAG51RRULpHQ9NtYH",
 };

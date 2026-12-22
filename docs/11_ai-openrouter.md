@@ -4,14 +4,14 @@
 
 ## 1. 한 줄 요약
 
-사진으로 진단할 때 **사용자가 따로 동의하면** 사진·증상을 **Supabase Edge Function `ai-diagnose`** 로 보내고, 함수가 **OpenRouter 무료 비전 모델**에게 물어본 뒤 **결과를 검사해서** 돌려준다. 동의하지 않았거나 AI가 실패하면 지금까지처럼 **휴대폰 안 기본 진단(규칙)** 으로 보여 준다.
+사진으로 진단할 때 **사용자가 따로 동의하면** 사진·증상을 **Supabase Edge Function `ai-diagnose`** 로 보내고, 함수가 **Google Gemini API(무료 등급)** 에게 먼저 물어보고(막히면 예비로 **OpenRouter 무료 비전 모델**) 그 답을 **결과를 검사해서** 돌려준다. 동의하지 않았거나 AI가 실패하면 지금까지처럼 **휴대폰 안 기본 진단(규칙)** 으로 보여 준다.
 
 ```mermaid
 sequenceDiagram
   participant U as 휴대폰 (preview/diagnose)
   participant F as Edge Function ai-diagnose
   participant D as Supabase DB
-  participant O as OpenRouter (무료 모델)
+  participant O as Google Gemini (먼저) / OpenRouter (예비)
   U->>U: 사진 확인 (기기 안 MobileNet) — 엉뚱한 사진이면 여기서 멈춤
   U->>F: 사진·증상·물건 (사용자 토큰)
   F->>D: ai_quota_take() — 동의 확인 + 하루 횟수
@@ -27,8 +27,8 @@ sequenceDiagram
 |---|---|
 | **Edge Function을 거쳐서** 부름 | 시험판은 GitHub Pages(정적)라 브라우저에 키를 넣으면 누구나 훔쳐 쓸 수 있음. 키는 Supabase 비밀 값에만 둠 |
 | **OpenRouter 무료 모델** | 희철 결정(12-21): 먼저 무료로 연결해 보기. 크레딧 없이 하루 50번, 10크레딧 이상 충전하면 하루 1,000번 |
-| **Google Gemini 먼저** (12-22) | OpenRouter 무료 모델이 몇 시간째 혼잡(429/503)이라, 희철이 Google AI Studio 키를 비밀 값 `GEMINI_API_KEY`에 넣음. 함수가 `gemini-3.1-flash-lite` → `gemini-3.5-flash` → `gemini-2.5-flash` 순서로 Gemini API(`generateContent`, 사진은 `inline_data`)를 먼저 부르고, 모두 실패하면 아래 OpenRouter 모델로 넘어감. 바꾸려면 비밀 값 `GEMINI_MODELS`. 키를 지우면 OpenRouter만 씀 |
-| 모델 5개 차례로 (OpenRouter, 예비) | `google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `openrouter/free` (모두 사진 입력 가능, 무료). 서버가 하나씩 시도하고, 모두 실패하면 모델별 실패 이유를 `detail`에 담아 돌려줘요. 지시문은 user 메시지 맨 앞에 넣어요(Gemma는 system 역할을 받지 않음). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
+| **Google Gemini 먼저** (12-22) | OpenRouter 무료 모델이 몇 시간째 혼잡(429/503)이라, 희철이 Google AI Studio 키를 비밀 값 `GEMINI_API_KEY`에 넣음. 함수가 `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` → `gemini-2.5-flash` → `gemini-2.5-flash-lite` 순서로 Gemini API(`generateContent`, 사진은 `inline_data`)를 먼저 부르고, 모두 실패하면 아래 OpenRouter 모델로 넘어감. 바꾸려면 비밀 값 `GEMINI_MODELS`. `GEMINI_API_KEY`와 `OPENROUTER_API_KEY` 중 하나만 있어도 동작(둘 다 없으면 no_key) |
+| 모델 5개 차례로 (OpenRouter, 예비) | (예비) `google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `openrouter/free` (모두 사진 입력 가능, 무료). 서버가 하나씩 시도하고, 모두 실패하면 모델별 실패 이유를 `detail`에 담아 돌려줘요. 지시문은 user 메시지 맨 앞에 넣어요(Gemma는 system 역할을 받지 않음). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
 | OpenRouter 계정 설정 | Privacy에서 무료 모델 허용 + **ZDR(데이터 무보관) 전용 끄기**가 필요해요. 켜져 있으면 404 "ZDR violation"으로 모든 무료 모델이 걸러져요 |
 | 무료 모델 혼잡 | 무료 모델은 여럿이 나눠 써서 429(upstream rate-limited)가 자주 나요. 자기 Google AI Studio 키를 OpenRouter BYOK에 넣으면 자기 한도로 쓸 수 있어요 |
 | 하루 횟수 제한 | 한 사람 5번, 전체 40번 (무료 한도 50번 안쪽). DB 함수 `ai_quota_take()` 숫자만 바꾸면 됨 |
@@ -73,7 +73,7 @@ sequenceDiagram
   "priceGuess": null,          // 무료 모델의 가격 추정은 받지 않음 (항상 null)
   "label": { "maker": "쿠쿠전자", "tel": "1588-8899", "kcNumber": null }, // 라벨에서 읽은 것만, 없으면 null
   "mode": "ai",
-  "model": "google/gemma-4-31b-it:free",
+  "model": "google/gemini-3.1-flash-lite",
   "promptVersion": "or-v1"
 }
 ```
@@ -86,10 +86,10 @@ sequenceDiagram
 | 401 | `no_user` | 로그인 토큰 없음·무효 | 〃 |
 | 403 | `no_consent` | AI 분석 동의가 없거나 철회됨 | 〃 |
 | 429 | `user_limit` / `global_limit` | 하루 5번 / 전체 하루 40번 넘음 | 오늘 AI 분석을 다 쓰셨어요 / 모두 찼어요 |
-| 429 | `busy` | 무료 모델 혼잡·한도 | AI가 지금 답하지 못해서… |
-| 502 | `upstream` (+ `upstreamStatus`, `detail`) | OpenRouter 오류 (예: 401 키 오류) | 〃 |
+| 429 | `busy` | 무료 등급 한도·혼잡 (마지막 모델이 429) | AI가 지금 답하지 못해서… |
+| 502 | `upstream` (+ `upstreamStatus`, `detail`) | Gemini·OpenRouter 오류 (예: 400 키 오류, 404 없는 모델). `detail`에 모델마다 이유 | 〃 |
 | 502 | `timeout` / `bad_answer` | 40초 안에 답 없음 / JSON이 아닌 답 | 〃 |
-| 503 | `no_key` | 서버에 OPENROUTER_API_KEY 없음 | 〃 |
+| 503 | `no_key` | 서버에 GEMINI_API_KEY도 OPENROUTER_API_KEY도 없음 | 〃 |
 
 ### 2-2. Gemini 무료 등급 조건 (공개 서비스에 걸리는 것, 12-22 확인)
 
@@ -113,6 +113,10 @@ sequenceDiagram
 
 ## 4. 처음 설정 (희철이 할 일)
 
+**Gemini (12-22부터 1순위, 완료)**: aistudio.google.com → **Get API key** → 키 만들기(채팅에 붙여 넣지 말 것) → Supabase `gochiljido` → **Edge Functions** → **Secrets** → Name `GEMINI_API_KEY` → **Save**. 무료 한도는 aistudio.google.com/rate-limit 에서 봐요. 이 키만 있어도 돼요.
+
+**OpenRouter (예비, 아래는 12-21 설정 기록)**: 키를 지우면 Gemini만 써요.
+
 1. **OpenRouter 키 만들기**: openrouter.ai 로그인 → 오른쪽 위 메뉴 **Keys** → **Create Key** → 이름 `gochiljido`, Credit limit은 `0`(무료 모델만) → 만든 키를 복사(채팅에 붙여 넣지 말 것).
 2. **무료 모델 허용**: openrouter.ai/settings/privacy 에서 무료 모델(free endpoints)이 입력을 학습에 쓸 수 있는 제공사도 허용하는 설정을 켜기. 꺼져 있으면 무료 모델을 못 찾는다는 오류가 나고 화면은 기본 진단으로 넘어감.
 3. **Supabase에 비밀 값 넣기**: supabase.com → 프로젝트 `gochiljido` → 왼쪽 **Edge Functions** → **Secrets** → **Add new secret** → Name `OPENROUTER_API_KEY`, Value에 1번 키 → **Save**.
@@ -120,8 +124,10 @@ sequenceDiagram
 
 ## 5. 비용
 
-- 무료 모델(`:free`)은 **0원**. 대신 OpenRouter 계정 전체가 하루 50번(충전 안 했을 때), 느리거나 혼잡하면 실패할 수 있음 → 그때는 기본 진단.
-- 유료 모델로 바꾸면 (예: Claude) 사진 1장 진단에 대략 수십 원. 그때는 OpenRouter 키의 Credit limit을 정해 두기.
+- Gemini 무료 등급은 **0원**. 프로젝트 전체 하루 한도가 있어서, 넘으면 429 → 예비 OpenRouter → 그래도 안 되면 기본 진단.
+- Gemini 유료 등급으로 바꾸면 사진 1장 진단에 대략 1원 안팎(flash-lite 기준). Google AI Studio에서 결제를 켜면 같은 키로 바로 유료가 되고, 유료 등급은 입력을 학습에 쓰지 않아요.
+- OpenRouter 무료 모델(`:free`)도 **0원**. 대신 OpenRouter 계정 전체가 하루 50번(충전 안 했을 때), 느리거나 혼잡하면 실패할 수 있음 → 그때는 기본 진단.
+- 정식 앱(`app/`)도 12-22부터 같은 Gemini API를 써요(환경변수 `GEMINI_API_KEY`, 모델 `GEMINI_MODEL`).
 
 ## 6. 시험 (TC-AI)
 
@@ -144,4 +150,4 @@ sequenceDiagram
 - `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v1`)
 - `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙에서 필요한 것만 뽑은 파일 (`build.sh` → `gen.mjs`로 생성, 직접 고치지 않음)
 - `supabase/migrations/20261221_ai_analysis.sql` — 동의 목적 추가, `ai_usage`, `ai_quota_take()`
-- `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html` (v3)
+- `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html` (v5)

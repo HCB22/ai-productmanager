@@ -1,5 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { faultById, faultsForItem, itemById, type FaultType } from "../data/faults";
 import { fallbackRoute, type RepairRoute } from "../data/repair-links";
@@ -9,7 +7,9 @@ import { askRoute, demoDiagnose } from "./demo";
 export { askRoute, demoDiagnose };
 
 export const PROMPT_VERSION = "v4";
-export const MODEL = "claude-opus-5-5";
+// Google Gemini API (시험판 Edge Function ai-diagnose와 같은 회사·같은 키). 바꾸려면 환경변수 GEMINI_MODEL
+export const MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export interface Candidate {
   faultId: string;
@@ -46,6 +46,9 @@ const ResultSchema = z.object({
   label: z.object({ maker: z.string().nullable(), tel: z.string().nullable(), kcNumber: z.string().nullable() }).nullable(),
 });
 
+// Gemini에 답 모양을 알려 줌 ($schema 줄은 빼고 보냄)
+const { $schema: _s, ...SCHEMA } = z.toJSONSchema(ResultSchema) as Record<string, unknown>;
+
 const SYSTEM = `당신은 혼자 사는 어르신도 이해할 수 있게 고장 난 물건의 원인을 추정하는 수리 상담 도우미입니다.
 - 사진, 또는 동영상에서 뽑은 장면들과 소리 스펙트로그램·소리 수치, 그리고 증상 설명을 봅니다.
 - 소리 스펙트로그램은 가로가 시간, 세로가 소리 높이(아래가 낮은 소리, 위가 8kHz), 밝을수록 큰 소리입니다. 일정한 간격의 세로 줄무늬는 덜컹거림·두드림, 가로로 긴 밝은 줄은 윙·끼익 같은 지속음입니다.
@@ -75,17 +78,18 @@ export async function diagnose(input: {
   if (!item) throw new Error("unknown item");
   const faults = faultsForItem(item.id);
 
-  if (!process.env.ANTHROPIC_API_KEY || input.media.length === 0) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || input.media.length === 0) {
     return demoDiagnose(faults, input.symptom, input.audioSummary);
   }
 
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  // Gemini 형식: 글은 text, 사진은 inline_data. 지시문은 systemInstruction
+  const parts: Array<{ text: string } | { inline_data: { mime_type: string; data: string } }> = [];
   for (const m of input.media) {
-    content.push({ type: "text", text: m.label });
-    content.push({ type: "image", source: { type: "base64", media_type: m.type, data: m.data } });
+    parts.push({ text: m.label });
+    parts.push({ inline_data: { mime_type: m.type, data: m.data } });
   }
-  content.push({
-    type: "text",
+  parts.push({
     text: [
       `물건: ${item.name}`,
       input.productName ? `제품 이름·모델명(사용자 입력): ${input.productName}` : "",
@@ -95,19 +99,29 @@ export async function diagnose(input: {
     ].filter(Boolean).join("\n"),
   });
 
-  const client = new Anthropic();
-  const res = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 6000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(ResultSchema) },
-    system: SYSTEM,
-    messages: [{ role: "user", content }],
+  const r = await fetch(`${GEMINI_URL}/${MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 2000,
+        responseMimeType: "application/json",
+        responseJsonSchema: SCHEMA,
+      },
+    }),
+    signal: AbortSignal.timeout(40_000),
   });
-
-  const out = res.parsed_output;
-  if (res.stop_reason === "refusal" || !out) {
+  if (!r.ok) throw new Error(`gemini ${r.status}`); // route.ts가 500 → 화면 "잠시 후 다시 시도해 주세요"
+  const body = await r.json();
+  const text = (body?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+  let parsed: unknown = null;
+  try { parsed = JSON.parse(text); } catch { parsed = null; }
+  const res = ResultSchema.safeParse(parsed);
+  const out = res.success ? res.data : null;
+  if (!out) { // 안전 차단·형식 오류 → 모르겠음으로
     return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "ai" };
   }
   const valid = new Set(faults.map((f) => f.id));

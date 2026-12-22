@@ -1,5 +1,5 @@
 // 브라우저에서 동영상을 AI가 볼 수 있는 형태로 바꿉니다.
-// Claude API는 동영상·오디오를 직접 받지 않으므로: 장면 4컷(JPEG) + 소리 스펙트로그램(PNG) + 소리 수치(텍스트)
+// 동영상 원본은 무겁고 개인정보가 담기기 쉬워서, AI에는 이것만 보냄: 장면 4컷(JPEG) + 소리 스펙트로그램(PNG) + 소리 수치(텍스트)
 
 export interface MediaImage {
   data: string; // base64 (data: 접두어 없음)
