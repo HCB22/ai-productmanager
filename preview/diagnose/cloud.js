@@ -117,7 +117,7 @@
     try { localStorage.setItem(NKEY, s.uid + ":" + nickname); } catch (_) {}
   }
   // AI 사진 분석 동의(국외 이전 동의)도 서버 consents 표에 남겨요. Edge Function은 이 동의가 살아 있을 때만 AI를 불러요.
-  const AKEY = "fot-ai-db", AI_V = "v1";  // ui.js AI_VERSION과 같게
+  const AKEY = "fot-ai-db", AI_V = "v2";  // ui.js AI_VERSION과 같게
   async function ensureAiConsent(s) {
     if (localStorage.getItem(AKEY) === s.uid + ":" + AI_V) return;
     await call("/rest/v1/consents?on_conflict=user_id,purpose,version", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },

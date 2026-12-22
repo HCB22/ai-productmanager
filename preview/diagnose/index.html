@@ -1157,7 +1157,7 @@ const loadConsent = () => { try { const c = JSON.parse(localStorage.getItem(CONS
 const keepConsent = (save) => { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, save, at: new Date().toISOString() })); } catch (_) {} };
 const cloudOn = () => !!CLOUD && loadConsent()?.save === true;  // 서버 기록은 동의한 기기에서만
 // AI 사진 분석 동의 (국외 이전 동의, 기록 저장 동의와 따로). 처음 사진으로 진단할 때 한 번 여쭤봐요.
-const AI_KEY = "fot-ai", AI_VERSION = "v1";  // cloud.js AI_V와 같게
+const AI_KEY = "fot-ai", AI_VERSION = "v2";  // cloud.js AI_V와 같게
 const loadAi = () => { try { const c = JSON.parse(localStorage.getItem(AI_KEY) || "null"); return c && c.v === AI_VERSION ? c : null; } catch (_) { return null; } };
 const keepAi = (on) => { try { localStorage.setItem(AI_KEY, JSON.stringify({ v: AI_VERSION, on, at: new Date().toISOString() })); } catch (_) {} };
 const aiReady = () => !!CLOUD && (window.FOT_CONFIG || {}).AI_ENABLED !== false;
@@ -1423,11 +1423,11 @@ function aiAskView() {
   const c = loadAi();
   return `<section class="section consent"><h1>사진을 AI로 살펴볼까요?</h1>
     <p>AI가 사진을 보면 고장 원인을 더 잘 짐작할 수 있어요. 보내기 전에 알려 드려요.</p>
+    <p class="warn"><b>꼭 알아 두세요.</b> 무료 AI라서 보낸 사진과 글이 <b>AI 회사의 AI 학습(훈련)에 쓰일 수 있고</b>, 회사에 따라 <b>다른 사람에게 공개될 수도 있어요.</b> 고칠지도는 이것을 막을 수 없어요. 그러니 얼굴, 집 주소, 이름, 서류가 사진에 나오지 않게 물건만 찍어 주세요.</p>
     <ul class="list">
       <li><b>보내는 것:</b> 찍은 사진(동영상이면 장면 몇 장과 소리 그림), 고른 증상, 물건 종류, 적어 주신 제품 이름. 이름·전화번호·위치는 보내지 않아요.</li>
       <li><b>받는 곳:</b> OpenRouter(미국)를 거쳐 무료 AI 모델(Google Gemma 또는 NVIDIA Nemotron, 미국)로 진단할 때마다 암호화해서 보내요.</li>
-      <li><b>무료 AI라서</b> AI 회사가 서비스를 좋게 만드는 데 사진과 글을 기록하고 쓸 수 있어요. 고칠지도는 사진을 저장하지 않아요.</li>
-      <li><b>얼굴, 집 주소, 이름이 사진에 나오지 않게</b> 물건만 찍어 주세요.</li>
+      <li><b>고칠지도는</b> 사진을 저장하지 않아요. AI 회사 쪽 기록은 그 회사 방침을 따라요.</li>
       <li>하루 5번까지 쓸 수 있어요. 횟수를 세려고 이 기기에 익명 번호를 만들어요(이름·전화번호 없음).</li>
       <li>동의하지 않아도 진단은 이 휴대폰 안에서 기본 방식으로 똑같이 쓸 수 있어요. 처음 화면에서 언제든 끌 수 있어요.</li>
     </ul>
