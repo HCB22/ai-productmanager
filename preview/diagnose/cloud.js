@@ -22,7 +22,9 @@
         headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opt.headers || {}) },
       });
       const text = await r.text();
-      const body = text ? JSON.parse(text) : null;
+      // 장애 때는 JSON이 아닌 오류 페이지가 올 수 있어요. 그래도 상태 코드는 그대로 알려 줘요.
+      let body = null;
+      try { body = text ? JSON.parse(text) : null; } catch (e) { if (r.ok) throw e; }
       if (!r.ok) { const e = new Error((body && (body.msg || body.message || body.error)) || `HTTP ${r.status}`); e.status = r.status; e.code = body && body.error; throw e; }
       return body;
     } finally { clearTimeout(t); }
