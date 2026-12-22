@@ -27,7 +27,9 @@ sequenceDiagram
 |---|---|
 | **Edge Function을 거쳐서** 부름 | 시험판은 GitHub Pages(정적)라 브라우저에 키를 넣으면 누구나 훔쳐 쓸 수 있음. 키는 Supabase 비밀 값에만 둠 |
 | **OpenRouter 무료 모델** | 희철 결정(12-21): 먼저 무료로 연결해 보기. 크레딧 없이 하루 50번, 10크레딧 이상 충전하면 하루 1,000번 |
-| 모델 2개 순서대로 | `google/gemma-4-31b-it:free` → 막히면 `nvidia/nemotron-3.5-super-vl:free` (둘 다 사진 입력 가능, 무료). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
+| 모델 3개 차례로 | `google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free` → `nvidia/nemotron-3.5-super-vl:free` (모두 사진 입력 가능, 무료). 서버가 하나씩 시도하고, 모두 실패하면 모델별 실패 이유를 `detail`에 담아 돌려줘요. 지시문은 user 메시지 맨 앞에 넣어요(Gemma는 system 역할을 받지 않음). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
+| OpenRouter 계정 설정 | Privacy에서 무료 모델 허용 + **ZDR(데이터 무보관) 전용 끄기**가 필요해요. 켜져 있으면 404 "ZDR violation"으로 모든 무료 모델이 걸러져요 |
+| 무료 모델 혼잡 | 무료 모델은 여럿이 나눠 써서 429(upstream rate-limited)가 자주 나요. 자기 Google AI Studio 키를 OpenRouter BYOK에 넣으면 자기 한도로 쓸 수 있어요 |
 | 하루 횟수 제한 | 한 사람 5번, 전체 40번 (무료 한도 50번 안쪽). DB 함수 `ai_quota_take()` 숫자만 바꾸면 됨 |
 | 새 제품 가격 추정은 안 받음 | 무료 모델의 가격 추정은 믿기 어려움 → 화면은 표의 가격 범위 사용 (기존 규칙: 모를 때 값을 지어내지 않음) |
 | 기기 안 사진 확인은 그대로 | 음식·동물·풍경 사진은 AI에 보내기 전에 걸러서 횟수와 개인정보를 아낌 |
