@@ -32,6 +32,62 @@ sequenceDiagram
 | 새 제품 가격 추정은 안 받음 | 무료 모델의 가격 추정은 믿기 어려움 → 화면은 표의 가격 범위 사용 (기존 규칙: 모를 때 값을 지어내지 않음) |
 | 기기 안 사진 확인은 그대로 | 음식·동물·풍경 사진은 AI에 보내기 전에 걸러서 횟수와 개인정보를 아낌 |
 
+## 2-1. API 명세 (요청·응답 JSON)
+
+`POST https://mxyagiomvtgwhjmnpfuq.supabase.co/functions/v1/ai-diagnose`
+
+| 헤더 | 값 |
+|---|---|
+| `Authorization` | `Bearer <익명 로그인 access token>` (Supabase가 먼저 검증, 없으면 401) |
+| `apikey` | 공개용 publishable 키 (config.js) |
+| `Content-Type` | `application/json` |
+
+**요청**
+
+```json
+{
+  "itemId": "kettle",                 // 필수. app/src/data/faults.ts의 물건 id
+  "symptom": "전원이 안 켜져요",        // 선택. 300자까지. 이메일·전화번호는 서버가 가린 뒤 AI로 보냄
+  "productName": "쿠쿠 CK-E101",       // 선택. 80자까지. 같은 규칙으로 가림
+  "audioSummary": "1.2kHz 지속음 ...", // 선택. 동영상일 때 소리 수치 400자까지
+  "media": [                           // 필수. 1~6장, base64 합계 8,000,000자까지
+    { "data": "<base64>", "type": "image/jpeg", "label": "사진" }  // type: image/jpeg | image/png
+  ]
+}
+```
+
+보내지 않는 것: 이름·전화번호·위치·익명 번호·닉네임·진단 기록. 사진은 휴대폰에서 긴 변 1024px로 다시 그려서 보내므로 사진 속 촬영 위치(EXIF GPS)도 빠짐.
+
+**성공 응답 (200)**
+
+```json
+{
+  "candidates": [ { "faultId": "kettle-switch", "likelihood": "high", "reason": "쉬운 말 한 문장" } ], // 최대 3개, 이 물건의 고장 목록 안에서만
+  "unsure": false,             // true면 candidates는 [] → 화면은 수리비·새 제품 값을 보여 주지 않음
+  "route": "service_center",   // service_center | local_shop | diy (위험 고장이면 diy가 서비스센터로 바뀜)
+  "observation": "흰 전기포트가 보여요.",
+  "productGuess": "쿠쿠 전기포트", // 모르면 null
+  "priceGuess": null,          // 무료 모델의 가격 추정은 받지 않음 (항상 null)
+  "label": { "maker": "쿠쿠전자", "tel": "1588-8899", "kcNumber": null }, // 라벨에서 읽은 것만, 없으면 null
+  "mode": "ai",
+  "model": "google/gemma-4-31b-it:free",
+  "promptVersion": "or-v1"
+}
+```
+
+**오류 응답** — 모두 `{ "error": "<코드>" }` 모양. 화면은 어떤 오류든 기본 진단(규칙)으로 넘어가고 한 줄 안내를 보여 줌.
+
+| HTTP | error | 뜻 | 화면 안내 |
+|---|---|---|---|
+| 400 | `bad_request` | 물건 id가 없거나 사진이 없거나 너무 큼 | AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요 |
+| 401 | `no_user` | 로그인 토큰 없음·무효 | 〃 |
+| 403 | `no_consent` | AI 분석 동의가 없거나 철회됨 | 〃 |
+| 429 | `user_limit` / `global_limit` | 하루 5번 / 전체 하루 40번 넘음 | 오늘 AI 분석을 다 쓰셨어요 / 모두 찼어요 |
+| 429 | `busy` | 무료 모델 혼잡·한도 | AI가 지금 답하지 못해서… |
+| 502 | `upstream` (+ `upstreamStatus`, `detail`) | OpenRouter 오류 (예: 401 키 오류) | 〃 |
+| 502 | `timeout` / `bad_answer` | 40초 안에 답 없음 / JSON이 아닌 답 | 〃 |
+| 503 | `no_key` | 서버에 OPENROUTER_API_KEY 없음 | 〃 |
+
 ## 3. 개인정보 (국외 이전)
 
 - 동의 화면: 처음 사진으로 진단할 때 한 번 "사진을 AI로 살펴볼까요?" — 보내는 것, 받는 곳(OpenRouter·Google·NVIDIA, 미국), 무료 모델이라 제공사가 기록·학습에 쓸 수 있음, 얼굴·주소 찍지 않기, 하루 5번, 거부해도 진단 가능.
@@ -64,7 +120,8 @@ sequenceDiagram
 | TC-AI-06 | 동의 없이 함수 직접 호출 | 403 `no_consent` | 함수·DB 로컬 ✅ |
 | TC-AI-07 | 목록에 없는 원인, 위험 고장인데 diy | 버림 / 서비스센터로 바꿈 | 함수 로컬 ✅ |
 | TC-AI-08 | "AI 없이"를 고름 | AI로 보내지 않음, 기본 진단 | — |
-| TC-AI-09 | 실제 OpenRouter로 사진 진단 | 30초 안에 결과 | 키 등록 후 휴대폰에서 |
+| TC-AI-09 | 증상에 전화번호·이메일을 적음 | AI로 가는 글에서 "[전화번호 가림]" "[이메일 가림]"으로 바뀜 | 함수 로컬 ✅ |
+| TC-AI-10 | 실제 OpenRouter로 사진 진단 | 30초 안에 결과 | 12-22 시험: 키는 있으나 OpenRouter 401(키 오류) → 기본 진단으로 넘어감 확인. 키 다시 넣은 뒤 재시험 |
 
 ## 7. 파일
 
