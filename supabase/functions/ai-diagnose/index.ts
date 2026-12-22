@@ -10,6 +10,8 @@ import { askRoute, cleanKc, cleanTel, fallbackRoute, faultById, faultsForItem, i
 
 export const PROMPT_VERSION = "or-v1";
 // 무료 비전 모델: 앞의 것이 막히면(혼잡·한도) 다음 것을 차례로 시도해요. 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적으세요.
+// Google Gemini 무료 등급(비밀 값 GEMINI_API_KEY가 있으면 먼저 시도). 바꾸려면 비밀 값 GEMINI_MODELS에 쉼표로 적기
+const DEFAULT_GEMINI = ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
 const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "openrouter/free"];
 const TIMEOUT_MS = 40_000;
 const MAX_IMAGES = 6;
@@ -131,14 +133,42 @@ async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: s
       `\n고장 유형 목록:\n${faults}`,
     ].filter(Boolean).join("\n"),
   });
-  const envModels = (Deno.env.get("AI_MODELS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const list = envModels.length ? envModels : DEFAULT_MODELS;
+  const envList = (name: string) => (Deno.env.get(name) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const list = envList("AI_MODELS").length ? envList("AI_MODELS") : DEFAULT_MODELS;
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  const geminiList = geminiKey ? (envList("GEMINI_MODELS").length ? envList("GEMINI_MODELS") : DEFAULT_GEMINI) : [];
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  // 모델을 하나씩 차례로 시도: 앞 모델이 막히면 다음 모델로, 실패 이유는 모델마다 모아서 알려 줌
+  // 모델을 하나씩 차례로 시도: Gemini(희철님 키, 무료 등급) → OpenRouter 무료 모델. 실패 이유는 모델마다 모아서 알려 줌
   const fails: string[] = [];
   let lastStatus = 0;
   try {
+    if (geminiList.length) {
+      // Gemini API 형식: 글은 text, 사진은 inline_data
+      const parts = content.map((c) => {
+        const x = c as { type: string; text?: string; image_url?: { url: string } };
+        if (x.type === "text") return { text: x.text };
+        const m = /^data:([^;]+);base64,(.*)$/.exec(x.image_url?.url ?? "");
+        return { inline_data: { mime_type: m?.[1] ?? "image/jpeg", data: m?.[2] ?? "" } };
+      });
+      for (const model of geminiList) {
+        const r = await fetch(`${Deno.env.get("GEMINI_URL") ?? "https://generativelanguage.googleapis.com/v1beta/models"}/${model}:generateContent`, {
+          method: "POST",
+          signal: ctrl.signal,
+          headers: { "x-goog-api-key": geminiKey!, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 1500, responseMimeType: "application/json" },
+          }),
+        });
+        const body = await r.json().catch(() => null);
+        const text = (body?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+        if (r.ok && text) return { text, model: `google/${model}` };
+        lastStatus = r.status;
+        fails.push(`${model}: ${[r.status, body?.error?.status, body?.error?.message, body?.candidates?.[0]?.finishReason, body?.promptFeedback?.blockReason].filter(Boolean).map(String).join(" | ").slice(0, 280)}`);
+        if (r.status === 400 && /API key/i.test(body?.error?.message ?? "")) break; // 키가 틀리면 다른 Gemini 모델도 똑같음
+      }
+    }
     for (const model of list) {
       const r = await fetch(Deno.env.get("OPENROUTER_URL") ?? "https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",

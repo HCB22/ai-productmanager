@@ -24,13 +24,13 @@
 <body>
 <main>
   <h1>개인정보 처리방침</h1>
-  <p class="meta">고칠지도 시험판 · 버전 v4 · 시행일 2026년 12월 22일 (v3에서 바뀐 점: 무료 AI에 보낸 사진과 글이 AI 학습에 쓰이거나 공개될 수 있다는 점을 더 분명히 적고, AI 분석 동의를 다시 받아요. v3: "AI 사진 분석"과 국외 이전 안내 추가)</p>
+  <p class="meta">고칠지도 시험판 · 버전 v5 · 시행일 2026년 12월 22일 (v4에서 바뀐 점: AI 사진을 받는 곳에 Google Gemini API를 더하고(먼저 써요), Google 직원이 내용을 볼 수 있다는 점을 적고, AI 분석 동의를 다시 받아요. v4: 무료 AI에 보낸 사진과 글이 AI 학습에 쓰이거나 공개될 수 있다는 점을 더 분명히 적고, AI 분석 동의를 다시 받아요. v3: "AI 사진 분석"과 국외 이전 안내 추가)</p>
 
   <div class="box">
     <strong>한눈에 보기</strong>
     <ul>
       <li>이름, 전화번호, 주소, 이메일은 <strong>받지 않아요.</strong></li>
-      <li>사진과 동영상은 기본으로 <strong>휴대폰 안에서만</strong> 살펴봐요. <strong>"AI 사진 분석"에 따로 동의한 경우에만</strong> 진단할 때 AI(미국)로 보내고, 고칠지도는 사진을 저장하지 않아요. 무료 AI라서 <strong>보낸 사진과 글이 AI 회사의 AI 학습에 쓰이거나 공개될 수 있어요.</strong></li>
+      <li>사진과 동영상은 기본으로 <strong>휴대폰 안에서만</strong> 살펴봐요. <strong>"AI 사진 분석"에 따로 동의한 경우에만</strong> 진단할 때 AI(Google 등, 미국)로 보내고, 고칠지도는 사진을 저장하지 않아요. 무료 AI라서 <strong>보낸 사진과 글이 AI 회사의 AI 학습에 쓰이거나 공개될 수 있어요.</strong></li>
       <li>동의하신 경우에만 진단 결과를 서버에 <strong>1년</strong> 보관해요. "기록 지우기"를 누르면 바로 지워져요.</li>
       <li>동의하지 않아도 진단은 똑같이 쓸 수 있어요.</li>
     </ul>
@@ -82,10 +82,10 @@
 <table>
 <tr><th>항목</th><th>내용</th></tr>
 <tr><td>이전되는 정보</td><td>찍은 사진(동영상이면 장면 몇 장과 소리 그림), 라벨 사진, 고른 증상, 물건 종류, 적은 제품 이름. 이름·전화번호·위치·익명 번호는 보내지 않아요.</td></tr>
-<tr><td>이전받는 곳과 나라</td><td>① OpenRouter, Inc. (미국) — 여러 AI 모델로 연결해 주는 중계 서비스 (<a href="https://openrouter.ai/privacy">개인정보 처리방침</a>)<br>② 무료 AI 모델 제공사: Google LLC (Gemma 모델, 미국) 또는 NVIDIA Corporation (Nemotron 모델, 미국). 첫 번째가 바쁘면 두 번째로 넘어가요.</td></tr>
+<tr><td>이전받는 곳과 나라</td><td>① 먼저: Google LLC (미국) — Gemini API 무료 등급 (<a href="https://ai.google.dev/gemini-api/terms">Gemini API 약관</a>, <a href="https://policies.google.com/privacy">Google 개인정보처리방침</a>)<br>② Google이 바쁘거나 막히면: OpenRouter, Inc. (미국) — 여러 AI 모델로 연결해 주는 중계 서비스 (<a href="https://openrouter.ai/privacy">개인정보 처리방침</a>)를 거쳐 무료 AI 모델 제공사 Google LLC (Gemma 모델, 미국) 또는 NVIDIA Corporation (Nemotron 모델, 미국). 앞의 것이 바쁘면 다음으로 넘어가요.</td></tr>
 <tr><td>언제, 어떻게</td><td>진단하기를 누를 때마다 암호화된 인터넷 연결(HTTPS)로 보내요. 고칠지도 서버(Supabase Edge Function)를 거쳐 가요.</td></tr>
 <tr><td>목적</td><td>사진과 증상으로 고장 원인 짐작하기</td></tr>
-<tr><td>보관과 AI 학습</td><td>고칠지도는 사진을 저장하지 않아요(분석이 끝나면 버려요). 다만 <strong>무료 모델이라 AI 제공사가 보낸 사진과 글을 기록하고, 자기 AI의 학습(훈련)에 쓸 수 있어요. 제공사에 따라 내용이 공개될 수도 있어요.</strong> 고칠지도는 이것을 막거나 지울 수 없어요. 그래서 얼굴, 집 주소, 이름, 서류가 나오지 않게 물건만 찍어 주세요.</td></tr>
+<tr><td>보관과 AI 학습</td><td>고칠지도는 사진을 저장하지 않아요(분석이 끝나면 버려요). 다만 <strong>무료 모델이라 AI 제공사가 보낸 사진과 글을 기록하고, 자기 AI의 학습(훈련)에 쓸 수 있어요. Google은 품질을 위해 직원(검토자)이 내용을 직접 읽거나 볼 수 있다고 밝히고 있어요. 제공사에 따라 내용이 공개될 수도 있어요.</strong> 고칠지도는 이것을 막거나 지울 수 없어요. 그래서 얼굴, 집 주소, 이름, 서류가 나오지 않게 물건만 찍어 주세요.</td></tr>
 <tr><td>거부와 철회</td><td>동의하지 않아도 되고, 첫 화면의 "AI 사진 분석" 설정에서 언제든 끌 수 있어요. 끄면 그때부터 보내지 않고, 서버의 동의 기록에 철회 시각을 남겨요. 이미 보낸 사진은 AI 제공사 정책을 따라요.</td></tr>
 </table>
 <p>AI 답은 그대로 쓰지 않아요. 고칠지도의 고장 목록에 있는 원인만 받고, 위험한 고장은 서비스센터로 안내하고, AI가 알아보지 못하면 수리비·새 제품 값을 보여 주지 않아요.</p>
