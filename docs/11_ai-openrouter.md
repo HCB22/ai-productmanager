@@ -86,10 +86,10 @@ sequenceDiagram
 | 401 | `no_user` | 로그인 토큰 없음·무효 | 〃 |
 | 403 | `no_consent` | AI 분석 동의가 없거나 철회됨 | 〃 |
 | 429 | `user_limit` / `global_limit` | 하루 5번 / 전체 하루 40번 넘음 | 오늘 AI 분석을 다 쓰셨어요 / 모두 찼어요 |
-| 429 | `busy` | 무료 등급 한도·혼잡 (마지막 모델이 429) | AI가 지금 답하지 못해서… |
-| 502 | `upstream` (+ `upstreamStatus`, `detail`) | Gemini·OpenRouter 오류 (예: 400 키 오류, 404 없는 모델). `detail`에 모델마다 이유 | 〃 |
-| 502 | `timeout` / `bad_answer` | 40초 안에 답 없음 / JSON이 아닌 답 | 〃 |
-| 503 | `no_key` | 서버에 GEMINI_API_KEY도 OPENROUTER_API_KEY도 없음 | 〃 |
+| 429 | `busy` | 무료 등급 한도·혼잡 (마지막 모델이 429) | AI가 지금 붐벼서 이번에는 기본 방식으로 살펴봤어요 |
+| 502 | `upstream` (+ `upstreamStatus`, `detail`) | Gemini·OpenRouter 오류 (예: 400 키 오류, 404 없는 모델). `detail`에 모델마다 이유 | AI가 지금 답하지 못해서… |
+| 502 | `timeout` / `bad_answer` | 40초 안에 답 없음 / JSON이 아닌 답 | AI 답이 너무 늦어서… / AI가 지금 답하지 못해서… |
+| 503 | `no_key` | 서버에 GEMINI_API_KEY도 OPENROUTER_API_KEY도 없음 | AI가 지금 답하지 못해서… |
 
 ### 2-2. Gemini 무료 등급 조건 (공개 서비스에 걸리는 것, 12-22 확인)
 

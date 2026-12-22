@@ -1162,7 +1162,7 @@ const S = { step: "home", category: "", itemId: "", otherName: "", brand: "other
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null };
+const fresh = { ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
 
 // 그 외 가전: 목록에 없는 제품. 이름을 직접 적고, 값·결론 없이 원인 짐작과 물어볼 곳만 알려 줘요.
 const isOther = () => S.itemId === OTHER_ITEM.id;
@@ -1189,7 +1189,7 @@ const AI_KEY = "fot-ai", AI_VERSION = "v3";  // cloud.js AI_V와 같게
 const loadAi = () => { try { const c = JSON.parse(localStorage.getItem(AI_KEY) || "null"); return c && c.v === AI_VERSION ? c : null; } catch (_) { return null; } };
 const keepAi = (on) => { try { localStorage.setItem(AI_KEY, JSON.stringify({ v: AI_VERSION, on, at: new Date().toISOString() })); } catch (_) {} };
 const aiReady = () => !!CLOUD && (window.FOT_CONFIG || {}).AI_ENABLED !== false;
-const AI_FAIL = { user_limit: "오늘 AI 분석을 다 쓰셨어요(하루 5번). 이번에는 기본 방식으로 살펴봤어요.", global_limit: "오늘 AI 분석이 모두 찼어요. 이번에는 기본 방식으로 살펴봤어요." };
+const AI_FAIL = { busy: "AI가 지금 붐벼서 이번에는 기본 방식으로 살펴봤어요. 잠시 후 다시 진단하면 AI로 볼 수 있어요.", timeout: "AI 답이 너무 늦어서 이번에는 기본 방식으로 살펴봤어요. 잠시 후 다시 진단하면 AI로 볼 수 있어요.", offline: "인터넷이 끊겨서 AI를 쓰지 못했어요. 이번에는 기본 방식으로 살펴봤어요.", skipped: "AI 답을 기다리지 않고 기본 방식으로 살펴봤어요.", user_limit: "오늘 AI 분석을 다 쓰셨어요(하루 5번). 이번에는 기본 방식으로 살펴봤어요.", global_limit: "오늘 AI 분석이 모두 찼어요. 이번에는 기본 방식으로 살펴봤어요." };
 // 닉네임: 화면 인사용 별명(로그인 수단 아님). 이 기기에 두고, 기록 저장에 동의했을 때만 서버에도 저장해요.
 const NICK_KEY = "fot-nick";
 const loadNick = () => { try { return localStorage.getItem(NICK_KEY) || ""; } catch (_) { return ""; } };
@@ -1213,8 +1213,8 @@ function histView() {
   return [...cloud, ...mine.filter((l) => l.itemId === OTHER_ITEM.id)].sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 function refreshCloud() {
-  if (!cloudOn()) { S.cloudOk = false; S.cloudHist = null; return; }
-  CLOUD.list().then((rows) => { S.cloudHist = rows.map(fromCloud); S.cloudOk = true; if (S.step === "home") render(); }, () => { S.cloudOk = false; if (S.step === "home") render(); });
+  if (!cloudOn()) { S.cloudOk = false; S.cloudFail = false; S.cloudHist = null; return; }
+  CLOUD.list().then((rows) => { S.cloudHist = rows.map(fromCloud); S.cloudOk = true; S.cloudFail = false; if (S.step === "home") render(); }, () => { S.cloudOk = false; S.cloudFail = true; if (S.step === "home") render(); });
 }
 
 function progress(k, title) {
@@ -1254,8 +1254,9 @@ function homeView() {
       <p>고장 난 물건을 사진으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
       <button class="btn btn-primary big" data-go="s1">${nick ? "진단 시작하기" : "비회원으로 시작하기"}</button>
       <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
+    ${S.clearFail ? `<p class="warn" role="alert">이 기기의 기록은 지웠지만 서버 기록은 아직 지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><button class="btn btn-secondary" data-go="clearHist">서버 기록 다시 지우기</button>` : S.cloudFail ? `<p class="warn" role="status">서버에 저장된 기록을 지금 불러오지 못했어요. 이 기기에 남은 기록만 보여 드려요.</p>` : ""}
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
-      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요. ‘그 외’ 가전 기록은 이 기기에만 남아요." : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
+      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요. ‘그 외’ 가전 기록은 이 기기에만 남아요." : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
     <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 사진 분석 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}</p>`;
 }
 
@@ -1434,6 +1435,7 @@ function resultView() {
       <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
       <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
+    <p class="warn" id="saveNote" role="status" ${S.saveFail ? "" : "hidden"}>이 진단을 서버에 저장하지 못했어요. 이 기기의 "지난 진단"에는 남아 있어요.</p>
     <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}">${x}</button>`).join("")}</div>
     ${S.voted ? `<p class="small">${S.voteFail ? "의견을 저장하지 못했어요. 잠시 후 다시 눌러 주세요." : "의견 고마워요! 바꾸려면 다른 쪽을 누르세요."}</p>` : ""}</div>
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
@@ -1464,20 +1466,43 @@ function unsureView() {
       <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
       ${ai && S.result.observation ? `<p>AI가 본 것: ${esc(S.result.observation)}</p>` : ""}
       <p>${ai ? "AI가 사진만으로는 원인을 짐작하지 못했어요. 고장 난 곳이 잘 보이게 다시 찍거나, 증상을 골라 다시 시도해 주세요." : photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
+      ${S.aiNote ? `<p>${esc(S.aiNote)}</p>` : ""}
       <p class="small">물건이나 고장을 알아보지 못해서 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p></section>
     <button class="btn btn-primary big" data-go="${photo ? "retake" : "retry"}">다시 시도</button>
     ${helpView()}
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
 }
 
-// 인터넷이 끊겼거나 사진 확인이 실패했을 때
+// 진단을 못 했을 때: 무엇 때문인지, 지금 할 수 있는 일이 무엇인지 나눠서 알려 줌
+const ERR = {
+  offline: "인터넷이 끊겨 있어요. 와이파이나 데이터가 켜져 있는지 확인한 뒤 다시 시도해 주세요.",
+  slow: "사진 확인이 너무 오래 걸려서 멈췄어요. 인터넷이 느릴 때 이럴 수 있어요.",
+  photo: "사진을 확인하는 기능을 불러오지 못했어요. 인터넷은 연결돼 있으니 잠시 후 다시 시도해 주세요.",
+  ai: "사진 확인과 AI가 모두 답하지 못했어요. 잠시 후 다시 시도해 주세요.",
+};
+const canSkipPhoto = () => !!S.symptom && S.symptom !== "잘 모르겠어요";
 function errorView() {
+  const back = S.errKind === "offline" && navigator.onLine !== false;
   return `<section class="verdict" role="alert">
-      <h1>잠시 후 다시 시도해 주세요</h1>
-      <p>인터넷이 잠깐 끊겼거나 사진 확인이 늦어지고 있어요. 적어 주신 내용은 그대로 있어요.</p></section>
+      <h1>${back ? "인터넷이 다시 연결됐어요" : "잠시 후 다시 시도해 주세요"}</h1>
+      <p>${back ? "아래 ‘다시 시도’를 눌러 주세요." : ERR[S.errKind] || ERR.photo}</p>
+      ${S.tries > 1 && !back ? `<p><b>${S.tries}번 해 봤지만 아직 안 돼요.</b> ${canSkipPhoto() ? "아래에서 증상만으로 먼저 볼 수 있어요." : "아래 버튼으로 바로 물어보셔도 돼요."}</p>` : ""}
+      <p class="small">고르신 물건, 사진, 증상은 그대로 있어요.</p></section>
     <button class="btn btn-primary big" id="run">다시 시도</button>
+    ${canSkipPhoto() ? `<button class="btn btn-secondary big" data-go="basic">${S.media ? "사진 확인 없이 증상만으로 보기" : "인터넷 없이 증상만으로 보기"}</button>` : ""}
     ${helpView()}
     <button class="btn btn-secondary big" data-go="s3">앞 화면으로 돌아가기</button>`;
+}
+// 인터넷이 끊기거나 다시 연결되면 오류 화면의 안내를 바로 바꿔요
+["online", "offline"].forEach((ev) => window.addEventListener(ev, () => { if (S.step === "error") { if (ev === "offline") S.errKind = "offline"; render(); } }));
+
+// 기다리는 화면: 8초가 넘으면 늦어진다고 알리고, 기다리지 않을 방법을 보여 줌
+function loadingView() {
+  const what = S.aiBusy ? "AI가 사진을 살펴보고 있어요… (30초쯤 걸릴 수 있어요)" : S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…";
+  return `<p class="spinner" role="status">${what}</p>
+    ${S.slow ? `<div class="section" role="status"><p>평소보다 늦어지고 있어요. 인터넷이 느리거나 ${S.aiBusy ? "AI가" : "서버가"} 붐빌 때 그래요.</p>
+      ${canSkipPhoto() ? `<button class="btn btn-secondary big" data-go="basic">기다리지 않고 증상만으로 보기</button>` : ""}
+      <button class="btn btn-secondary big" data-go="stop">그만두고 앞 화면으로</button></div>` : ""}`;
 }
 
 function nickView() {
@@ -1528,7 +1553,7 @@ function aiAskView() {
 
 function render() {
   main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "aiAsk" ? aiAskView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
-    : S.step === "loading" ? `<p class="spinner">${S.aiBusy ? "AI가 사진을 살펴보고 있어요… (30초쯤 걸릴 수 있어요)" : S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`
+    : S.step === "loading" ? loadingView()
     : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
 }
 
@@ -1610,33 +1635,60 @@ function aiResult(x) {
   return { candidates: x.unsure ? [] : candidates, unsure: !!x.unsure || !candidates.length, route: x.route, observation: x.observation || "", productGuess: x.productGuess || null, priceGuess: null, label: x.label || null, mode: "ai", model: typeof x.model === "string" ? x.model.slice(0, 60) : null };
 }
 
-async function runDiagnose(save) {
-  if (save && S.media && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
-  S.aiNote = "";
-  if (save) {
+// 진단 번호: 기다리는 동안 그만두거나 처음 화면으로 가면, 늦게 온 답이 화면을 바꾸지 않게 해요
+let runId = 0, slowTimer = 0;
+const SLOW_MS = 8000, PHOTO_MS = 30000, AI_MS = 60000;
+const stopRun = () => { runId++; clearTimeout(slowTimer); S.aiBusy = false; S.slow = false; };
+function within(p, ms) {
+  let t;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error("timeout"), { code: "timeout" })), ms); })]).finally(() => clearTimeout(t));
+}
+function waitScreen(patch) {
+  clearTimeout(slowTimer);
+  set({ step: "loading", slow: false, ...patch });
+  slowTimer = setTimeout(() => { if (S.step === "loading") set({ slow: true }); }, SLOW_MS);
+}
+
+// save: 새 진단(기록 남김) / basic: 사용자가 "증상만으로 보기"를 고름 (사진 확인·AI·인터넷 없이 규칙으로만)
+async function runDiagnose(save, basic) {
+  if (save && !basic && S.media && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
+  const waitedAi = S.aiBusy;  // AI 답을 기다리다가 "기다리지 않고 보기"를 눌렀는지
+  stopRun();
+  S.saveFail = false;
+  const my = runId, gone = () => my !== runId;
+  const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
+  const useAi = save && !basic && !!S.media && aiReady() && !!loadAi()?.on;
+  S.aiNote = basic && waitedAi ? AI_FAIL.skipped : basic && S.media ? "사진은 확인하지 않고 증상만으로 살펴봤어요." : "";
+  let photoSeen = true;  // 사진이 물건 사진인지 확인했는지
+  if (save && !basic) {
     rec?.stop();
-    set({ step: "loading" });
+    waitScreen({ aiBusy: false });
     const wait = new Promise((r) => setTimeout(r, 900));
-    let ok;
-    try {
-      if (navigator.onLine === false) throw new Error("offline");
-      ok = await photoLooksOk(S.media);
-    } catch (_) {
-      await wait;
-      return set({ step: "error", result: null });
-    }
+    let ok = true, kind = "";
+    if (navigator.onLine === false) kind = "offline";
+    else try { ok = await within(photoLooksOk(S.media), PHOTO_MS); }
+    catch (e) { kind = navigator.onLine === false ? "offline" : e?.message === "timeout" ? "slow" : "photo"; }
     await wait;
-    if (!ok) return set({ step: "result", result: { candidates: [], unsure: true, why: "photo" } });
+    if (gone()) return;
+    // 휴대폰 안 사진 확인만 실패했고 AI를 쓸 수 있으면, 사진은 AI가 직접 보니까 멈추지 않아요
+    if (kind && !(useAi && kind !== "offline")) return fail(kind);
+    photoSeen = !kind;
+    if (!ok) { stopRun(); return set({ step: "result", tries: 0, result: { candidates: [], unsure: true, why: "photo" } }); }
   }
   let result = null;
-  if (save && S.media && aiReady() && loadAi()?.on) {
-    set({ aiBusy: true });
-    try { result = aiResult(await CLOUD.aiDiagnose(aiPayload())); }
-    catch (e) { result = null; S.aiNote = AI_FAIL[e?.code] || "AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요."; }
-    S.aiBusy = false;
-    if (result && !result.candidates.length) return set({ step: "result", ai: null, result: { ...result, why: "ai" } });
-    if (!result && !S.aiNote) S.aiNote = "AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요.";
+  if (useAi) {
+    waitScreen({ aiBusy: true });
+    try { result = aiResult(await within(CLOUD.aiDiagnose(aiPayload()), AI_MS)); }
+    catch (e) { result = null; S.aiNote = AI_FAIL[navigator.onLine === false ? "offline" : e?.name === "AbortError" ? "timeout" : e?.code] || ""; }
+    if (gone()) return;
+    // 사진을 아무도 확인하지 못했으면 값을 지어내지 않아요
+    if (!result && !photoSeen) return fail(navigator.onLine === false ? "offline" : "ai");
+    stopRun();
+    if (result && !result.candidates.length) return set({ step: "result", ai: null, tries: 0, result: { ...result, why: "ai" } });
+    if (!result && !S.aiNote) S.aiNote = "AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요. 잠시 후 다시 진단하면 AI로 볼 수 있어요.";
   } else if (!save && S.ai) result = { ...S.ai, priceGuess: null, mode: "ai" };  // 지난 AI 진단 다시 보기
+  stopRun();
+  S.tries = 0;
   if (!result) result = demoDiagnose(S.itemId, S.symptom === "잘 모르겠어요" ? "" : S.symptom, S.media?.audioSummary);
   if (!result.candidates.length) return set({ step: "result", result: { ...result, why: "symptom" } });
   S.ai = result.mode === "ai" ? { candidates: result.candidates, route: result.route, observation: result.observation, productGuess: result.productGuess, label: result.label } : null;
@@ -1659,13 +1711,14 @@ async function runDiagnose(save) {
       const r = S.result, cost = faultById(r.candidates[0].faultId);
       const id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
       const faultIds = r.candidates.map((c) => c.faultId).slice(0, 5);
-      S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
+      S.saveFail = false;
+      const mine = S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
         repair_min: cost.repairMin, repair_max: cost.repairMax, fault_ids: faultIds, route: r.route,
         new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION }, loadNick())
         .then((saved) => {
           S.diagId = saved; h[0].id = saved; saveHist(h); refreshCloud();
           CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: r.mode === "ai" ? "ai" : "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
-        }, () => {});  // 실패해도 이 기기 기록은 남아요
+        }, () => { if (S.savePromise !== mine) return; S.saveFail = true; const n = document.getElementById("saveNote"); if (n) n.hidden = false; });  // 실패해도 이 기기 기록은 남아요
     }
   }
 }
@@ -1708,11 +1761,13 @@ main.addEventListener("click", (e) => {
     if (was && CLOUD) CLOUD.withdraw().catch(() => {});  // 익명 계정째 삭제 (실패하면 다음에 열 때 다시)
     set({ step: S.afterConsent || "s1" });
   }
+  else if (d.go === "basic") runDiagnose(true, true);
+  else if (d.go === "stop") { stopRun(); set({ step: "s3" }); }
   else if (d.go === "back") { rec?.stop(); if (S.step === "s1" && S.category) set({ category: "", itemId: "" }); else set({ step: BACK[S.step] ?? "home" }); }
   else if (d.go === "restart") { ttsStop(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
-  else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, refreshCloud); }
+  else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; S.clearFail = false; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, () => { S.clearFail = true; if (S.step === "home") render(); }); }
   else if (d.hist) { const x = histView()[+d.hist]; if (x) { Object.assign(S, fresh, x, { diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
   else if (d.cat) set({ category: d.cat, itemId: "", otherName: "", brand: "other", symptom: "" });
   else if (d.item) { set({ itemId: d.item }); if (isOther()) document.getElementById("otherName")?.focus(); }
@@ -1783,7 +1838,7 @@ function applyEasy(on) {
   try { localStorage.setItem("easy", on ? "1" : "0"); } catch (_) {}
 }
 easyBtn.onclick = () => applyEasy(root.className !== "easy");
-document.getElementById("brand").onclick = () => { ttsStop(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
+document.getElementById("brand").onclick = () => { ttsStop(); stopRun(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
 let easy = true;
 try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
 applyEasy(easy);
