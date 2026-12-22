@@ -439,3 +439,16 @@ begin
 end $$;
 revoke all on function public.ai_quota_take() from public, anon;
 grant execute on function public.ai_quota_take() to authenticated;
+
+-- ───────── 2026-12-22 익명 계정 자동 삭제 = 마지막 사용(로그인 연장 포함) 후 1년 ─────────
+create or replace function public.purge_expired_data()
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.diagnoses where created_at < now() - interval '1 year';
+  delete from public.events    where created_at < now() - interval '1 year';
+  delete from public.usage_daily where day < current_date - 7;
+  delete from auth.users
+   where is_anonymous
+     and greatest(created_at, last_sign_in_at, updated_at) < now() - interval '1 year';
+end $$;
+revoke all on function public.purge_expired_data() from public, anon, authenticated;
