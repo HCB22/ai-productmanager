@@ -13,17 +13,21 @@ export interface Item {
   newPriceMax: number;
 }
 
-export interface FaultType {
+// 고장 원인 (값 없음). 값까지 아는 고장은 아래 FaultType
+export interface FaultCause {
   id: string;
   itemId: string;
   name: string;
   symptoms: string[];
   check: string; // 사용자가 직접 확인해 볼 방법
   diy: DiyLevel;
-  repairMin: number;
-  repairMax: number;
   safety?: string;
   supplies?: string[]; // 직접 고칠 때 필요한 제품·도구 (쇼핑 검색어로도 사용)
+}
+
+export interface FaultType extends FaultCause {
+  repairMin: number;
+  repairMax: number;
 }
 
 export const COST_SOURCE = "팀 조사 예시값 (검수 전)";
@@ -121,6 +125,25 @@ export const FAULTS: FaultType[] = [
   { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 25000, supplies: ["지퍼 슬라이더 교체 키트", "롱노즈 펜치"] },
 ];
 
+// "그 외": 목록에 없는 가전. 제품마다 값이 달라 수리비·새 제품 가격을 두지 않음 → 결론(고치기/바꾸기)도 계산하지 않음.
+// 값이 필요한 ITEMS·FAULTS와 섞이지 않게 따로 둠. 띄어쓰기를 붙여서 찾아야 하는 증상은 \u00a0(줄바꿈 없는 칸)로 묶음
+export const OTHER_ITEM: Pick<Item, "id" | "category" | "name"> = { id: "other_appliance", category: "appliance", name: "그 외 가전" };
+export const OTHER_FAULTS: FaultCause[] = [
+  { id: "other-burning", itemId: "other_appliance", name: "과열·합선 위험", symptoms: ["탄 냄새", "연기", "불꽃·스파크", "스파크"], check: "바로 전원 코드를 뽑고 다시 켜지 마세요", diy: "pro", safety: "불이 날 수 있어요. 바로 코드를 뽑고, 고칠 때까지 쓰지 마세요." },
+  { id: "other-leak", itemId: "other_appliance", name: "물이 새는 부분 고장", symptoms: ["물\u00a0샘", "물이\u00a0새 나옴", "누수"], check: "전원 코드를 뽑고, 어디가 젖었는지 눈으로만 확인", diy: "pro", safety: "젖은 전기 제품은 감전될 수 있어요. 코드를 뽑고 쓰지 마세요." },
+  { id: "other-power", itemId: "other_appliance", name: "전원·전선 쪽 고장", symptoms: ["전원 안 켜짐", "작동 안 함", "버튼 안 눌림"], check: "다른 콘센트에 꽂아도 같은지 확인", diy: "pro", safety: ELEC },
+  { id: "other-heat", itemId: "other_appliance", name: "데우는 부품(열선) 고장", symptoms: ["안\u00a0데워 줌", "안\u00a0뜨거움", "온도\u00a0이상"], check: "온도 설정이 낮게 되어 있지 않은지 확인", diy: "pro", safety: ELEC },
+  { id: "other-battery", itemId: "other_appliance", name: "배터리 수명 저하·충전 불량", symptoms: ["금방 꺼짐", "사용\u00a0시간 짧음", "충전 안 됨"], check: "충전선을 바꿔 완전히 충전한 뒤에도 같은지 확인", diy: "pro", safety: "배터리가 부풀었으면 바로 쓰지 마세요. 누르거나 뜯지 마세요." },
+  { id: "other-speaker", itemId: "other_appliance", name: "소리 나는 부품(스피커) 고장", symptoms: ["소리가\u00a0안 나옴"], check: "소리 크기가 0이거나 음소거로 되어 있지 않은지 확인", diy: "pro", safety: ELEC },
+  { id: "other-motor", itemId: "other_appliance", name: "모터·움직이는 부품 고장", symptoms: ["이상한\u00a0소리", "소음", "덜덜거림", "안 돌아감"], check: "평평한 곳에 놓였는지, 헐거운 부품이 있는지 눈으로만 확인", diy: "pro", safety: ELEC },
+  { id: "other-clog", itemId: "other_appliance", name: "먼지·필터 막힘", symptoms: ["바람 약함", "흡입 약함", "필터 막힘"], check: "전원을 끄고 코드를 뽑은 뒤, 뺄 수 있는 필터의 먼지를 털어 보기", diy: "easy" },
+];
+
 export const itemById = (id: string) => ITEMS.find((i) => i.id === id);
 export const faultById = (id: string) => FAULTS.find((f) => f.id === id);
 export const faultsForItem = (itemId: string) => FAULTS.filter((f) => f.itemId === itemId);
+
+// "그 외"까지 포함해 찾기 (값이 필요 없는 곳에서만 사용)
+export const anyItemById = (id: string) => (id === OTHER_ITEM.id ? OTHER_ITEM : itemById(id));
+export const anyFaultById = (id: string): FaultCause | undefined => faultById(id) ?? OTHER_FAULTS.find((f) => f.id === id);
+export const anyFaultsForItem = (itemId: string): FaultCause[] => (itemId === OTHER_ITEM.id ? OTHER_FAULTS : faultsForItem(itemId));

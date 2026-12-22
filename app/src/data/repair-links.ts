@@ -163,6 +163,7 @@ const SHOP_QUERY: Record<string, string> = {
   airfryer: "소형가전 수리",
   heating_pad: "전기장판 수리",
   humidifier: "가습기 수리",
+  other_appliance: "가전 수리",
   padding: "옷 수선",
   jeans: "옷 수선",
   shirt: "옷 수선",
