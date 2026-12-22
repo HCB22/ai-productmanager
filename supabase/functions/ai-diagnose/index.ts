@@ -151,7 +151,7 @@ async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: s
       }),
     });
     const body = await r.json().catch(() => null);
-    if (!r.ok || !body?.choices?.[0]) return { error: r.status === 429 ? "busy" : "upstream", status: r.status, detail: body?.error?.message };
+    if (!r.ok || !body?.choices?.[0]) return { error: r.status === 429 ? "busy" : "upstream", status: r.status, detail: [body?.error?.message, body?.error?.metadata?.provider_name, body?.error?.metadata?.raw].filter(Boolean).map(String).join(" | ") };
     const text = body.choices[0].message?.content;
     return { text: typeof text === "string" ? text : Array.isArray(text) ? text.map((p: { text?: string }) => p.text ?? "").join("") : "", model: body.model as string };
   } catch (e) {
@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
   if ("error" in res) {
     console.error(JSON.stringify({ at: "openrouter", error: res.error, status: res.status, detail: res.detail }));
     // detail: OpenRouter가 알려 준 이유(키 오류·모델 없음 등). 키나 사진은 들어 있지 않아요. 원인 확인용
-    return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 200) || null }, res.error === "busy" ? 429 : 502);
+    return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 600) || null }, res.error === "busy" ? 429 : 502);
   }
   const result = checkResult(input.itemId, parseJson(res.text));
   // 사진·증상 원문은 로그에 남기지 않고, 지표용 요약만 남김
