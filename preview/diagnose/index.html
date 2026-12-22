@@ -1272,6 +1272,14 @@ function s1View() {
     <button class="btn btn-primary big next" id="s1Next" data-go="s2" ${s1Ready() ? "" : "disabled"}>다음</button>`;
 }
 
+// 사진이 어디로 가는지: AI 사진 분석 설정(켬·끔·아직 안 정함)에 맞게
+function photoNote() {
+  const ai = aiReady() ? loadAi() : { on: false };
+  if (ai?.on) return "AI 사진 분석이 켜져 있어요. 진단하기를 누르면 사진을 미국에 있는 무료 AI로 보내고, AI 학습에 쓰일 수 있어요. 고칠지도는 저장하지 않아요. 처음 화면에서 끌 수 있어요.";
+  if (ai) return "사진·동영상은 이 기기 안에서만 살펴보고 어디에도 보내지 않아요.";
+  return "사진·동영상은 이 기기 안에서 살펴봐요. AI로 보낼지는 진단하기 전에 따로 여쭤보고, 동의하실 때만 보내요.";
+}
+
 function s2View() {
   const m = S.media;
   return `${progress(2, "고장 난 곳을 찍어 주세요")}
@@ -1288,7 +1296,7 @@ function s2View() {
       <p class="small">이상한 소리가 나면 소리가 들리게 30초 안으로 찍어 주세요.</p>
       <button class="btn btn-secondary big" data-pick="videoFile">동영상 고르기</button>
       <input id="videoFile" type="file" accept="video/*" hidden></details>`}
-    <p class="small">사진·동영상은 이 기기 안에서만 분석하고 어디에도 보내지 않아요.</p>
+    <p class="small">${photoNote()}</p>
     ${S.error ? `<p class="warn">${esc(S.error)}</p>` : ""}
     <button class="btn btn-primary big next" data-go="s3" ${S.preparing ? "disabled" : ""}>${m ? "다음" : "사진 없이 다음"}</button>`;
 }
