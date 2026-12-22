@@ -1,4 +1,4 @@
-import { itemById, type FaultType } from "../data/faults.ts";
+import { anyItemById, type FaultCause } from "../data/faults.ts";
 import { fallbackRoute, type RepairRoute } from "../data/repair-links.ts";
 import type { DiagnoseResult } from "./diagnose.ts";
 
@@ -9,17 +9,17 @@ export function askRoute(category: string): RepairRoute {
 
 // API 키가 없을 때: 증상 키워드로 고장 유형을 고르는 데모 모드
 // 증상과 맞는 고장이 없으면 흔한 원인을 지어내지 않고 "알아보지 못함"으로 돌려줌
-export function demoDiagnose(faults: FaultType[], symptom: string, audioSummary?: string): DiagnoseResult {
+export function demoDiagnose(faults: FaultCause[], symptom: string, audioSummary?: string): DiagnoseResult {
   const text = symptom.replace(/\s/g, "");
   const top = faults
     .map((f) => {
-      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w)));
+      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w.replace(/\s/g, ""))));
       return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
     })
     .filter((s) => s.hits > 0)
     .sort((a, b) => b.hits - a.hits)
     .slice(0, 3);
-  const item = itemById(faults[0].itemId)!;
+  const item = anyItemById(faults[0].itemId)!;
   if (top.length === 0) {
     return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "demo" };
   }

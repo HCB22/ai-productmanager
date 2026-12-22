@@ -1,12 +1,12 @@
 // app/src의 고장 목록·안전 규칙에서 Edge Function에 필요한 것만 뽑아 _shared.js를 만들어요 (build.sh가 실행).
 import { writeFileSync } from "node:fs";
-import { ITEMS, FAULTS } from "../../../app/src/data/faults.ts";
+import { ITEMS, FAULTS, OTHER_ITEM, OTHER_FAULTS } from "../../../app/src/data/faults.ts";
 import { fallbackRoute } from "../../../app/src/data/repair-links.ts";
 import { cleanTel, cleanKc } from "../../../app/src/lib/contacts.ts";
 import { askRoute } from "../../../app/src/lib/demo.ts";
 
-const items = ITEMS.map(({ id, category, name }) => ({ id, category, name }));
-const faults = FAULTS.map(({ id, itemId, name, symptoms, diy, safety }) => ({ id, itemId, name, symptoms, diy, safety: !!safety }));
+const items = [...ITEMS, OTHER_ITEM].map(({ id, category, name }) => ({ id, category, name }));
+const faults = [...FAULTS, ...OTHER_FAULTS].map(({ id, itemId, name, symptoms, diy, safety }) => ({ id, itemId, name, symptoms, diy, safety: !!safety }));
 // 타입을 지운 자리에 남는 공백 정리
 const fn = (f) => f.toString().replace(/[ \t]+([,)])/g, "$1").replace(/\)[ \t]+\{/g, ") {");
 const out = `// 자동 생성 파일: build.sh로 만들어요. 직접 고치지 마세요. (원본: app/src/data/faults.ts 등)

@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2eee5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171917">
 <title>고칠지도 진단</title>
 <meta name="claude:search" content="고장 난 소형 가전을 세 단계(물건 고르기, 촬영 도우미로 사진 찍기, 증상 고르기나 말하기)로 진단하는 시니어용 화면. 결과는 추천 하나를 크게 보여 주고, 전화할 때 보여 줄 큰 글씨 요약, 가족에게 보내기, 결과 읽어 주기, 지난 진단 다시 보기를 제공한다. 종이색과 먹색의 큰 버튼 디자인.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
@@ -30,8 +32,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .big-chip { font-size: 1.5em; padding: 8px 20px; }
 details > summary { cursor: pointer; padding: 12px 0; font-size: 1.1em; }
 /* 홈페이지와 같은 스타일 (미리보기 전용, 저장소에는 아직 안 올림) */
-:root{color-scheme:light dark;--paper:light-dark(#f2eee5,#171917);--ink:light-dark(#1e211f,#f2eee5);--soft:light-dark(#4a4f4b,#c9c5bc);--line:light-dark(#cfc8b9,#3a3e3b);--card:light-dark(#e9e3d6,#202321);--acc:#e5532d;--mono:"Nanum Gothic Coding",ui-monospace,monospace}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* 다크모드: 휴대폰·컴퓨터 설정(라이트/다크)을 그대로 따라감. light-dark()를 모르는 오래된 브라우저에서도 되게 미디어 쿼리로 나눔 */
+:root{color-scheme:light;--paper:#f2eee5;--ink:#1e211f;--soft:#4a4f4b;--line:#cfc8b9;--card:#e9e3d6;--panel:#1e211f;--acc:#e5532d;--mono:"Nanum Gothic Coding",ui-monospace,monospace}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#171917;--ink:#f2eee5;--soft:#c9c5bc;--line:#4a4f4b;--card:#262a27;--panel:#262a27}}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:100px}
 body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-x:clip}
@@ -91,10 +94,11 @@ textarea:focus,.field input:focus{border-color:var(--ink)}
 @keyframes load{from{background-position:100% 0}to{background-position:-100% 0}}
 
 /* 결과 */
-.verdict{background:#1e211f;color:#f2eee5;border-radius:22px;padding:30px clamp(20px,4vw,36px);margin:8px 0 8px}
+.verdict{background:var(--panel);color:#f2eee5;border-radius:22px;padding:30px clamp(20px,4vw,36px);margin:8px 0 8px}
 .verdict .label{font:700 15px var(--mono);color:#c9c5bc;margin-bottom:12px}
 .verdict h1{font-size:clamp(38px,8vw,60px);margin-bottom:10px}
 .verdict>p{color:#c9c5bc}
+.verdict b{color:#f2eee5}
 .compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:22px;border-top:2px dashed #4a4f4b;font-family:var(--mono)}
 .compare .cell{padding:16px 0;display:grid;gap:4px;border-bottom:2px dashed #4a4f4b}
 .compare strong{font-family:Pretendard,system-ui,sans-serif;font-size:1.5em;letter-spacing:-.02em}
@@ -167,7 +171,8 @@ main{max-width:920px}
 .hist-list{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:10px}
 .hist-btn{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;text-align:left;min-height:76px;padding:12px 18px;border:2px solid var(--line);border-radius:14px;background:var(--paper);cursor:pointer;font-size:1em}
 .hist-btn:hover{border-color:var(--ink)}
-.hist-d{grid-row:span 2;align-self:center;font:700 .9em var(--mono);color:var(--soft)}
+.hist-btn>:not(.hist-d){grid-column:2}
+.hist-d{grid-row:1/span 3;align-self:center;font:700 .9em var(--mono);color:var(--soft)}
 .hist-btn span:last-child{color:var(--soft)}
 .hist-btn>*{justify-self:start;text-align:left}
 /* 가까운 곳 */
@@ -242,11 +247,14 @@ var FX = (() => {
     E_WASTE_SOURCE: () => E_WASTE_SOURCE,
     FAULTS: () => FAULTS,
     ITEMS: () => ITEMS,
+    OTHER_ITEM: () => OTHER_ITEM,
     PRICE_SOURCE_TEXT: () => PRICE_SOURCE_TEXT,
     PURCHASES: () => PURCHASES,
     REPLACE_NOTE: () => REPLACE_NOTE,
     RULE_VERSION: () => RULE_VERSION,
     VERDICT_TEXT: () => VERDICT_TEXT,
+    anyFaultById: () => anyFaultById,
+    anyItemById: () => anyItemById,
     buildShareText: () => buildShareText,
     buildSpeech: () => buildSpeech,
     contactSteps: () => contactSteps,
@@ -255,9 +263,6 @@ var FX = (() => {
     eWasteAnswer: () => eWasteAnswer,
     eWasteRules: () => eWasteRules,
     fallbackRoute: () => fallbackRoute,
-    faultById: () => faultById,
-    faultsForItem: () => faultsForItem,
-    itemById: () => itemById,
     koreanVoice: () => koreanVoice,
     makerById: () => makerById,
     mapLinks: () => mapLinks,
@@ -366,9 +371,23 @@ var FX = (() => {
     { id: "bag-strap", itemId: "bag", name: "\uB048\xB7\uC190\uC7A1\uC774 \uB04A\uC5B4\uC9D0", symptoms: ["\uB048 \uB04A\uC5B4\uC9D0", "\uC190\uC7A1\uC774 \uB72F\uC5B4\uC9D0"], check: "\uB048 \uC790\uCCB4\uAC00 \uB04A\uACBC\uB294\uC9C0, \uBC15\uC74C\uC9C8\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uAC00\uC8FD \uC218\uC120 \uBC14\uB298 \uC2E4 \uC138\uD2B8", "\uAC00\uBC29 \uB048 \uAD50\uCCB4\uC6A9"] },
     { id: "bag-zipper", itemId: "bag", name: "\uC9C0\uD37C \uACE0\uC7A5", symptoms: ["\uC9C0\uD37C \uC548 \uB2EB\uD798", "\uC9C0\uD37C \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354\uB9CC \uD5D0\uAC70\uC6B4\uC9C0, \uC774\uBE68\uC774 \uBE60\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 25e3, supplies: ["\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB871\uB178\uC988 \uD39C\uCE58"] }
   ];
+  var OTHER_ITEM = { id: "other_appliance", category: "appliance", name: "\uADF8 \uC678 \uAC00\uC804" };
+  var OTHER_FAULTS = [
+    { id: "other-burning", itemId: "other_appliance", name: "\uACFC\uC5F4\xB7\uD569\uC120 \uC704\uD5D8", symptoms: ["\uD0C4 \uB0C4\uC0C8", "\uC5F0\uAE30", "\uBD88\uAF43\xB7\uC2A4\uD30C\uD06C", "\uC2A4\uD30C\uD06C"], check: "\uBC14\uB85C \uC804\uC6D0 \uCF54\uB4DC\uB97C \uBF51\uACE0 \uB2E4\uC2DC \uCF1C\uC9C0 \uB9C8\uC138\uC694", diy: "pro", safety: "\uBD88\uC774 \uB0A0 \uC218 \uC788\uC5B4\uC694. \uBC14\uB85C \uCF54\uB4DC\uB97C \uBF51\uACE0, \uACE0\uCE60 \uB54C\uAE4C\uC9C0 \uC4F0\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "other-leak", itemId: "other_appliance", name: "\uBB3C\uC774 \uC0C8\uB294 \uBD80\uBD84 \uACE0\uC7A5", symptoms: ["\uBB3C\xA0\uC0D8", "\uBB3C\uC774\xA0\uC0C8 \uB098\uC634", "\uB204\uC218"], check: "\uC804\uC6D0 \uCF54\uB4DC\uB97C \uBF51\uACE0, \uC5B4\uB514\uAC00 \uC816\uC5C8\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778", diy: "pro", safety: "\uC816\uC740 \uC804\uAE30 \uC81C\uD488\uC740 \uAC10\uC804\uB420 \uC218 \uC788\uC5B4\uC694. \uCF54\uB4DC\uB97C \uBF51\uACE0 \uC4F0\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "other-power", itemId: "other_appliance", name: "\uC804\uC6D0\xB7\uC804\uC120 \uCABD \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uC791\uB3D9 \uC548 \uD568", "\uBC84\uD2BC \uC548 \uB20C\uB9BC"], check: "\uB2E4\uB978 \uCF58\uC13C\uD2B8\uC5D0 \uAF42\uC544\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-heat", itemId: "other_appliance", name: "\uB370\uC6B0\uB294 \uBD80\uD488(\uC5F4\uC120) \uACE0\uC7A5", symptoms: ["\uC548\xA0\uB370\uC6CC \uC90C", "\uC548\xA0\uB728\uAC70\uC6C0", "\uC628\uB3C4\xA0\uC774\uC0C1"], check: "\uC628\uB3C4 \uC124\uC815\uC774 \uB0AE\uAC8C \uB418\uC5B4 \uC788\uC9C0 \uC54A\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-battery", itemId: "other_appliance", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558\xB7\uCDA9\uC804 \uBD88\uB7C9", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uC0AC\uC6A9\xA0\uC2DC\uAC04 \uC9E7\uC74C", "\uCDA9\uC804 \uC548 \uB428"], check: "\uCDA9\uC804\uC120\uC744 \uBC14\uAFD4 \uC644\uC804\uD788 \uCDA9\uC804\uD55C \uB4A4\uC5D0\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: "\uBC30\uD130\uB9AC\uAC00 \uBD80\uD480\uC5C8\uC73C\uBA74 \uBC14\uB85C \uC4F0\uC9C0 \uB9C8\uC138\uC694. \uB204\uB974\uAC70\uB098 \uB72F\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "other-speaker", itemId: "other_appliance", name: "\uC18C\uB9AC \uB098\uB294 \uBD80\uD488(\uC2A4\uD53C\uCEE4) \uACE0\uC7A5", symptoms: ["\uC18C\uB9AC\uAC00\xA0\uC548 \uB098\uC634"], check: "\uC18C\uB9AC \uD06C\uAE30\uAC00 0\uC774\uAC70\uB098 \uC74C\uC18C\uAC70\uB85C \uB418\uC5B4 \uC788\uC9C0 \uC54A\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-motor", itemId: "other_appliance", name: "\uBAA8\uD130\xB7\uC6C0\uC9C1\uC774\uB294 \uBD80\uD488 \uACE0\uC7A5", symptoms: ["\uC774\uC0C1\uD55C\xA0\uC18C\uB9AC", "\uC18C\uC74C", "\uB35C\uB35C\uAC70\uB9BC", "\uC548 \uB3CC\uC544\uAC10"], check: "\uD3C9\uD3C9\uD55C \uACF3\uC5D0 \uB193\uC600\uB294\uC9C0, \uD5D0\uAC70\uC6B4 \uBD80\uD488\uC774 \uC788\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-clog", itemId: "other_appliance", name: "\uBA3C\uC9C0\xB7\uD544\uD130 \uB9C9\uD798", symptoms: ["\uBC14\uB78C \uC57D\uD568", "\uD761\uC785 \uC57D\uD568", "\uD544\uD130 \uB9C9\uD798"], check: "\uC804\uC6D0\uC744 \uB044\uACE0 \uCF54\uB4DC\uB97C \uBF51\uC740 \uB4A4, \uBE84 \uC218 \uC788\uB294 \uD544\uD130\uC758 \uBA3C\uC9C0\uB97C \uD138\uC5B4 \uBCF4\uAE30", diy: "easy" }
+  ];
   var itemById = (id) => ITEMS.find((i) => i.id === id);
   var faultById = (id) => FAULTS.find((f) => f.id === id);
   var faultsForItem = (itemId) => FAULTS.filter((f) => f.itemId === itemId);
+  var anyItemById = (id) => id === OTHER_ITEM.id ? OTHER_ITEM : itemById(id);
+  var anyFaultById = (id) => faultById(id) ?? OTHER_FAULTS.find((f) => f.id === id);
+  var anyFaultsForItem = (itemId) => itemId === OTHER_ITEM.id ? OTHER_FAULTS : faultsForItem(itemId);
 
   // ../app/src/data/repair-links.ts
   var MAKERS = [
@@ -582,6 +601,7 @@ var FX = (() => {
     airfryer: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
     heating_pad: "\uC804\uAE30\uC7A5\uD310 \uC218\uB9AC",
     humidifier: "\uAC00\uC2B5\uAE30 \uC218\uB9AC",
+    other_appliance: "\uAC00\uC804 \uC218\uB9AC",
     padding: "\uC637 \uC218\uC120",
     jeans: "\uC637 \uC218\uC120",
     shirt: "\uC637 \uC218\uC120",
@@ -824,10 +844,10 @@ var FX = (() => {
   function demoDiagnose(faults, symptom, audioSummary) {
     const text = symptom.replace(/\s/g, "");
     const top = faults.map((f) => {
-      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w)));
+      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w.replace(/\s/g, ""))));
       return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
     }).filter((s) => s.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);
-    const item = itemById(faults[0].itemId);
+    const item = anyItemById(faults[0].itemId);
     if (top.length === 0) {
       return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "demo" };
     }
@@ -850,7 +870,7 @@ var FX = (() => {
 
   // src/demo.ts
   function demoDiagnose2(itemId, symptom, audioSummary) {
-    return demoDiagnose(faultsForItem(itemId), symptom, audioSummary);
+    return demoDiagnose(anyFaultsForItem(itemId), symptom, audioSummary);
   }
 
   // ../app/src/lib/price.ts
@@ -1023,7 +1043,7 @@ var FX = (() => {
 // 진단: AI 사진 분석에 동의하면 Supabase Edge Function(ai-diagnose) → OpenRouter 무료 AI, 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -1036,7 +1056,7 @@ const CAT_ICON = { appliance: "🔌", clothing: "👕" };
 const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" };
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점에 맡기세요", diy: "직접 고쳐 볼 수 있어요" };
-const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", smartphone: "📱", rice_cooker: "🍚", fan: "🌀", airfryer: "🍟", heating_pad: "🛏️", humidifier: "💧", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", dress_shoes: "👞", bag: "👜" };
+const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", smartphone: "📱", rice_cooker: "🍚", fan: "🌀", airfryer: "🍟", heating_pad: "🛏️", humidifier: "💧", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", dress_shoes: "👞", bag: "👜", other_appliance: "🔧" };
 // 촬영 도우미: 라벨(명판)이 보통 있는 곳. pos = 그림에서 라벨을 그릴 자리
 const LABEL_SPOT = {
   kettle: { where: "포트를 뒤집은 바닥", pos: "bottom" },
@@ -1138,11 +1158,19 @@ function nearView(q, fallback) {
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-const S = { step: "home", category: "", itemId: "", brand: "other", media: null, labelPhoto: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false, listening: false, micOff: !SR, shareMsg: "", shareFallback: "" };
+const S = { step: "home", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false, listening: false, micOff: !SR, shareMsg: "", shareFallback: "" };
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { ai: null, aiNote: "", category: "", itemId: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null };
+const fresh = { ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null };
+
+// 그 외 가전: 목록에 없는 제품. 이름을 직접 적고, 값·결론 없이 원인 짐작과 물어볼 곳만 알려 줘요.
+const isOther = () => S.itemId === OTHER_ITEM.id;
+const s1Ready = () => !!S.itemId && (!isOther() || !!S.otherName.trim());
+const s1Hint = () => (S.itemId ? "어떤 제품인지 이름을 적어 주세요." : "고장 난 물건을 하나 골라 주세요. 없으면 ‘그 외’를 눌러 주세요.");
+const itemName = () => (isOther() && S.otherName.trim()) || itemById(S.itemId)?.name || "";
+// 회사 알아보기·AI에 쓰는 제품 이름: 그 외는 적은 이름 + 모델명
+const fullName = () => (isOther() ? [S.otherName.trim(), S.productName].filter(Boolean).join(" ") : S.productName);
 
 // 지난 진단: 이 기기에만 저장 (사진·동영상은 저장하지 않음)
 const KEY = "fot-history";
@@ -1176,7 +1204,14 @@ function nickProblem(n) {
   return "";
 }
 const fb = (x) => (Array.isArray(x.feedback) ? x.feedback[0] : x.feedback);
-const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
+const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, at: +d, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
+// 보여 줄 지난 진단: 서버 기록(이 기기에 있는 자세한 내용을 합침) + 서버에 안 보낸 "그 외" 기록
+function histView() {
+  const mine = loadHist();
+  if (!S.cloudOk || !S.cloudHist) return mine;
+  const cloud = S.cloudHist.map((c) => ({ ...(mine.find((l) => l.id && l.id === c.id) || {}), ...c }));
+  return [...cloud, ...mine.filter((l) => l.itemId === OTHER_ITEM.id)].sort((a, b) => (b.at || 0) - (a.at || 0));
+}
 function refreshCloud() {
   if (!cloudOn()) { S.cloudOk = false; S.cloudHist = null; return; }
   CLOUD.list().then((rows) => { S.cloudHist = rows.map(fromCloud); S.cloudOk = true; if (S.step === "home") render(); }, () => { S.cloudOk = false; if (S.step === "home") render(); });
@@ -1211,7 +1246,7 @@ function priceNote() {
 }
 
 function homeView() {
-  const h = S.cloudOk && S.cloudHist ? S.cloudHist : loadHist();
+  const h = histView();
   const nick = loadNick();
   return `<section class="hero">
       <h1>고칠지도</h1>
@@ -1219,8 +1254,8 @@ function homeView() {
       <p>고장 난 물건을 사진으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
       <button class="btn btn-primary big" data-go="s1">${nick ? "진단 시작하기" : "비회원으로 시작하기"}</button>
       <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
-    ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(itemById(x.itemId)?.name ?? "")}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
-      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요." : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
+    ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
+      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요. ‘그 외’ 가전 기록은 이 기기에만 남아요." : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
     <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 사진 분석 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}</p>`;
 }
 
@@ -1229,11 +1264,12 @@ function s1View() {
     <div class="grid cats">${[["appliance", "가전제품", "밥솥·전자레인지·청소기 등"], ["clothing", "옷·가방·신발", "지퍼·단추·밑창·끈 등"]].map(([id, t, d]) => `<button class="chip cat" data-cat="${id}"><span aria-hidden="true" class="ico">${CAT_ICON[id]}</span><strong>${t}</strong><span class="small">${d}</span></button>`).join("")}</div>`;
   const app = S.category === "appliance";
   return `${progress(1, app ? "어떤 가전제품인가요?" : "어떤 물건인가요?")}
-    <div class="grid items">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true" class="ico">${ITEM_ICON[i.id] ?? ""}</span>${i.name}</button>`).join("")}</div>
+    <div class="grid items">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true" class="ico">${ITEM_ICON[i.id] ?? ""}</span>${i.name}</button>`).join("")}${app ? `<button class="chip" data-item="${OTHER_ITEM.id}" aria-pressed="${isOther()}"><span aria-hidden="true" class="ico">${ITEM_ICON[OTHER_ITEM.id]}</span>그 외 (목록에 없어요)</button>` : ""}</div>
+    ${isOther() ? `<label class="field other-name">어떤 제품인가요?<input id="otherName" type="text" maxlength="30" autocomplete="off" value="${esc(S.otherName)}" placeholder="예: 공기청정기, 믹서기, 제습기"></label>` : ""}
     ${app ? `<div class="section"><div class="step">어느 회사 제품인가요?</div>
       <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join("")}</div></div>` : ""}
-    ${S.itemId ? "" : `<p class="hint" role="status">고장 난 물건을 하나 골라 주세요.</p>`}
-    <button class="btn btn-primary big next" data-go="s2" ${S.itemId ? "" : "disabled"}>다음</button>`;
+    <p class="hint" id="s1Hint" role="status" ${s1Ready() ? "hidden" : ""}>${s1Hint()}</p>
+    <button class="btn btn-primary big next" id="s1Next" data-go="s2" ${s1Ready() ? "" : "disabled"}>다음</button>`;
 }
 
 function s2View() {
@@ -1265,11 +1301,11 @@ function s3View() {
     <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="300" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
     <div class="section"><div class="step">산 지 얼마나 됐나요?</div>
       <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join("")}</div></div>
-    <details class="section"><summary>직접 고치기: 제품 이름·산 가격 (선택)</summary>
-      <p class="small">알고 계시면 적어 주세요. 가격을 적으면 그 가격으로 수리비와 비교해요.</p>
-      <label class="field">제품 이름·모델명<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="${S.category === "clothing" ? "예: 노스페이스 눕시" : "예: 쿠쿠 CK-E101"}"></label>
-      <label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
-      <div id="priceNote">${priceNote()}</div>
+    <details class="section"><summary>${isOther() ? "더 적기: 모델명·산 곳 (선택)" : "직접 고치기: 제품 이름·산 가격 (선택)"}</summary>
+      <p class="small">알고 계시면 적어 주세요. ${isOther() ? "서비스센터에 물어볼 때 편해요." : "가격을 적으면 그 가격으로 수리비와 비교해요."}</p>
+      <label class="field">${isOther() ? "모델명" : "제품 이름·모델명"}<input id="productName" type="text" maxlength="80" value="${esc(S.productName)}" placeholder="${isOther() ? "라벨에 적힌 글자와 숫자" : S.category === "clothing" ? "예: 노스페이스 눕시" : "예: 쿠쿠 CK-E101"}"></label>
+      ${isOther() ? "" : `<label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
+      <div id="priceNote">${priceNote()}</div>`}
       ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div>` : ""}</details>
     <p class="hint" id="runHint" role="status" ${S.media || S.symptom ? "hidden" : ""}>${RUN_HINT}</p>
     <button class="btn btn-primary big next" id="run" ${S.media || S.symptom ? "" : "disabled"}>진단하기</button>`;
@@ -1284,7 +1320,62 @@ function compute() {
   return { r, item, top, price, v, who, steps };
 }
 
+// 큰 버튼 하나: 전화번호가 있으면 전화 걸기, 없으면 링크
+const bigLink = (l) => l.tel
+  ? `<a class="btn btn-primary big" href="tel:${l.tel}">📞 전화 걸기 ${l.tel}</a><p class="small">${esc(l.label)} · <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">홈페이지</a></p>`
+  : `<a class="btn btn-primary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`;
+const speakBtn = () => `<div class="section"><button class="btn btn-secondary big" data-go="speak">${S.speaking ? "⏹ 그만 읽기" : "🔊 결과 읽어 주기"}</button>${S.noVoice ? `<p class="small">이 화면에서는 소리가 나오지 않아요. 휴대폰이나 크롬·엣지 브라우저에서 열면 들을 수 있어요. 그래도 안 되면 기기 설정의 '텍스트 음성 변환'에 한국어를 추가해 주세요.</p>` : ""}</div>`;
+const shareSection = () => `<section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
+      ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
+      ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>`;
+const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(무료 모델)가 사진을 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
+// 서비스센터에 맡길 때 할 일 한 줄 + 순서대로 물어볼 곳
+const serviceTodo = (steps, itemId) => (steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
+  : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(itemId)[0] });
+const serviceMore = (steps) => `${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
+      ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}`;
+const causeList = (r) => `<ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
+        return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>`;
+
+// 그 외 가전의 결론 한 줄 (값을 몰라서 "고치기/바꾸기"는 계산하지 않음)
+const otherTitle = (top) => (top.diy === "easy" ? "먼저 청소해 보세요" : "서비스센터에 먼저 물어보세요");
+function otherView() {
+  const r = S.result, name = itemName(), top = faultById(r.candidates[0].faultId), title = otherTitle(top);
+  const who = resolveBrand(S.brand, fullName(), r.productGuess ?? "");
+  const steps = contactSteps({ brand: who.brand, itemId: OTHER_ITEM.id, category: OTHER_ITEM.category, label: r.label, purchase: S.purchase });
+  const todo = serviceTodo(steps, OTHER_ITEM.id);
+  if (top.diy === "easy") todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
+  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety}` : ""}`, action: todo.text,
+    contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
+  S.share = buildShareText({ itemName: name, symptom: S.symptom, title, cause: top.name, contact: { name: todo.action.label, tel: todo.action.tel } });
+  S.call = { item: name, brand: who.from === "chip" || who.from === "photo" ? makerById(who.brand).name : "", model: S.productName || r.productGuess || "", symptom: S.symptom || "(증상 미입력)", age: AGES.find(([id]) => id === S.age)?.[1] ?? "", tel: todo.action.tel };
+  return `${speakBtn()}
+    <section class="verdict">
+      <div class="label">${esc(name)} 진단 결과</div>
+      <h1>${title}</h1><p>짐작한 원인: <b>${top.name}</b></p>
+      ${aiLine(r)}
+      <p class="small">목록에 없는 제품이라 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p>
+      ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
+    <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${bigLink(todo.action)}
+      <button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>
+      ${who.from !== "none" ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
+    <section class="section"><h2>이렇게 물어보세요</h2><ul class="list">
+      <li>고치는 값과 출장비가 모두 얼마예요?</li><li>무료로 고칠 수 있는 기간(보증 기간)이 남았나요?</li></ul>
+      <p>고치는 값이 새 제품 값의 <b>${S.age === "gt5" ? "30%" : "60%"}</b>를 넘으면 바꾸는 게 나을 수 있어요.${S.age === "gt5" ? " (5년 넘게 쓴 제품 기준)" : ""}</p></section>
+    ${nearView((who.from !== "none" && makerById(who.brand)?.centerQuery) || "가전 수리", mapLinks(OTHER_ITEM.id))}
+    ${shareSection()}
+    <details class="section"><summary>다른 방법 보기</summary>${serviceMore(steps)}</details>
+    <details class="section"><summary>자세히 보기 (원인)</summary>
+      ${r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : ""}
+      ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
+      ${causeList(r)}
+      <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
+      <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
+    <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
+}
+
 function resultView() {
+  if (isOther()) return otherView();
   const { r, item, top, price, v, who, steps } = compute();
   const replacing = v === "replace";
   let todo, more;
@@ -1299,19 +1390,13 @@ function resultView() {
     more = `${top.supplies?.length ? `<ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
       <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (/sneakers|dress_shoes/.test(item.id) ? "구두 수선집" : item.id === "bag" ? "가방 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
   } else if (r.route === "service_center" && item.category === "appliance") {
-    const s0 = steps[0];
-    todo = s0.id === "maker" ? { text: `${s0.title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: s0.links[0] }
-      : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(item.id)[0] };
-    more = `${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
-      ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}`;
+    todo = serviceTodo(steps, item.id);
+    more = serviceMore(steps);
   } else {
     const ls = repairLinks(r.route, who.brand, item.id, item.category);
     todo = { text: item.category === "clothing" && r.route === "local_shop" ? (/sneakers|dress_shoes/.test(item.id) ? "동네 구두 수선집에 맡기세요" : item.id === "bag" ? "동네 가방 수선집에 맡기세요" : "동네 수선집에 맡기세요") : ROUTE_TITLE[r.route], action: ls[0] };
     more = linkList(ls.slice(1));
   }
-  const big = (l) => l.tel
-    ? `<a class="btn btn-primary big" href="tel:${l.tel}">📞 전화 걸기 ${l.tel}</a><p class="small">${esc(l.label)} · <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">홈페이지</a></p>`
-    : `<a class="btn btn-primary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`;
   const calling = !replacing && r.route !== "diy";
   const phoneView = calling && item.category === "appliance";
   S.speech = buildSpeech({ title: VERDICT_TEXT[v].title, detail: top.safety ? `조심하세요. ${top.safety}` : undefined, action: todo.text,
@@ -1320,27 +1405,24 @@ function resultView() {
     priceLabel: price.source === "user" ? "산 가격" : "새 제품 가격", priceRange: range(price.min, price.max), cause: top.name,
     contact: todo.action ? { name: todo.action.label, tel: todo.action.tel } : undefined });
   S.call = { item: item.name, brand: who.from !== "none" ? makerById(who.brand).name : "", model: S.productName || r.productGuess || "", symptom: S.symptom || "(증상 미입력)", age: AGES.find(([id]) => id === S.age)?.[1] ?? "", tel: todo.action?.tel };
-  return `<div class="section"><button class="btn btn-secondary big" data-go="speak">${S.speaking ? "⏹ 그만 읽기" : "🔊 결과 읽어 주기"}</button>${S.noVoice ? `<p class="small">이 화면에서는 소리가 나오지 않아요. 휴대폰이나 크롬·엣지 브라우저에서 열면 들을 수 있어요. 그래도 안 되면 기기 설정의 '텍스트 음성 변환'에 한국어를 추가해 주세요.</p>` : ""}</div>
+  return `${speakBtn()}
     <section class="verdict">
       <div class="label">${item.name} 진단 결과</div>
       <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
-      ${r.mode === "ai" ? `<p class="small">🤖 AI(무료 모델)가 사진을 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : ""}
+      ${aiLine(r)}
       <div class="compare"><div class="cell">고치는 값: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
       <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
-    <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? big(todo.action) : ""}
+    <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? bigLink(todo.action) : ""}
       ${phoneView ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
     ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id)) : ""}
-    <section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
-      ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
-      ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>
+    ${shareSection()}
     <details class="section"><summary>다른 방법 보기</summary>${more}</details>
     <details class="section"><summary>자세히 보기 (원인·제품)</summary>
       ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : r.mode === "ai" ? `<p>AI가 사진에서 제품 이름은 알아보지 못했어요.</p>` : `<p>기본 진단은 사진으로 제품을 알아보지 않아요. "AI 사진 분석"을 켜면 알아볼 수 있어요.</p>`}
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
-      <ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
-        return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>
+      ${causeList(r)}
       <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
       <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
@@ -1353,7 +1435,7 @@ function resultView() {
 function helpView() {
   const item = itemById(S.itemId);
   if (!item) return "";
-  const who = resolveBrand(S.brand, S.productName, "");
+  const who = resolveBrand(S.brand, fullName(), "");
   let l;
   if (item.category === "appliance") {
     const s0 = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: null, purchase: S.purchase })[0];
@@ -1370,7 +1452,7 @@ function unsureView() {
   const item = itemById(S.itemId);
   const photo = S.result.why === "photo", ai = S.result.why === "ai";
   return `<section class="verdict" role="alert">
-      <div class="label">${esc(item?.name ?? "")} 진단</div>
+      <div class="label">${esc(itemName())} 진단</div>
       <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
       ${ai && S.result.observation ? `<p>AI가 본 것: ${esc(S.result.observation)}</p>` : ""}
       <p>${ai ? "AI가 사진만으로는 원인을 짐작하지 못했어요. 고장 난 곳이 잘 보이게 다시 찍거나, 증상을 골라 다시 시도해 주세요." : photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
@@ -1511,7 +1593,7 @@ async function photoLooksOk(m) {
 // AI에 보낼 내용: 사진(동영상 장면·소리 그림)과 라벨 사진, 증상, 물건 종류, 제품 이름. 이름·전화번호·위치는 없음
 function aiPayload() {
   const media = [...(S.media?.images ?? []), ...(S.labelPhoto?.images ?? []).map((m) => ({ ...m, label: "제품 라벨(명판) 사진" }))].slice(0, 6);
-  return { itemId: S.itemId, symptom: S.symptom === "잘 모르겠어요" ? "" : S.symptom, audioSummary: S.media?.audioSummary || "", productName: S.productName || "", media };
+  return { itemId: S.itemId, symptom: S.symptom === "잘 모르겠어요" ? "" : S.symptom, audioSummary: S.media?.audioSummary || "", productName: fullName(), media };
 }
 // 서버 답을 한 번 더 확인: 이 물건의 고장 목록에 있는 것만
 function aiResult(x) {
@@ -1551,11 +1633,16 @@ async function runDiagnose(save) {
   if (!result.candidates.length) return set({ step: "result", result: { ...result, why: "symptom" } });
   S.ai = result.mode === "ai" ? { candidates: result.candidates, route: result.route, observation: result.observation, productGuess: result.productGuess, label: result.label } : null;
   set({ step: "result", result });
-  if (save) {
+  if (save && isOther()) {
+    // 결론·값이 없어서 서버 진단 표(verdict 필수)에는 넣지 않고 이 기기에만 남겨요
+    const d = new Date(), h = loadHist(), top = faultById(result.candidates[0].faultId);
+    h.unshift({ at: +d, category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: otherTitle(top), cause: top.name, itemId: S.itemId, otherName: S.otherName.trim(), brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, purchase: S.purchase, ai: S.ai });
+    saveHist(h);
+  } else if (save) {
     const { v } = compute();
     const d = new Date();
     const h = loadHist();
-    h.unshift({ category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, cause: faultById(S.result.candidates[0].faultId)?.name ?? "", itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase, ai: S.ai });
+    h.unshift({ at: +d, category: S.category, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[v].title, cause: faultById(S.result.candidates[0].faultId)?.name ?? "", itemId: S.itemId, brand: S.brand, symptom: S.symptom, age: S.age, productName: S.productName, priceText: S.priceText, purchase: S.purchase, ai: S.ai });
     saveHist(h);
     if (cloudOn()) {
       // 순서: ① 진단 UUID를 여기서 먼저 만들고 ② 진단을 저장한 뒤 ③ 그 ID로 diagnose 이벤트를 남겨요.
@@ -1618,9 +1705,9 @@ main.addEventListener("click", (e) => {
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
   else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, refreshCloud); }
-  else if (d.hist) { const x = loadHist()[+d.hist]; if (x) { Object.assign(S, fresh, x, { diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
-  else if (d.cat) set({ category: d.cat, itemId: "", brand: "other", symptom: "" });
-  else if (d.item) set({ itemId: d.item });
+  else if (d.hist) { const x = histView()[+d.hist]; if (x) { Object.assign(S, fresh, x, { diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
+  else if (d.cat) set({ category: d.cat, itemId: "", otherName: "", brand: "other", symptom: "" });
+  else if (d.item) { set({ itemId: d.item }); if (isOther()) document.getElementById("otherName")?.focus(); }
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
   else if (d.go === "wrong") set({ reported: true });
@@ -1652,6 +1739,11 @@ main.addEventListener("click", (e) => {
 });
 main.addEventListener("input", (e) => {
   if (e.target.id === "productName") S.productName = e.target.value;
+  if (e.target.id === "otherName") {
+    S.otherName = e.target.value;
+    document.getElementById("s1Next").disabled = !s1Ready();
+    document.getElementById("s1Hint").hidden = s1Ready();
+  }
   if (e.target.id === "nickInput") {
     S.nickDraft = e.target.value;
     const p = S.nickDraft.trim() ? nickProblem(S.nickDraft.trim()) : "";
