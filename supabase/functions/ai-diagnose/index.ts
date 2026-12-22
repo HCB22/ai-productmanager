@@ -44,6 +44,14 @@ const SYSTEM = `당신은 혼자 사는 어르신도 이해할 수 있게 고장
 
 interface Media { data: string; type: string; label: string }
 
+// 외부 AI로 보내기 전에 글 속 이메일·전화번호를 가림 (DB의 mask_contact_info와 같은 규칙)
+export function maskContact(t: string) {
+  return t
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[이메일 가림]")
+    .replace(/\+?82[ .-]?\(?0?\)?\d{1,2}[ .)-]?\d{3,4}[ .-]?\d{4}/g, "[전화번호 가림]")
+    .replace(/0\d{1,2}[ .-]?\d{3,4}[ .-]?\d{4}/g, "[전화번호 가림]");
+}
+
 function readBody(b: unknown) {
   const x = b as Record<string, unknown> | null;
   if (!x || typeof x.itemId !== "string" || !itemById(x.itemId)) return null;
@@ -55,9 +63,9 @@ function readBody(b: unknown) {
   return {
     itemId: x.itemId,
     media,
-    symptom: String(x.symptom ?? "").slice(0, 300),
+    symptom: maskContact(String(x.symptom ?? "").slice(0, 300)),
     audioSummary: typeof x.audioSummary === "string" ? x.audioSummary.slice(0, 400) : "",
-    productName: typeof x.productName === "string" ? x.productName.trim().slice(0, 80) : "",
+    productName: typeof x.productName === "string" ? maskContact(x.productName.trim().slice(0, 80)) : "",
   };
 }
 
@@ -179,7 +187,8 @@ Deno.serve(async (req) => {
   const res = await callModel(input, key);
   if ("error" in res) {
     console.error(JSON.stringify({ at: "openrouter", error: res.error, status: res.status, detail: res.detail }));
-    return json(req, { error: res.error }, res.error === "busy" ? 429 : 502);
+    // detail: OpenRouter가 알려 준 이유(키 오류·모델 없음 등). 키나 사진은 들어 있지 않아요. 원인 확인용
+    return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 200) || null }, res.error === "busy" ? 429 : 502);
   }
   const result = checkResult(input.itemId, parseJson(res.text));
   // 사진·증상 원문은 로그에 남기지 않고, 지표용 요약만 남김
