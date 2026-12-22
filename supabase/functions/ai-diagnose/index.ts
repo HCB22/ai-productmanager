@@ -10,7 +10,7 @@ import { askRoute, cleanKc, cleanTel, fallbackRoute, faultById, faultsForItem, i
 
 export const PROMPT_VERSION = "or-v1";
 // 무료 비전 모델: 앞의 것이 막히면(혼잡·한도) 다음 것을 차례로 시도해요. 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적으세요.
-const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free"];
+const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "openrouter/free"];
 const TIMEOUT_MS = 40_000;
 const MAX_IMAGES = 6;
 const MAX_TOTAL = 8_000_000; // base64 글자 수 합계
