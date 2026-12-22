@@ -1,4 +1,4 @@
-# 11. AI 사진 분석 연결 (OpenRouter 무료 모델)
+# 11. AI 사진 분석 연결 (Google Gemini 무료 등급 + OpenRouter 무료 모델)
 
 > 2026-12-21 · 고칠지도 시험판(`preview/diagnose/`) · 1인 프로젝트(변희철)
 
@@ -27,7 +27,8 @@ sequenceDiagram
 |---|---|
 | **Edge Function을 거쳐서** 부름 | 시험판은 GitHub Pages(정적)라 브라우저에 키를 넣으면 누구나 훔쳐 쓸 수 있음. 키는 Supabase 비밀 값에만 둠 |
 | **OpenRouter 무료 모델** | 희철 결정(12-21): 먼저 무료로 연결해 보기. 크레딧 없이 하루 50번, 10크레딧 이상 충전하면 하루 1,000번 |
-| 모델 5개 차례로 | `google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `openrouter/free` (모두 사진 입력 가능, 무료). 서버가 하나씩 시도하고, 모두 실패하면 모델별 실패 이유를 `detail`에 담아 돌려줘요. 지시문은 user 메시지 맨 앞에 넣어요(Gemma는 system 역할을 받지 않음). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
+| **Google Gemini 먼저** (12-22) | OpenRouter 무료 모델이 몇 시간째 혼잡(429/503)이라, 희철이 Google AI Studio 키를 비밀 값 `GEMINI_API_KEY`에 넣음. 함수가 `gemini-3.1-flash-lite` → `gemini-3.5-flash` → `gemini-2.5-flash` 순서로 Gemini API(`generateContent`, 사진은 `inline_data`)를 먼저 부르고, 모두 실패하면 아래 OpenRouter 모델로 넘어감. 바꾸려면 비밀 값 `GEMINI_MODELS`. 키를 지우면 OpenRouter만 씀 |
+| 모델 5개 차례로 (OpenRouter, 예비) | `google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `openrouter/free` (모두 사진 입력 가능, 무료). 서버가 하나씩 시도하고, 모두 실패하면 모델별 실패 이유를 `detail`에 담아 돌려줘요. 지시문은 user 메시지 맨 앞에 넣어요(Gemma는 system 역할을 받지 않음). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
 | OpenRouter 계정 설정 | Privacy에서 무료 모델 허용 + **ZDR(데이터 무보관) 전용 끄기**가 필요해요. 켜져 있으면 404 "ZDR violation"으로 모든 무료 모델이 걸러져요 |
 | 무료 모델 혼잡 | 무료 모델은 여럿이 나눠 써서 429(upstream rate-limited)가 자주 나요. 자기 Google AI Studio 키를 OpenRouter BYOK에 넣으면 자기 한도로 쓸 수 있어요 |
 | 하루 횟수 제한 | 한 사람 5번, 전체 40번 (무료 한도 50번 안쪽). DB 함수 `ai_quota_take()` 숫자만 바꾸면 됨 |
@@ -90,11 +91,23 @@ sequenceDiagram
 | 502 | `timeout` / `bad_answer` | 40초 안에 답 없음 / JSON이 아닌 답 | 〃 |
 | 503 | `no_key` | 서버에 OPENROUTER_API_KEY 없음 | 〃 |
 
+### 2-2. Gemini 무료 등급 조건 (공개 서비스에 걸리는 것, 12-22 확인)
+
+출처: [Gemini API 추가 약관](https://ai.google.dev/gemini-api/terms), [가격](https://ai.google.dev/gemini-api/docs/pricing)
+
+| 조건 | 고칠지도에 미치는 영향 |
+|---|---|
+| 무료 등급 입력은 Google 제품 개선(학습)에 쓰이고, **사람 검토자가 읽을 수 있음** | 동의 화면·처리방침 v5에 적음. 얼굴·주소 찍지 않기 안내 |
+| 무료 등급에 **민감·기밀·개인 정보를 보내지 말 것** | 연락처 가리기(maskContact) + 물건만 찍기 안내. 사진에 사람이 찍히면 막을 수 없음 → 정식 출시 땐 유료 등급 권장 |
+| 사용자는 **만 18세 이상**, 18세 미만 대상이거나 이용될 만한 서비스에 쓰지 말 것 | 시험판에는 나이 확인이 없음. 정식 공개 전 동의 화면에 "만 18세 이상" 확인을 넣거나 유료 등급으로 |
+| 이용 가능 지역에서만, EEA·영국·스위스 사용자에게는 **유료만** | 한국 사용자 대상이라 영향 작음 (지역 목록은 공개 전 다시 확인) |
+| 의료 등 전문 조언 금지, 소비자용은 회색지대 | 수리 짐작은 해당 없음. 무료 등급은 개발·시험용 성격이라 정식 출시 땐 유료 등급(사진 1장 약 1원 미만) 권장 |
+
 ## 3. 개인정보 (국외 이전)
 
-- 동의 화면: 처음 사진으로 진단할 때 한 번 "사진을 AI로 살펴볼까요?" — 보내는 것, 받는 곳(OpenRouter·Google·NVIDIA, 미국), 무료 모델이라 제공사가 기록·학습에 쓸 수 있음, 얼굴·주소 찍지 않기, 하루 5번, 거부해도 진단 가능.
-- 동의 기록: `consents` 표 `purpose = 'ai_analysis'`, `version = 'v2'` (12-22: AI 학습·공개 가능성을 더 분명히 적어 v1에서 올림 → 모두 다시 동의). 끄면 `withdrawn_at`이 남고 함수가 거절함.
-- 처리방침 v3 6장: 이전 항목·나라·받는 곳·시기와 방법·목적·보관·거부 방법.
+- 동의 화면: 처음 사진으로 진단할 때 한 번 "사진을 AI로 살펴볼까요?" — 보내는 것, 받는 곳(먼저 Google Gemini API, 막히면 OpenRouter·Google Gemma·NVIDIA, 모두 미국), 사람 검토 가능, 무료 모델이라 제공사가 기록·학습에 쓸 수 있음, 얼굴·주소 찍지 않기, 하루 5번, 거부해도 진단 가능.
+- 동의 기록: `consents` 표 `purpose = 'ai_analysis'`, `version = 'v3'` (12-22: 받는 곳에 Google Gemini API를 더해 v2에서 올림 → 모두 다시 동의. v2: AI 학습·공개 가능성을 더 분명히 적음). 끄면 `withdrawn_at`이 남고 함수가 거절함.
+- 처리방침 v5 6장: 이전 항목·나라·받는 곳·시기와 방법·목적·보관·거부 방법.
 - 사진·증상 원문은 DB에도, 함수 로그에도 남기지 않음 (로그는 모델 이름·걸린 시간·성공 여부만).
 - 새 표 `ai_usage`(날짜·익명 번호·횟수)는 30일 뒤 자동 삭제, 화면에서는 읽기·쓰기 불가.
 
@@ -123,7 +136,8 @@ sequenceDiagram
 | TC-AI-07 | 목록에 없는 원인, 위험 고장인데 diy | 버림 / 서비스센터로 바꿈 | 함수 로컬 ✅ |
 | TC-AI-08 | "AI 없이"를 고름 | AI로 보내지 않음, 기본 진단 | — |
 | TC-AI-09 | 증상에 전화번호·이메일을 적음 | AI로 가는 글에서 "[전화번호 가림]" "[이메일 가림]"으로 바뀜 | 함수 로컬 ✅ |
-| TC-AI-10 | 실제 OpenRouter로 사진 진단 | 30초 안에 결과 | 12-22 시험: 키는 있으나 OpenRouter 401(키 오류) → 기본 진단으로 넘어감 확인. 키 다시 넣은 뒤 재시험 |
+| TC-AI-10 | 실제 OpenRouter로 사진 진단 | 30초 안에 결과 | 12-22 OpenRouter: 무료 모델 모두 혼잡(429/503) → 기본 진단으로 넘어감 확인 |
+| TC-AI-11 | 실제 Google Gemini로 사진 진단 (함수 v13) | 결과가 옴 | 12-22 ✅ 전자레인지 그림 + "돌아가는데 안 데워져요" → `google/gemini-3.1-flash-lite`, 마그네트론 고장(high)·서비스센터, 5.9초. 하늘 그림 → unsure, "전자레인지가 아니라 하늘과 들판 그림" |
 
 ## 7. 파일
 
