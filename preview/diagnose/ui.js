@@ -164,12 +164,14 @@ function nickProblem(n) {
 }
 const fb = (x) => (Array.isArray(x.feedback) ? x.feedback[0] : x.feedback);
 const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, at: +d, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
-// 보여 줄 지난 진단: 서버 기록(이 기기에 있는 자세한 내용을 합침) + 서버에 안 보낸 "그 외" 기록
+// 보여 줄 지난 진단: 서버 기록(이 기기에 있는 자세한 내용을 합침) + 서버에 없는 이 기기 기록("그 외", 저장에 실패했거나 동의하기 전에 한 진단)
+// key: 저장할 때 브라우저가 만든 번호. 저장은 됐는데 답만 못 받은 기록이 두 번 보이지 않게 해요
+const onlyHere = (l) => !l.id && !(S.cloudHist || []).some((c) => l.key && c.id === l.key);
 function histView() {
   const mine = loadHist();
   if (!S.cloudOk || !S.cloudHist) return mine;
-  const cloud = S.cloudHist.map((c) => ({ ...(mine.find((l) => l.id && l.id === c.id) || {}), ...c }));
-  return [...cloud, ...mine.filter((l) => l.itemId === OTHER_ITEM.id)].sort((a, b) => (b.at || 0) - (a.at || 0));
+  const cloud = S.cloudHist.map((c) => ({ ...(mine.find((l) => (l.id || l.key) === c.id) || {}), ...c }));
+  return [...cloud, ...mine.filter(onlyHere)].sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 function refreshCloud() {
   if (!cloudOn()) { S.cloudOk = false; S.cloudFail = false; S.cloudHist = null; return; }
@@ -214,8 +216,8 @@ function homeView() {
       <button class="btn btn-primary big" data-go="s1">${nick ? "진단 시작하기" : "비회원으로 시작하기"}</button>
       <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
     ${S.clearFail ? `<p class="warn" role="alert">이 기기의 기록은 지웠지만 서버 기록은 아직 지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><button class="btn btn-secondary" data-go="clearHist">서버 기록 다시 지우기</button>` : S.cloudFail ? `<p class="warn" role="status">서버에 저장된 기록을 지금 불러오지 못했어요. 이 기기에 남은 기록만 보여 드려요.</p>` : ""}
-    ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
-      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요. ‘그 외’ 가전 기록은 이 기기에만 남아요." : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
+    ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}${S.cloudOk && !x.id ? " · 이 기기에만 있음" : ""}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
+      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? `기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요.${h.some((x) => !x.id) ? " ‘이 기기에만 있음’이라고 적힌 기록은 서버에 없어요." : ""}` : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
     <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 사진 분석 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}</p>`;
 }
 
@@ -669,13 +671,16 @@ async function runDiagnose(save, basic) {
       const { item, price } = compute();
       const r = S.result, cost = faultById(r.candidates[0].faultId);
       const id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+      h[0].key = id; saveHist(h);
       const faultIds = r.candidates.map((c) => c.faultId).slice(0, 5);
       S.saveFail = false;
       const mine = S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
         repair_min: cost.repairMin, repair_max: cost.repairMax, fault_ids: faultIds, route: r.route,
         new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION }, loadNick())
         .then((saved) => {
-          S.diagId = saved; h[0].id = saved; saveHist(h); refreshCloud();
+          if (S.savePromise === mine) S.diagId = saved;
+          // 저장을 기다리는 동안 새 진단이 생겼거나 기록을 지웠을 수 있어서, 지금 목록에서 찾아 고쳐요
+          saveHist(loadHist().map((x) => (x.key === id ? { ...x, id: saved } : x))); refreshCloud();
           CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: r.mode === "ai" ? "ai" : "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
         }, () => { if (S.savePromise !== mine) return; S.saveFail = true; const n = document.getElementById("saveNote"); if (n) n.hidden = false; });  // 실패해도 이 기기 기록은 남아요
     }
