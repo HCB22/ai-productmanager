@@ -11,8 +11,8 @@ import { askRoute, cleanKc, cleanTel, fallbackRoute, faultById, faultsForItem, i
 
 export const PROMPT_VERSION = "or-v3";
 // 1순위 Google Gemini 무료 등급(비밀 값 GEMINI_API_KEY). 앞의 것이 막히면(혼잡·한도·없는 모델) 다음 것을 차례로 시도. 바꾸려면 비밀 값 GEMINI_MODELS에 쉼표로 적기
-// 12-23: 더 정확한 큰 모델(3.5-flash)에 먼저 묻고, 무료 한도가 차거나 늦으면 작은 모델로 넘어가요
-const DEFAULT_GEMINI = ["gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+// 12-23: gemini-3.5-flash는 실제 서버에서 18초 안에 답하지 않아 기본 목록에서 뺐어요
+const DEFAULT_GEMINI = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 // 2순위(예비) OpenRouter 무료 비전 모델(비밀 값 OPENROUTER_API_KEY). 바꾸려면 비밀 값 AI_MODELS에 쉼표로 적기
 const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "openrouter/free"];
 const TIMEOUT_MS = 40_000;
