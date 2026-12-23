@@ -491,7 +491,7 @@ export default function Home() {
                 {!itemId ? "고장 난 물건을 먼저 골라 주세요." : "사진을 올리거나 증상을 골라 주세요. 잘 모르겠으면 증상에 ‘잘 모르겠어요’라고 적어 주세요."}
               </p>
             )}
-            <button className="btn btn-primary" disabled={!itemId || preparing || (!media && !symptom)} onClick={run}>진단하기</button>
+            <button className="btn btn-primary" disabled={!itemId || preparing || (!media && !symptom.trim())} onClick={run}>진단하기</button>
           </>
         )}
 

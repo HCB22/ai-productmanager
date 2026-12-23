@@ -272,6 +272,9 @@ function symptomCount() {
   if (full) full.hidden = S.symptom.length < SYMPTOM_MAX;
 }
 
+// 띄어쓰기만 적은 것은 안 적은 것과 같아요
+const hasSymptom = () => !!S.symptom.trim();
+
 function s3View() {
   return `${progress(3, "어떻게 고장 났나요?")}
     <div class="chips">${HINTS[S.category || "appliance"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
@@ -288,8 +291,8 @@ function s3View() {
       ${isOther() ? "" : `<label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
       <div id="priceNote">${priceNote()}</div>`}
       ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div>` : ""}</details>
-    <p class="hint" id="runHint" role="status" ${S.media || S.symptom ? "hidden" : ""}>${RUN_HINT}</p>
-    <button class="btn btn-primary big next" id="run" ${S.media || S.symptom ? "" : "disabled"}>진단하기</button>`;
+    <p class="hint" id="runHint" role="status" ${S.media || hasSymptom() ? "hidden" : ""}>${RUN_HINT}</p>
+    <button class="btn btn-primary big next" id="run" ${S.media || hasSymptom() ? "" : "disabled"}>진단하기</button>`;
 }
 
 function compute() {
@@ -452,7 +455,7 @@ const ERR = {
   photo: "사진을 확인하는 기능을 불러오지 못했어요. 인터넷은 연결돼 있으니 잠시 후 다시 시도해 주세요.",
   ai: "사진 확인과 AI가 모두 답하지 못했어요. 잠시 후 다시 시도해 주세요.",
 };
-const canSkipPhoto = () => !!S.symptom && S.symptom !== "잘 모르겠어요";
+const canSkipPhoto = () => hasSymptom() && S.symptom !== "잘 모르겠어요";
 function errorView() {
   const back = S.errKind === "offline" && navigator.onLine !== false;
   return `<section class="verdict" role="alert">
@@ -640,6 +643,7 @@ async function runDiagnose(save, basic) {
   if (save && !basic && S.media && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
   const waitedAi = S.aiBusy;  // AI 답을 기다리다가 "기다리지 않고 보기"를 눌렀는지
   stopRun();
+  S.symptom = S.symptom.trim();
   S.saveFail = false;
   const my = runId, gone = () => my !== runId;
   const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
@@ -809,9 +813,9 @@ main.addEventListener("input", (e) => {
     S.symptom = cutSymptom(e.target.value);
     symptomCount();
     const run = document.getElementById("run");
-    if (run) run.disabled = !(S.media || S.symptom);
+    if (run) run.disabled = !(S.media || hasSymptom());
     const hint = document.getElementById("runHint");
-    if (hint) hint.hidden = !!(S.media || S.symptom);
+    if (hint) hint.hidden = !!S.media || hasSymptom();
   }
 });
 main.addEventListener("change", (e) => {
