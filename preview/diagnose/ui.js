@@ -153,7 +153,11 @@ const AI_FAIL = { busy: "AI가 지금 붐벼서 이번에는 기본 방식으로
 const NICK_KEY = "fot-nick";
 const loadNick = () => { try { return localStorage.getItem(NICK_KEY) || ""; } catch (_) { return ""; } };
 const keepNick = (n) => { try { localStorage.setItem(NICK_KEY, n); } catch (_) {} };
-const autoNick = () => "고칠이 " + String(Math.floor(1000 + Math.random() * 9000));
+// 건너뛴 사람에게 지어 주는 별명: 앞말 10 × 사람 10 = 100가지. 낱말을 바꿀 때는 가장 긴 앞말 + 빈칸 + 가장 긴 사람이 12자를 넘지 않게 해요(아래 규칙)
+const NICK_HOW = ["입으로 고친", "더 망가뜨린", "콧김으로 고친", "기합만 넣는", "폼만 잡는", "손만 대면 뚝", "나사 또 잃은", "왕년엔 잘한", "몰래 분해한", "혼나고 고치는"];
+const NICK_WHO = ["옆집삼촌", "박반장", "한사장", "오이장", "김대리", "이과장", "최여사", "정선생", "조카", "막내"];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const autoNick = () => `${pick(NICK_HOW)} ${pick(NICK_WHO)}`;
 // DB와 같은 규칙: 2~12자, 이메일·링크·숫자 7개 이상(전화번호 등) 안 됨
 function nickProblem(n) {
   if (n.length < 2 || n.length > 12) return "2~12자로 적어 주세요.";
