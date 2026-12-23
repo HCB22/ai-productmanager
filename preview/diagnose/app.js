@@ -467,6 +467,17 @@ var FX = (() => {
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return { images: [{ data: b64(c.toDataURL("image/jpeg", 0.85)), type: "image/jpeg", label: "\uC0AC\uC9C4" }], previewUrl: url, kind: "photo" };
   }
+  var MAX_VIDEO_MB = 200;
+  var LOAD_MS = 2e4;
+  var SEEK_MS = 8e3;
+  var AUDIO_MS = 15e3;
+  var SLOW_VIDEO = "\uB3D9\uC601\uC0C1\uC744 \uC77D\uB294 \uB370 \uB108\uBB34 \uC624\uB798 \uAC78\uB824\uC11C \uBA48\uCDC4\uC5B4\uC694. 30\uCD08 \uC548\uC73C\uB85C \uC9E7\uAC8C \uB2E4\uC2DC \uCC0D\uAC70\uB098, \uC0AC\uC9C4\uC73C\uB85C \uC62C\uB824 \uC8FC\uC138\uC694.";
+  function within(p, ms) {
+    let t;
+    return Promise.race([p, new Promise((_, no) => {
+      t = setTimeout(() => no(new Error(SLOW_VIDEO)), ms);
+    })]).finally(() => clearTimeout(t));
+  }
   function seek(v, t) {
     return new Promise((ok) => {
       v.onseeked = () => ok();
@@ -474,27 +485,36 @@ var FX = (() => {
     });
   }
   async function prepareVideo(file) {
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`\uB3D9\uC601\uC0C1\uC774 \uB108\uBB34 \uCEE4\uC694(${MAX_VIDEO_MB}MB\uAE4C\uC9C0). 30\uCD08 \uC548\uC73C\uB85C \uC9E7\uAC8C \uB2E4\uC2DC \uCC0D\uC5B4 \uC8FC\uC138\uC694.`);
     const url = URL.createObjectURL(file);
+    try {
+      return await readVideo(file, url);
+    } catch (e) {
+      URL.revokeObjectURL(url);
+      throw e;
+    }
+  }
+  async function readVideo(file, url) {
     const v = document.createElement("video");
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
     v.src = url;
-    await new Promise((ok, fail) => {
+    await within(new Promise((ok, fail) => {
       v.onloadeddata = () => ok();
       v.onerror = () => fail(new Error("\uB3D9\uC601\uC0C1\uC744 \uC5F4 \uC218 \uC5C6\uC5B4\uC694."));
-    });
+    }), LOAD_MS);
     const dur = Math.min(v.duration || 0, 30);
     const images = [];
     for (const [i, r] of [0.1, 0.35, 0.6, 0.85].entries()) {
-      await seek(v, dur * r);
+      await within(seek(v, dur * r), SEEK_MS);
       const c = canvasFrom(v.videoWidth, v.videoHeight);
       c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
       images.push({ data: b64(c.toDataURL("image/jpeg", 0.8)), type: "image/jpeg", label: `\uB3D9\uC601\uC0C1 \uC7A5\uBA74 ${i + 1} (${(dur * r).toFixed(1)}\uCD08)` });
     }
     let audioSummary;
     try {
-      const a = await analyzeAudio(await file.arrayBuffer());
+      const a = await within(file.arrayBuffer().then(analyzeAudio), AUDIO_MS);
       if (a) {
         images.push({ data: a.spectrogram, type: "image/png", label: "\uC18C\uB9AC \uC2A4\uD399\uD2B8\uB85C\uADF8\uB7A8 (\uAC00\uB85C: \uC2DC\uAC04, \uC138\uB85C: \uC18C\uB9AC \uB192\uC774 0~8kHz, \uBC1D\uC744\uC218\uB85D \uD070 \uC18C\uB9AC)" });
         audioSummary = a.summary;

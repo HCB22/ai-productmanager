@@ -164,12 +164,14 @@ function nickProblem(n) {
 }
 const fb = (x) => (Array.isArray(x.feedback) ? x.feedback[0] : x.feedback);
 const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, at: +d, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
-// 보여 줄 지난 진단: 서버 기록(이 기기에 있는 자세한 내용을 합침) + 서버에 안 보낸 "그 외" 기록
+// 보여 줄 지난 진단: 서버 기록(이 기기에 있는 자세한 내용을 합침) + 서버에 없는 이 기기 기록("그 외", 저장에 실패했거나 동의하기 전에 한 진단)
+// key: 저장할 때 브라우저가 만든 번호. 저장은 됐는데 답만 못 받은 기록이 두 번 보이지 않게 해요
+const onlyHere = (l) => !l.id && !(S.cloudHist || []).some((c) => l.key && c.id === l.key);
 function histView() {
   const mine = loadHist();
   if (!S.cloudOk || !S.cloudHist) return mine;
-  const cloud = S.cloudHist.map((c) => ({ ...(mine.find((l) => l.id && l.id === c.id) || {}), ...c }));
-  return [...cloud, ...mine.filter((l) => l.itemId === OTHER_ITEM.id)].sort((a, b) => (b.at || 0) - (a.at || 0));
+  const cloud = S.cloudHist.map((c) => ({ ...(mine.find((l) => (l.id || l.key) === c.id) || {}), ...c }));
+  return [...cloud, ...mine.filter(onlyHere)].sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 function refreshCloud() {
   if (!cloudOn()) { S.cloudOk = false; S.cloudFail = false; S.cloudHist = null; return; }
@@ -214,8 +216,8 @@ function homeView() {
       <button class="btn btn-primary big" data-go="s1">${nick ? "진단 시작하기" : "비회원으로 시작하기"}</button>
       <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
     ${S.clearFail ? `<p class="warn" role="alert">이 기기의 기록은 지웠지만 서버 기록은 아직 지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><button class="btn btn-secondary" data-go="clearHist">서버 기록 다시 지우기</button>` : S.cloudFail ? `<p class="warn" role="status">서버에 저장된 기록을 지금 불러오지 못했어요. 이 기기에 남은 기록만 보여 드려요.</p>` : ""}
-    ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
-      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? "기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요. ‘그 외’ 가전 기록은 이 기기에만 남아요." : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
+    ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}${S.cloudOk && !x.id ? " · 이 기기에만 있음" : ""}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
+      <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? `기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요.${h.some((x) => !x.id) ? " ‘이 기기에만 있음’이라고 적힌 기록은 서버에 없어요." : ""}` : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
     <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 사진 분석 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}</p>`;
 }
 
@@ -261,12 +263,26 @@ function s2View() {
     <button class="btn btn-primary big next" data-go="s3" ${S.preparing ? "disabled" : ""}>${m ? "다음" : "사진 없이 다음"}</button>`;
 }
 
+// 증상은 서버에 200자까지 저장돼서(DB diagnoses.symptom) 화면에서도 200자까지만 받아요
+const SYMPTOM_MAX = 200;
+const cutSymptom = (t) => t.slice(0, SYMPTOM_MAX);
+function symptomCount() {
+  const n = document.getElementById("symCount"), full = document.getElementById("symFull");
+  if (n) n.textContent = `${S.symptom.length} / ${SYMPTOM_MAX}자`;
+  if (full) full.hidden = S.symptom.length < SYMPTOM_MAX;
+}
+
+// 띄어쓰기만 적은 것은 안 적은 것과 같아요
+const hasSymptom = () => !!S.symptom.trim();
+
 function s3View() {
   return `${progress(3, "어떻게 고장 났나요?")}
     <div class="chips">${HINTS[S.category || "appliance"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
     ${S.micOff ? "" : `<button class="btn ${S.listening ? "btn-primary" : "btn-secondary"} big mic" data-go="mic">${S.listening ? "듣고 있어요… 다 말하면 누르세요" : "🎤 말로 설명하기"}</button>`}
     ${S.micNote ? `<p class="small">${esc(S.micNote)}</p>` : ""}
-    <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="300" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
+    <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="${SYMPTOM_MAX}" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
+    <p class="small" id="symCount">${S.symptom.length} / ${SYMPTOM_MAX}자</p>
+    <p class="warn" id="symFull" role="status" ${S.symptom.length < SYMPTOM_MAX ? "hidden" : ""}>${SYMPTOM_MAX}자까지만 적을 수 있어요. 중요한 내용만 짧게 적어 주세요.</p>
     <div class="section"><div class="step">산 지 얼마나 됐나요?</div>
       <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join("")}</div></div>
     <details class="section"><summary>${isOther() ? "더 적기: 모델명·산 곳 (선택)" : "직접 고치기: 제품 이름·산 가격 (선택)"}</summary>
@@ -275,8 +291,8 @@ function s3View() {
       ${isOther() ? "" : `<label class="field">산 가격<input id="priceText" type="text" inputmode="numeric" maxlength="12" value="${esc(S.priceText)}" placeholder="예: 3만원"></label>
       <div id="priceNote">${priceNote()}</div>`}
       ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div>` : ""}</details>
-    <p class="hint" id="runHint" role="status" ${S.media || S.symptom ? "hidden" : ""}>${RUN_HINT}</p>
-    <button class="btn btn-primary big next" id="run" ${S.media || S.symptom ? "" : "disabled"}>진단하기</button>`;
+    <p class="hint" id="runHint" role="status" ${S.media || hasSymptom() ? "hidden" : ""}>${RUN_HINT}</p>
+    <button class="btn btn-primary big next" id="run" ${S.media || hasSymptom() ? "" : "disabled"}>진단하기</button>`;
 }
 
 function compute() {
@@ -300,8 +316,22 @@ const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(${/^google\/g
 // 서비스센터에 맡길 때 할 일 한 줄 + 순서대로 물어볼 곳
 const serviceTodo = (steps, itemId) => (steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
   : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(itemId)[0] });
+// 어느 번호가 틀렸는지: 회사 ID, 라벨에서 읽은 번호(label), 지도(map) (정식 앱과 같은 값)
+const wrongValue = (who, r) => (who.brand !== "other" ? who.brand : r.label?.tel ? "label" : "map");
+// 틀린 번호 신고: 보낸 것이 확인됐을 때만 고맙다고 해요. 화면 전체를 다시 그리면 펼친 칸이 닫혀서 이 자리만 바꿔요
+const wrongBody = () => (S.reported === "sent" ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>`
+  : `${S.reported === "fail" ? `<p class="warn">신고를 보내지 못했어요. 인터넷을 확인하고 잠시 후 다시 눌러 주세요.</p>` : ""}
+    <button class="btn btn-secondary" data-go="wrong" ${S.reported === "sending" ? "disabled" : ""}>${S.reported === "sending" ? "보내는 중이에요…" : "전화번호가 틀렸어요"}</button>
+    <p class="small">누르면 물건 종류와 회사 이름만 보내요. 누가 보냈는지는 남기지 않아요.</p>`);
+function reportWrong() {
+  if (S.reported === "sending" || S.reported === "sent") return;
+  const my = S.result;  // 그사이 다른 진단으로 넘어갔으면 그 화면은 건드리지 않아요
+  const show = (v) => { if (S.result !== my) return; S.reported = v; const n = document.getElementById("wrongBox"); if (n) n.innerHTML = wrongBody(); };
+  show("sending");
+  CLOUD.reportWrong(S.itemId, S.wrongValue).then(() => show("sent"), () => show("fail"));
+}
 const serviceMore = (steps) => `${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
-      ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}`;
+      ${CLOUD ? `<div id="wrongBox" role="status">${wrongBody()}</div>` : ""}`;
 const causeList = (r) => `<ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
         return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>`;
 
@@ -312,6 +342,7 @@ function otherView() {
   const who = resolveBrand(S.brand, fullName(), r.productGuess ?? "");
   const steps = contactSteps({ brand: who.brand, itemId: OTHER_ITEM.id, category: OTHER_ITEM.category, label: r.label, purchase: S.purchase });
   const todo = serviceTodo(steps, OTHER_ITEM.id);
+  S.wrongValue = wrongValue(who, r);
   if (top.diy === "easy") todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
   S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety}` : ""}`, action: todo.text,
     contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
@@ -359,6 +390,7 @@ function resultView() {
       <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (/sneakers|dress_shoes/.test(item.id) ? "구두 수선집" : item.id === "bag" ? "가방 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
   } else if (r.route === "service_center" && item.category === "appliance") {
     todo = serviceTodo(steps, item.id);
+    S.wrongValue = wrongValue(who, r);
     more = serviceMore(steps);
   } else {
     const ls = repairLinks(r.route, who.brand, item.id, item.category);
@@ -439,7 +471,7 @@ const ERR = {
   photo: "사진을 확인하는 기능을 불러오지 못했어요. 인터넷은 연결돼 있으니 잠시 후 다시 시도해 주세요.",
   ai: "사진 확인과 AI가 모두 답하지 못했어요. 잠시 후 다시 시도해 주세요.",
 };
-const canSkipPhoto = () => !!S.symptom && S.symptom !== "잘 모르겠어요";
+const canSkipPhoto = () => hasSymptom() && S.symptom !== "잘 모르겠어요";
 function errorView() {
   const back = S.errKind === "offline" && navigator.onLine !== false;
   return `<section class="verdict" role="alert">
@@ -550,8 +582,9 @@ function toggleMic() {
     const before = S.symptom && S.symptom !== "잘 모르겠어요" ? S.symptom + " " : "";
     rec.onresult = (e) => {
       const t = [...e.results].map((x) => x[0].transcript).join("");
-      S.symptom = before + t;
+      S.symptom = cutSymptom(before + t);
       const box = document.getElementById("symptom"); if (box) box.value = S.symptom;
+      symptomCount();
     };
     rec.onerror = (e) => set({ listening: false, micOff: e.error === "not-allowed" || e.error === "service-not-allowed", micNote: e.error === "no-speech" ? "말소리가 안 들렸어요. 다시 눌러 말해 주세요." : "이 화면에서는 말하기를 쓸 수 없어요. 아래에 적어 주세요." });
     rec.onend = () => set({ listening: false });
@@ -587,6 +620,19 @@ function aiPayload() {
   const media = [...(S.media?.images ?? []), ...(S.labelPhoto?.images ?? []).map((m) => ({ ...m, label: "제품 라벨(명판) 사진" }))].slice(0, 6);
   return { itemId: S.itemId, symptom: S.symptom === "잘 모르겠어요" ? "" : S.symptom, audioSummary: S.media?.audioSummary || "", productName: fullName(), media };
 }
+// AI 요청은 한 번에 하나만. 기다리다 그만두고 같은 내용으로 다시 누르면 새로 보내지 않고 보낸 요청의 답을 이어서 기다려요
+// (하루 횟수를 두 번 쓰지 않게). 사진이나 증상이 바뀌었으면 앞의 요청을 끊고 새로 보내요.
+let aiJob = null;
+function dropAi() { aiJob?.ctl.abort(); aiJob = null; }
+function askAi() {
+  const payload = aiPayload(), key = JSON.stringify(payload);
+  if (aiJob?.key === key) return aiJob.promise;
+  dropAi();
+  const ctl = new AbortController();
+  const job = aiJob = { key, ctl, promise: CLOUD.aiDiagnose(payload, ctl.signal) };
+  job.promise.catch(() => { if (aiJob === job) aiJob = null; });  // 실패한 요청은 다시 쓰지 않아요
+  return job.promise;
+}
 // 서버 답을 한 번 더 확인: 이 물건의 고장 목록에 있는 것만
 function aiResult(x) {
   if (!x || !Array.isArray(x.candidates)) return null;
@@ -613,6 +659,8 @@ async function runDiagnose(save, basic) {
   if (save && !basic && S.media && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
   const waitedAi = S.aiBusy;  // AI 답을 기다리다가 "기다리지 않고 보기"를 눌렀는지
   stopRun();
+  S.symptom = S.symptom.trim();
+  S.reported = "";
   S.saveFail = false;
   const my = runId, gone = () => my !== runId;
   const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
@@ -637,9 +685,10 @@ async function runDiagnose(save, basic) {
   let result = null;
   if (useAi) {
     waitScreen({ aiBusy: true });
-    try { result = aiResult(await within(CLOUD.aiDiagnose(aiPayload()), AI_MS)); }
+    try { result = aiResult(await within(askAi(), AI_MS)); }
     catch (e) { result = null; S.aiNote = AI_FAIL[navigator.onLine === false ? "offline" : e?.name === "AbortError" ? "timeout" : e?.code] || ""; }
     if (gone()) return;
+    dropAi();  // 답을 받았거나 너무 늦어서 끝난 요청
     // 사진을 아무도 확인하지 못했으면 값을 지어내지 않아요
     if (!result && !photoSeen) return fail(navigator.onLine === false ? "offline" : "ai");
     stopRun();
@@ -669,13 +718,16 @@ async function runDiagnose(save, basic) {
       const { item, price } = compute();
       const r = S.result, cost = faultById(r.candidates[0].faultId);
       const id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+      h[0].key = id; saveHist(h);
       const faultIds = r.candidates.map((c) => c.faultId).slice(0, 5);
       S.saveFail = false;
-      const mine = S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
+      const mine = S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: cutSymptom(S.symptom || "(증상 없음)"), age: S.age, verdict: v,
         repair_min: cost.repairMin, repair_max: cost.repairMax, fault_ids: faultIds, route: r.route,
         new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION }, loadNick())
         .then((saved) => {
-          S.diagId = saved; h[0].id = saved; saveHist(h); refreshCloud();
+          if (S.savePromise === mine) S.diagId = saved;
+          // 저장을 기다리는 동안 새 진단이 생겼거나 기록을 지웠을 수 있어서, 지금 목록에서 찾아 고쳐요
+          saveHist(loadHist().map((x) => (x.key === id ? { ...x, id: saved } : x))); refreshCloud();
           CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: r.mode === "ai" ? "ai" : "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
         }, () => { if (S.savePromise !== mine) return; S.saveFail = true; const n = document.getElementById("saveNote"); if (n) n.hidden = false; });  // 실패해도 이 기기 기록은 남아요
     }
@@ -705,6 +757,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "aiYes" || d.go === "aiNo") {
     const was = loadAi()?.on === true;
     keepAi(d.go === "aiYes");
+    if (d.go === "aiNo") dropAi();
     if (d.go === "aiNo" && was && CLOUD) CLOUD.aiWithdraw().catch(() => {});  // 서버 동의 기록에 철회 시각 남김
     if (S.afterAi === "run") runDiagnose(true); else set({ step: "home" });
   }
@@ -723,7 +776,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "basic") runDiagnose(true, true);
   else if (d.go === "stop") { stopRun(); set({ step: "s3" }); }
   else if (d.go === "back") { rec?.stop(); if (S.step === "s1" && S.category) set({ category: "", itemId: "" }); else set({ step: BACK[S.step] ?? "home" }); }
-  else if (d.go === "restart") { ttsStop(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
+  else if (d.go === "restart") { ttsStop(); dropAi(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
   else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; S.clearFail = false; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, () => { S.clearFail = true; if (S.step === "home") render(); }); }
@@ -732,7 +785,7 @@ main.addEventListener("click", (e) => {
   else if (d.item) { set({ itemId: d.item }); if (isOther()) document.getElementById("otherName")?.focus(); }
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
-  else if (d.go === "wrong") set({ reported: true });
+  else if (d.go === "wrong") reportWrong();
   else if (d.go === "callView") openCall();
   else if (d.near) findNear(d.near);
   else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); searchPlaces(`${v} ${d.dong}`, null).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }
@@ -774,11 +827,12 @@ main.addEventListener("input", (e) => {
   }
   if (e.target.id === "priceText") { S.priceText = e.target.value; document.getElementById("priceNote").innerHTML = priceNote(); }
   if (e.target.id === "symptom") {
-    S.symptom = e.target.value;
+    S.symptom = cutSymptom(e.target.value);
+    symptomCount();
     const run = document.getElementById("run");
-    if (run) run.disabled = !(S.media || S.symptom);
+    if (run) run.disabled = !(S.media || hasSymptom());
     const hint = document.getElementById("runHint");
-    if (hint) hint.hidden = !!(S.media || S.symptom);
+    if (hint) hint.hidden = !!S.media || hasSymptom();
   }
 });
 main.addEventListener("change", (e) => {
@@ -797,7 +851,7 @@ function applyEasy(on) {
   try { localStorage.setItem("easy", on ? "1" : "0"); } catch (_) {}
 }
 easyBtn.onclick = () => applyEasy(root.className !== "easy");
-document.getElementById("brand").onclick = () => { ttsStop(); stopRun(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
+document.getElementById("brand").onclick = () => { ttsStop(); stopRun(); dropAi(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
 let easy = true;
 try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
 applyEasy(easy);

@@ -31,7 +31,7 @@ sequenceDiagram
 | 모델 5개 차례로 (OpenRouter, 예비) | (예비) `google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `openrouter/free` (모두 사진 입력 가능, 무료). 서버가 하나씩 시도하고, 모두 실패하면 모델별 실패 이유를 `detail`에 담아 돌려줘요. 지시문은 user 메시지 맨 앞에 넣어요(Gemma는 system 역할을 받지 않음). 바꾸려면 비밀 값 `AI_MODELS`에 쉼표로 적기 |
 | OpenRouter 계정 설정 | Privacy에서 무료 모델 허용 + **ZDR(데이터 무보관) 전용 끄기**가 필요해요. 켜져 있으면 404 "ZDR violation"으로 모든 무료 모델이 걸러져요 |
 | 무료 모델 혼잡 | 무료 모델은 여럿이 나눠 써서 429(upstream rate-limited)가 자주 나요. 자기 Google AI Studio 키를 OpenRouter BYOK에 넣으면 자기 한도로 쓸 수 있어요 |
-| 하루 횟수 제한 | 한 사람 5번, 전체 40번 (무료 한도 50번 안쪽). DB 함수 `ai_quota_take()` 숫자만 바꾸면 됨 |
+| 하루 횟수 제한 | 한 사람 5번, 전체 40번 (무료 한도 50번 안쪽). DB 함수 `ai_quota_take()` 숫자만 바꾸면 됨. AI가 답을 못 주면(붐빔·늦음·오류·엉뚱한 답) `ai_quota_refund()`로 돌려줌(한 사람 하루 5번까지, 서버만 호출) |
 | 새 제품 가격 추정은 안 받음 | 무료 모델의 가격 추정은 믿기 어려움 → 화면은 표의 가격 범위 사용 (기존 규칙: 모를 때 값을 지어내지 않음) |
 | 기기 안 사진 확인은 그대로 | 음식·동물·풍경 사진은 AI에 보내기 전에 걸러서 횟수와 개인정보를 아낌 |
 
@@ -150,4 +150,5 @@ sequenceDiagram
 - `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v1`)
 - `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙에서 필요한 것만 뽑은 파일 (`build.sh` → `gen.mjs`로 생성, 직접 고치지 않음)
 - `supabase/migrations/20261221_ai_analysis.sql` — 동의 목적 추가, `ai_usage`, `ai_quota_take()`
-- `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html` (v5)
+- `supabase/migrations/20261223_ai_quota_refund.sql` — 실패한 횟수 돌려주기 `ai_quota_refund()`
+- `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html`

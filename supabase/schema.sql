@@ -452,3 +452,37 @@ begin
      and greatest(created_at, last_sign_in_at, updated_at) < now() - interval '1 year';
 end $$;
 revoke all on function public.purge_expired_data() from public, anon, authenticated;
+
+-- ───────── 2026-12-23 AI가 실패하면 하루 횟수 돌려주기 ─────────
+-- 전에는 AI가 바쁘거나 늦어서 답을 못 줘도 하루 5번에서 1번이 줄었어요. 이제 Edge Function(ai-diagnose)이 실패를 확인하면 돌려줘요.
+-- 돌려주는 것도 한 사람 하루 5번까지: AI가 계속 실패할 때 끝없이 다시 보내 무료 한도를 다 쓰는 것을 막아요.
+alter table public.ai_usage add column refunds int not null default 0 check (refunds >= 0);
+comment on column public.ai_usage.refunds is 'AI가 실패해서 돌려준 횟수 (하루 5번까지)';
+
+-- 서버(service role)만 부를 수 있어요. 사용자가 직접 부르면 자기 횟수를 되돌릴 수 있으니까요.
+create or replace function public.ai_quota_refund(p_user uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  update public.ai_usage set n = n - 1, refunds = refunds + 1
+   where day = (now() at time zone 'Asia/Seoul')::date and user_id = p_user and n > 0 and refunds < 5;
+  return found;
+end $$;
+revoke all on function public.ai_quota_refund(uuid) from public, anon, authenticated;
+grant execute on function public.ai_quota_refund(uuid) to service_role;
+
+-- ───────── 2026-12-23 "전화번호가 틀렸어요" 신고 받기 ─────────
+-- 전에는 시험판에서 눌러도 고맙다는 글만 나오고 아무것도 보내지 않았어요.
+-- 로그인(익명 계정)이나 기록 저장 동의가 없어도 신고할 수 있게 anon도 부를 수 있는 함수로 받아요. 누가 보냈는지는 남기지 않아요.
+-- 받는 것은 물건 ID와 회사 ID 모양의 짧은 글자뿐이고, 서비스 전체 하루 100건까지만 받아요(도배 방지).
+create or replace function public.report_wrong_number(p_item text, p_value text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if p_item is null or p_item !~ '^[a-z_]{1,40}$' or p_value is null or p_value !~ '^[a-z_]{1,40}$' then return false; end if;
+  perform pg_advisory_xact_lock(hashtext('wrong_number'));   -- 동시에 눌러도 상한을 넘지 않게
+  if (select count(*) from public.events
+       where type = 'wrong_number' and created_at > now() - interval '24 hours') >= 100 then return false; end if;
+  insert into public.events (type, data) values ('wrong_number', jsonb_build_object('item_id', p_item, 'value', p_value));
+  return true;
+end $$;
+revoke all on function public.report_wrong_number(text, text) from public;
+grant execute on function public.report_wrong_number(text, text) to anon, authenticated;
