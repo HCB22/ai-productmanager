@@ -24,7 +24,7 @@ before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
 // server(경로, 요청) → { status, json } 또는 undefined(빈 목록)
-async function open(t, server = () => {}, store = stored(), ctxOpt = {}) {
+async function open(t, server = () => {}, store = stored(), { ctxPhoto = "async()=>({ok:true})", ...ctxOpt } = {}) {
   const ctx = await browser.newContext({ locale: "ko-KR", ...ctxOpt });
   t.after(() => ctx.close());
   const page = await ctx.newPage();
@@ -35,7 +35,7 @@ async function open(t, server = () => {}, store = stored(), ctxOpt = {}) {
     const req = route.request(), u = new URL(req.url());
     if (u.href.startsWith(BASE)) {
       const f = path.join(ROOT, decodeURIComponent(u.pathname.slice(new URL(BASE).pathname.length)));
-      if (f.endsWith("photo-check.js")) return route.fulfill({ contentType: MIME[".js"], body: "window.FXPhoto={preload:async()=>{},checkPhoto:async()=>({ok:true})}" });
+      if (f.endsWith("photo-check.js")) return route.fulfill({ contentType: MIME[".js"], body: `window.FXPhoto={preload:async()=>{},checkPhoto:${ctxPhoto}}` });
       return fs.existsSync(f) ? route.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || "application/octet-stream" }) : route.fulfill({ status: 404, body: "" });
     }
     if (u.hostname.endsWith(".supabase.co")) {
@@ -51,10 +51,10 @@ async function open(t, server = () => {}, store = stored(), ctxOpt = {}) {
   await page.goto(BASE + "preview/diagnose/index.html");
   return { page, calls, count: (m, p) => calls.filter((c) => c.method === m && c.path === p).length };
 }
-async function toSymptom(page, { photo, brand } = {}) {
+async function toSymptom(page, { photo, brand, cat = "appliance", item = "kettle" } = {}) {
   await page.click("[data-go='s1']");
-  await page.click("[data-cat='appliance']");
-  await page.click("[data-item='kettle']");
+  await page.click(`[data-cat='${cat}']`);
+  await page.click(`[data-item='${item}']`);
   if (brand) await page.click(`[data-brand='${brand}']`);
   await page.click("#s1Next");
   if (photo) { await page.setInputFiles("#file", { name: "a.png", mimeType: "image/png", buffer: PNG }); await page.waitForSelector(".preview img"); }
@@ -143,7 +143,7 @@ test("2. AI가 실패한 뒤 다시 진단하면 새로 보내요", async (t) =>
   await page.click("#run");
   await page.waitForSelector(".compare");
   assert.match(await page.locator(".verdict").innerText(), /붐벼서/);
-  await page.locator("[data-go='retry']").evaluate((b) => b.click());
+  await page.locator("[data-go='retry']").first().evaluate((b) => b.click());
   await page.click("#run");
   await page.waitForSelector(".compare");
   assert.match(await page.locator(".verdict").innerText(), /AI\(/);
@@ -263,6 +263,92 @@ test("8. '잘 모르겠어요'만 고르면 AI에 묻지 않아요", async (t) =
   assert.equal(count("POST", "ai-diagnose"), 0);
 });
 
+// ───── 12-23 피드백: 사진 인식, 서로 다른 결론, 교체 전 확인 ─────
+const aiAnswer = (o) => {
+  const rows = [];
+  return (c) => {
+    if (c.path === "ai-diagnose") return { json: { ...AI_OK, ...o } };
+    if (c.path !== "diagnoses") return null;
+    if (c.method === "GET") return { json: rows };
+    rows.push({ ...c.body, created_at: new Date().toISOString(), feedback: null });
+    return { status: 201, json: [c.body] };
+  };
+};
+const texts = async (page) => ({ verdict: await page.locator(".verdict").innerText(), todo: await page.locator(".todo").innerText(), all: await page.locator("#main").innerText() });
+
+test("10. 결론이 '직접 고쳐 보세요'면 AI가 수선집을 골라도 할 일이 같아요", async (t) => {
+  const { page, calls } = await open(t, aiAnswer({ candidates: [{ faultId: "padding-tear", likelihood: "high", reason: "시험" }], route: "local_shop" }), stored(true));
+  await toSymptom(page, { photo: true, cat: "clothing", item: "padding" });
+  await page.click("[data-hint='구멍이 났어요·찢어졌어요']");
+  await page.click("#run");
+  await page.waitForSelector(".compare");
+  const x = await texts(page);
+  assert.match(x.verdict, /직접 고쳐 보세요/);
+  assert.match(x.todo, /직접 고쳐 보세요/);
+  assert.doesNotMatch(x.todo, /맡기세요/);
+  await page.waitForTimeout(300);
+  assert.equal(calls.find((c) => c.method === "POST" && c.path === "diagnoses").body.route, "diy", "저장도 화면과 같게");
+  // 지난 진단으로 다시 열어도 같아요
+  await page.click("#brand");
+  await page.click(".hist-btn >> nth=0");
+  assert.doesNotMatch(await page.locator(".todo").innerText(), /맡기세요/);
+});
+
+test("11. 바꾸기를 추천할 때 원인과 콘센트 확인이 버리는 방법보다 먼저 나와요", async (t) => {
+  const { page } = await open(t);
+  await toSymptom(page);
+  await page.click(POWER);
+  await page.click("#run");
+  await page.waitForSelector(".compare");
+  const { all, verdict } = await texts(page);
+  const at = (s) => { const i = all.indexOf(s); assert.ok(i >= 0, s); return i; };
+  assert.ok(at("짐작한 원인") < at("다른 콘센트에 바로 꽂아") && at("다른 콘센트에 바로 꽂아") < at("바꾸는 걸 추천해요") && at("바꾸는 걸 추천해요") < at("수거함"));
+  assert.doesNotMatch(verdict, /바꾸는 걸 추천/);
+});
+
+test("11. 탄 냄새가 나면 콘센트에 다시 꽂아 보라고 하지 않고 직접 고치라고도 하지 않아요", async (t) => {
+  const { page } = await open(t, aiAnswer({ candidates: [{ faultId: "hairdryer-filter", likelihood: "high", reason: "시험" }], route: "diy" }), stored(true));
+  await toSymptom(page, { item: "hairdryer" });
+  await page.fill("#symptom", "탄 냄새가 나고 꺼져요");
+  await page.click("#run");
+  await page.waitForSelector(".compare");
+  const { all, verdict } = await texts(page);
+  assert.match(verdict, /바로 끄고 쓰지 마세요/);
+  assert.match(all, /코드를 뽑으세요/);
+  assert.doesNotMatch(all, /다른 콘센트|직접 고쳐 보세요/);
+});
+
+test("12. AI를 켰으면 휴대폰 안 사진 확인이 늦거나 잘못 걸러도 AI 답이 바로 나와요", async (t) => {
+  for (const ctxPhoto of ["()=>new Promise(()=>{})", "async()=>({ok:false})", "async()=>{throw new Error('load')}"]) {
+    const { page, count } = await open(t, aiAnswer({}), stored(true), { ctxPhoto });
+    await toSymptom(page, { photo: true });
+    await page.click(POWER);
+    await page.click("#run");
+    await page.waitForSelector(".compare", { timeout: 5000 });
+    assert.equal(count("POST", "ai-diagnose"), 1);
+  }
+});
+
+test("12. AI가 답을 못 주고 물건 사진도 아니면 값을 지어내지 않고, 증상만으로 볼지 고를 수 있어요", async (t) => {
+  const { page } = await open(t, (c) => (c.path === "ai-diagnose" ? { status: 429, json: { error: "busy" } } : null), stored(true), { ctxPhoto: "async()=>({ok:false})" });
+  await toSymptom(page, { photo: true });
+  await page.click(POWER);
+  await page.click("#run");
+  await page.getByText("사진을 다시 찍어 주세요").waitFor();
+  assert.equal(await page.locator(".compare").count(), 0);
+  await page.click("[data-go='basic']");
+  await page.waitForSelector(".compare");
+});
+
+test("13. 가능성이 높은 원인으로 결론을 내요 (AI가 순서를 바꿔 보내도)", async (t) => {
+  const { page } = await open(t, aiAnswer({ candidates: [{ faultId: "kettle-leak", likelihood: "low", reason: "" }, { faultId: "kettle-scale", likelihood: "high", reason: "" }], route: "diy" }), stored(true));
+  await toSymptom(page);
+  await page.fill("#symptom", "늦게 끓어요");
+  await page.click("#run");
+  await page.waitForSelector(".compare");
+  assert.match((await texts(page)).verdict, /물때/);
+});
+
 // ───── 위치 이용 동의 ─────
 const GEO = { permissions: ["geolocation"], geolocation: { latitude: 35.858, longitude: 128.63 } };
 async function toNear(page) {
@@ -325,7 +411,7 @@ async function callFunction(gemini, extra = {}) {
     log.push({ url: String(url), headers: opt.headers, body: opt.body });
     if (String(url).endsWith("/ai_quota_take")) return Response.json(extra.quota ?? "ok");
     if (String(url).endsWith("/ai_quota_refund")) { if (extra.refundFails) throw new Error("down"); return Response.json(true); }
-    return gemini();
+    return gemini(String(url));
   };
   const jwt = `h.${Buffer.from(JSON.stringify({ sub: session.uid, name: "한글?>" })).toString("base64url")}.s`;
   try {
@@ -358,5 +444,13 @@ test("8. 서버는 설명만 와도 답하고, 본 적 없는 사진 이야기�
   for (const input of [{ itemId: "kettle", symptom: "  " }, { itemId: "kettle", symptom: "불이 안 들어와요", media: [{ data: "AAAA", type: "text/html" }] }]) {
     const bad = await callFunction(answer(AI_OK), { input });
     assert.deepEqual([bad.status, bad.json.error, bad.quota], [400, "bad_request", 0]);
+  }
+});
+
+test("13. 첫 AI 모델이 막히거나 엉뚱한 답을 하면 다음 모델에 묻고, 가능성이 높은 원인을 먼저 줘요", async () => {
+  const good = { ...AI_OK, candidates: [{ faultId: "kettle-leak", likelihood: "low", reason: "" }, { faultId: "kettle-switch", likelihood: "high", reason: "" }] };
+  for (const first of [() => Response.json({ error: { message: "quota" } }, { status: 429 }), answer("모르겠어요")]) {
+    const r = await callFunction((url) => (url.includes("/m1:") ? first() : answer(good)()), { GEMINI_MODELS: "m1,m2" });
+    assert.deepEqual([r.status, r.json.model, r.json.candidates[0].faultId, r.refunds.length], [200, "google/m2", "kettle-switch", 0]);
   }
 });

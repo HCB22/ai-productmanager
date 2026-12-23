@@ -2,17 +2,14 @@
 // 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
-const HINTS = {
-  appliance: ["전원이 안 켜져요", "이상한 소리가 나요", "금방 꺼져요", "소리가 안 나요", "안 데워져요", "잘 모르겠어요"],
-  clothing: ["지퍼가 고장 났어요", "구멍이 났어요·찢어졌어요", "단추가 떨어졌어요", "밑창·굽이 떨어졌어요", "끈·손잡이가 끊어졌어요", "잘 모르겠어요"],
-};
 const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
 const MODEL_URL = "model/model.json";
 const CAT_ICON = { appliance: "🔌", clothing: "👕" };
 const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" };
+const LIKELY_ORDER = ["high", "medium", "low"];
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" };
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점에 맡기세요", diy: "직접 고쳐 볼 수 있어요" };
 const ITEM_ICON = { earbuds: "🎧", kettle: "🫖", microwave: "📦", hairdryer: "💨", vacuum: "🧹", smartphone: "📱", rice_cooker: "🍚", fan: "🌀", airfryer: "🍟", heating_pad: "🛏️", humidifier: "💧", padding: "🧥", jeans: "👖", shirt: "👕", sneakers: "👟", dress_shoes: "👞", bag: "👜", other_appliance: "🔧" };
@@ -313,7 +310,7 @@ const hasSymptom = () => !!S.symptom.trim();
 const canAskAi = () => !!S.media || (hasSymptom() && S.symptom !== "잘 모르겠어요");
 function s3View() {
   return `${progress(3, "어떻게 고장 났나요?")}
-    <div class="chips">${HINTS[S.category || "appliance"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
+    <div class="chips">${[...(SYMPTOM_CHIPS[S.itemId] ?? []), "잘 모르겠어요"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
     ${S.micOff ? "" : `<button class="btn ${S.listening ? "btn-primary" : "btn-secondary"} big mic" data-go="mic">${S.listening ? "듣고 있어요… 다 말하면 누르세요" : "🎤 말로 설명하기"}</button>`}
     ${S.micNote ? `<p class="small">${esc(S.micNote)}</p>` : ""}
     <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="${SYMPTOM_MAX}" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
@@ -335,10 +332,14 @@ function s3View() {
 function compute() {
   const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
   const price = pickPrice(item, parsePrice(S.priceText), r.priceGuess);
-  const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
+  // 탄 냄새·불꽃 같은 위험한 증상이면 쉬운 고장이어도 직접 고치라고 하지 않아요
+  const danger = isDanger(item.category, S.symptom);
+  const v = decide({ diy: danger ? "pro" : top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
   const who = resolveBrand(S.brand, S.productName, r.productGuess ?? "");
   const steps = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: r.label, purchase: S.purchase });
-  return { r, item, top, price, v, who, steps };
+  const route = routeForVerdict(v, r.route, danger ? { diy: "pro" } : top, item.category);  // "지금 할 일"이 결론과 어긋나지 않게
+  const checks = firstChecks({ category: item.category, itemId: item.id, symptom: S.symptom, fault: top });
+  return { r: { ...r, route }, item, top, price, v, who, steps, checks, danger };
 }
 
 // 큰 버튼 하나: 전화번호가 있으면 전화 걸기, 없으면 링크
@@ -375,13 +376,15 @@ const causeList = (r) => `<ul class="list">${r.candidates.map((c) => { const f =
 // 그 외 가전의 결론 한 줄 (값을 몰라서 "고치기/바꾸기"는 계산하지 않음)
 const otherTitle = (top) => (top.diy === "easy" ? "먼저 청소해 보세요" : "서비스센터에 먼저 물어보세요");
 function otherView() {
-  const r = S.result, name = itemName(), top = faultById(r.candidates[0].faultId), title = otherTitle(top);
+  const r = S.result, name = itemName(), top = faultById(r.candidates[0].faultId), title = isDanger("appliance", S.symptom) ? "바로 끄고 서비스센터에 물어보세요" : otherTitle(top);
   const who = resolveBrand(S.brand, fullName(), r.productGuess ?? "");
   const steps = contactSteps({ brand: who.brand, itemId: OTHER_ITEM.id, category: OTHER_ITEM.category, label: r.label, purchase: S.purchase });
   const todo = serviceTodo(steps, OTHER_ITEM.id);
+  const danger = isDanger("appliance", S.symptom);
+  const checks = top.diy === "easy" && !danger ? [] : firstChecks({ category: "appliance", itemId: OTHER_ITEM.id, symptom: S.symptom, fault: top });
   S.wrongValue = wrongValue(who, r);
-  if (top.diy === "easy") todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
-  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety}` : ""}`, action: todo.text,
+  if (top.diy === "easy" && !danger) todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
+  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
     contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   S.share = buildShareText({ itemName: name, symptom: S.symptom, title, cause: top.name, contact: { name: todo.action.label, tel: todo.action.tel } });
   S.call = { item: name, brand: who.from === "chip" || who.from === "photo" ? makerById(who.brand).name : "", model: S.productName || r.productGuess || "", symptom: S.symptom || "(증상 미입력)", age: AGES.find(([id]) => id === S.age)?.[1] ?? "", tel: todo.action.tel };
@@ -392,7 +395,8 @@ function otherView() {
       ${aiLine(r)}
       <p class="small">목록에 없는 제품이라 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p>
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
-    <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${bigLink(todo.action)}
+    ${checkSection(danger ? "먼저 이것부터 하세요" : "맡기기 전에 먼저 확인해 보세요", checks)}
+    <section class="section todo"><h2>${danger ? "그다음 할 일" : checks.length ? "그래도 그대로면" : "지금 할 일"}</h2><p class="answer">${esc(todo.text)}</p>${bigLink(todo.action)}
       <button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>
       ${who.from !== "none" ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
     <section class="section"><h2>이렇게 물어보세요</h2><ul class="list">
@@ -410,9 +414,12 @@ function otherView() {
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
 }
 
+// 먼저 해 볼 간단한 확인 (콘센트·충전선, 원인 확인 방법)
+const checkSection = (title, checks) => (checks.length ? `<section class="section checks"><h2>${title}</h2><ol class="list">${checks.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></section>` : "");
+
 function resultView() {
   if (isOther()) return otherView();
-  const { r, item, top, price, v, who, steps } = compute();
+  const { r, item, top, price, v, who, steps, checks: allChecks, danger } = compute();
   const replacing = v === "replace";
   let todo, more;
   if (replacing && item.category === "clothing") {
@@ -422,7 +429,7 @@ function resultView() {
     todo = eWasteAnswer(item.id, item.name);
     more = `<ul class="list">${eWasteRules(item.id).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${linkList(replaceLinks("appliance"))}<p class="small">출처: ${link(E_WASTE_SOURCE)}</p>`;
   } else if (r.route === "diy") {
-    todo = { text: `직접 고쳐 볼 수 있어요. ${top.check}` };
+    todo = { text: v === "diy" ? "아래처럼 직접 고쳐 보세요." : "직접 고쳐 볼 수 있어요. 아래를 먼저 확인해 보세요." };
     more = `${top.supplies?.length ? `<ul class="supplies">${top.supplies.map((s) => `<li><strong>${esc(s)}</strong> 사러 가기: ${shoppingLinks(s).map(link).join(" · ")}</li>`).join("")}</ul>` : ""}
       <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (/sneakers|dress_shoes/.test(item.id) ? "구두 수선집" : item.id === "bag" ? "가방 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
   } else if (r.route === "service_center" && item.category === "appliance") {
@@ -434,23 +441,36 @@ function resultView() {
     todo = { text: item.category === "clothing" && r.route === "local_shop" ? (/sneakers|dress_shoes/.test(item.id) ? "동네 구두 수선집에 맡기세요" : item.id === "bag" ? "동네 가방 수선집에 맡기세요" : "동네 수선집에 맡기세요") : ROUTE_TITLE[r.route], action: ls[0] };
     more = linkList(ls.slice(1));
   }
-  const calling = !replacing && r.route !== "diy";
+  const diy = !replacing && r.route === "diy", calling = !replacing && !diy;
   const phoneView = calling && item.category === "appliance";
-  S.speech = buildSpeech({ title: VERDICT_TEXT[v].title, detail: top.safety ? `조심하세요. ${top.safety}` : undefined, action: todo.text,
+  // 직접 고치기면 확인 방법이 곧 할 일이라 "지금 할 일" 안에 넣고, 아니면 맡기거나 바꾸기 전에 먼저 보여 줘요
+  const checks = diy ? [] : allChecks;
+  const title = danger ? "바로 끄고 쓰지 마세요" : replacing ? "바꾸기 전에 먼저 확인해 보세요" : VERDICT_TEXT[v].title;
+  const likely = r.candidates[0].likelihood;
+  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${allChecks.length ? `먼저 확인해 보세요. ${allChecks.join(" ")}` : ""}`,
+    action: replacing ? `${danger ? "그다음" : "그래도 그대로면"}, ${VERDICT_TEXT[v].title}. ${todo.text}` : todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   S.share = buildShareText({ itemName: item.name, symptom: S.symptom, title: VERDICT_TEXT[v].title, repairRange: range(top.repairMin, top.repairMax),
     priceLabel: price.source === "user" ? "산 가격" : "새 제품 가격", priceRange: range(price.min, price.max), cause: top.name,
+    note: allChecks.length ? `먼저 확인할 것: ${allChecks.join(" ")}` : undefined,
     contact: todo.action ? { name: todo.action.label, tel: todo.action.tel } : undefined });
   S.call = { item: item.name, brand: who.from !== "none" ? makerById(who.brand).name : "", model: S.productName || r.productGuess || "", symptom: S.symptom || "(증상 미입력)", age: AGES.find(([id]) => id === S.age)?.[1] ?? "", tel: todo.action?.tel };
+  const compare = `<div class="compare"><div class="cell">고치는 값: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
+      <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>`;
   return `${speakBtn()}
     <section class="verdict">
       <div class="label">${item.name} 진단 결과</div>
-      <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
+      <h1>${title}</h1>
+      ${replacing || danger ? "" : `<p>${VERDICT_TEXT[v].sub}</p>`}
+      <p>짐작한 원인: <b>${top.name}</b> (${LIKELY[likely]})</p>
+      ${likely === "low" ? `<p class="small">확실하지 않아요. 아래 ‘자세히 보기’에서 다른 원인도 확인해 주세요.</p>` : ""}
       ${aiLine(r)}
-      <div class="compare"><div class="cell">고치는 값: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
-      <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>
+      ${replacing ? "" : compare}
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
-    <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? bigLink(todo.action) : ""}
+    ${checkSection(danger ? "먼저 이것부터 하세요" : replacing ? "간단한 확인" : "맡기기 전에 먼저 확인해 보세요", checks)}
+    <section class="section todo"><h2>${replacing ? (danger ? "그다음 할 일" : "그래도 그대로면") : danger ? "그다음 할 일" : checks.length ? "그래도 그대로면" : "지금 할 일"}</h2>
+      ${replacing ? `<p class="answer">${VERDICT_TEXT[v].title}</p><p>${VERDICT_TEXT[v].sub}</p>${compare}` : ""}
+      <p class="answer">${esc(todo.text)}</p>${diy ? `<ol class="list">${allChecks.map((c) => `<li>${esc(c)}</li>`).join("")}</ol><p class="small">직접 하기 어려우면 아래 ‘다른 방법 보기’에서 가까운 ${item.category === "clothing" ? "수선집" : "수리점"}을 찾아보세요.</p>` : ""}${todo.action ? bigLink(todo.action) : ""}
       ${phoneView ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
     ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id)) : ""}
@@ -489,6 +509,8 @@ function helpView() {
 function unsureView() {
   const item = itemById(S.itemId);
   const photo = S.result.why === "photo", ai = S.result.why === "ai";
+  const category = item?.category ?? S.category;
+  const checks = canSkipPhoto() || photo ? firstChecks({ category, itemId: S.itemId, symptom: S.symptom }) : [];
   return `<section class="verdict" role="alert">
       <div class="label">${esc(itemName())} 진단</div>
       <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
@@ -497,6 +519,8 @@ function unsureView() {
       ${S.aiNote ? `<p>${esc(S.aiNote)}</p>` : ""}
       <p class="small">물건이나 고장을 알아보지 못해서 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p></section>
     <button class="btn btn-primary big" data-go="${photo ? "retake" : "retry"}">다시 시도</button>
+    ${S.media && canSkipPhoto() ? `<button class="btn btn-secondary big" data-go="basic">사진 확인 없이 증상만으로 보기</button>` : ""}
+    ${checkSection(isDanger(category, S.symptom) ? "먼저 이것부터 하세요" : "그동안 먼저 확인해 보세요", checks)}
     ${helpView()}
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
 }
@@ -673,7 +697,8 @@ function askAi() {
 // 서버 답을 한 번 더 확인: 이 물건의 고장 목록에 있는 것만
 function aiResult(x) {
   if (!x || !Array.isArray(x.candidates)) return null;
-  const candidates = x.candidates.filter((c) => faultById(c.faultId)?.itemId === S.itemId);
+  const candidates = x.candidates.filter((c) => faultById(c.faultId)?.itemId === S.itemId)
+    .sort((a, b) => LIKELY_ORDER.indexOf(a.likelihood) - LIKELY_ORDER.indexOf(b.likelihood));  // 결론은 첫째 원인으로 정하니 가능성이 높은 것부터
   return { candidates: x.unsure ? [] : candidates, unsure: !!x.unsure || !candidates.length, route: x.route, observation: x.observation || "", productGuess: x.productGuess || null, priceGuess: null, label: x.label || null, mode: "ai", model: typeof x.model === "string" ? x.model.slice(0, 60) : null };
 }
 
@@ -703,21 +728,21 @@ async function runDiagnose(save, basic) {
   const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
   const useAi = save && !basic && canAskAi() && aiReady() && !!loadAi()?.on;
   S.aiNote = basic && waitedAi ? AI_FAIL.skipped : basic && S.media ? "사진은 확인하지 않고 증상만으로 살펴봤어요." : "";
-  let photoSeen = true;  // 사진이 물건 사진인지 확인했는지
+  // AI를 쓰면 사진은 AI가 직접 봐요. 휴대폰 안 사진 확인(첫 번째는 14MB를 받느라 오래 걸리고, 바지 사진 등을 잘못 거르기도 함)이
+  // 길을 막지 않게 옆에서 같이 돌리고, AI가 답을 못 줬을 때만 그 결과를 봐요. AI를 안 쓰면 예전처럼 먼저 확인해요.
+  let localCheck = null;
   if (save && !basic) {
     rec?.stop();
     waitScreen({ aiBusy: false });
-    const wait = new Promise((r) => setTimeout(r, 900));
-    let ok = true, kind = "";
-    if (navigator.onLine === false) kind = "offline";
-    else try { ok = await within(photoLooksOk(S.media), PHOTO_MS); }
-    catch (e) { kind = navigator.onLine === false ? "offline" : e?.message === "timeout" ? "slow" : "photo"; }
-    await wait;
-    if (gone()) return;
-    // 휴대폰 안 사진 확인만 실패했고 AI를 쓸 수 있으면, 사진은 AI가 직접 보니까 멈추지 않아요
-    if (kind && !(useAi && kind !== "offline")) return fail(kind);
-    photoSeen = !kind;
-    if (!ok) { stopRun(); return set({ step: "result", tries: 0, result: { candidates: [], unsure: true, why: "photo" } }); }
+    if (navigator.onLine === false) { await new Promise((r) => setTimeout(r, 900)); if (gone()) return; return fail("offline"); }
+    localCheck = within(photoLooksOk(S.media), PHOTO_MS).then((ok) => ({ ok, kind: "" }),
+      (e) => ({ ok: true, kind: navigator.onLine === false ? "offline" : e?.message === "timeout" ? "slow" : "photo" }));
+    if (!useAi) {
+      const [c] = await Promise.all([localCheck, new Promise((r) => setTimeout(r, 900))]);
+      if (gone()) return;
+      if (c.kind) return fail(c.kind);
+      if (!c.ok) { stopRun(); return set({ step: "result", tries: 0, result: { candidates: [], unsure: true, why: "photo" } }); }
+    }
   }
   let result = null;
   const seen = S.media || S.labelPhoto ? "photo" : "text";  // AI가 무엇을 보고 짐작했는지 (결과 화면 안내용)
@@ -727,8 +752,14 @@ async function runDiagnose(save, basic) {
     catch (e) { result = null; S.aiNote = AI_FAIL[navigator.onLine === false ? "offline" : e?.name === "AbortError" ? "timeout" : e?.code] || ""; }
     if (gone()) return;
     dropAi();  // 답을 받았거나 너무 늦어서 끝난 요청
-    // 사진을 아무도 확인하지 못했으면 값을 지어내지 않아요
-    if (!result && !photoSeen) return fail(navigator.onLine === false ? "offline" : "ai");
+    if (!result) {
+      // AI가 답을 못 줬으면 휴대폰 안 사진 확인으로. 사진을 아무도 확인하지 못했으면 값을 지어내지 않아요
+      waitScreen({ aiBusy: false });
+      const c = await localCheck;
+      if (gone()) return;
+      if (c.kind) return fail(navigator.onLine === false ? "offline" : "ai");
+      if (!c.ok) { stopRun(); return set({ step: "result", tries: 0, result: { candidates: [], unsure: true, why: "photo" } }); }
+    }
     stopRun();
     if (result && !result.candidates.length) return set({ step: "result", ai: null, tries: 0, result: { ...result, why: "ai" } });
     if (!result && !S.aiNote) S.aiNote = "AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요. 잠시 후 다시 진단하면 AI로 볼 수 있어요.";
@@ -737,6 +768,7 @@ async function runDiagnose(save, basic) {
   S.tries = 0;
   if (!result) result = demoDiagnose(S.itemId, S.symptom === "잘 모르겠어요" ? "" : S.symptom, S.media?.audioSummary);
   if (!result.candidates.length) return set({ step: "result", result: { ...result, why: "symptom" } });
+  if (!isOther()) { S.result = result; result = { ...result, route: compute().r.route }; }  // 저장하는 수리처도 화면과 같게
   S.ai = result.mode === "ai" ? { candidates: result.candidates, route: result.route, observation: result.observation, productGuess: result.productGuess, label: result.label, seen: result.seen, model: result.model } : null;
   set({ step: "result", result });
   if (save && isOther()) {
@@ -824,7 +856,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; S.clearFail = false; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, () => { S.clearFail = true; if (S.step === "home") render(); }); }
   else if (d.hist) { const x = histView()[+d.hist]; if (x) { Object.assign(S, fresh, x, { diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
   else if (d.cat) set({ category: d.cat, itemId: "", otherName: "", brand: "other", symptom: "" });
-  else if (d.item) { set({ itemId: d.item }); if (isOther()) document.getElementById("otherName")?.focus(); }
+  else if (d.item) { set({ itemId: d.item, ...(d.item === S.itemId ? {} : { symptom: "" }) }); if (isOther()) document.getElementById("otherName")?.focus(); }
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
   else if (d.go === "wrong") reportWrong();

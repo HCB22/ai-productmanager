@@ -7,7 +7,9 @@ import { PURCHASES, contactSteps, type ContactStep, type Purchase } from "@/lib/
 import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
 import { buildShareText, shareText } from "@/lib/share";
 import { buildSpeech, koreanVoice, speak, stopSpeaking } from "@/lib/speech";
-import { decide, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
+import { firstChecks, isDanger } from "@/lib/checks";
+import { SYMPTOM_CHIPS } from "@/data/symptom-words";
+import { decide, routeForVerdict, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
 import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
 import { parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "@/lib/price";
@@ -20,10 +22,6 @@ const AGES: { id: AgeBand; label: string }[] = [
   { id: "3to5", label: "3~5년" },
   { id: "gt5", label: "5년 이상" },
 ];
-const SYMPTOM_HINTS: Record<Category, string[]> = {
-  appliance: ["전원이 안 켜져요", "이상한 소리가 나요", "금방 꺼져요", "소리가 안 나요", "안 데워져요"],
-  clothing: ["지퍼가 벌어져요", "구멍이 났어요", "밑창이 떨어졌어요", "단추가 떨어졌어요", "끈이 끊어졌어요"],
-};
 const LIKELY = { high: "가능성 높음", medium: "가능성 보통", low: "가능성 낮음" } as const;
 const DIY = { easy: "직접 가능 · 쉬움", normal: "직접 가능 · 보통", pro: "전문가 수리" } as const;
 const ROUTE_TITLE = { service_center: "서비스센터에 맡기세요", local_shop: "동네 수리점·수선집에 맡기세요", diy: "직접 고쳐 볼 수 있어요" } as const;
@@ -280,15 +278,18 @@ export default function Home() {
 
   const item = itemById(itemId);
   const top = result?.candidates[0] ? faultById(result.candidates[0].faultId) : undefined;
+  const danger = !!item && isDanger(item.category, symptom); // 탄 냄새·불꽃이면 직접 고치라고 하지 않음
   const price = item ? pickPrice(item, userPrice, result?.priceGuess) : null;
   const verdict: Verdict | null =
-    item && top && price ? decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
+    item && top && price ? decide({ diy: danger ? "pro" : top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
   const track = (label: string) => send("next_action", { itemId, verdict: verdict ?? "unsure", value: label });
 
   // 소유 형태는 결론 규칙보다 먼저 (월세 옵션 → 집주인, 렌탈 → 렌탈 회사 AS·직접 고치기 숨김)
   const own = item ? effectiveOwnership(item.category, ownership) : "own";
   const notice = own === "own" ? null : OWNERSHIP_NOTICE[own];
-  const route = result ? routeFor(result.route, own) : "service_center";
+  // "지금 할 일"이 결론과 어긋나지 않게 맞춘 뒤, 렌탈이면 직접 고치기를 막음
+  const route = result ? routeFor(verdict && top && item ? routeForVerdict(verdict, result.route, danger ? { diy: "pro" } : top, item.category) : result.route, own) : "service_center";
+  const checks = item && result && own === "own" ? firstChecks({ category: item.category, itemId: item.id, symptom, fault: top }) : [];
   const shownVerdict: Verdict | null = verdict === "diy" && own === "rental_sub" ? "repair" : verdict;
 
   // 회사: 고른 칩 > 적은 제품 이름 > 라벨의 제조원 > AI가 사진에서 알아본 제품
@@ -296,12 +297,13 @@ export default function Home() {
   const steps = item ? contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: result?.label, purchase }) : [];
 
   const replacing = verdict === "replace" && own === "own";
+  const title = notice ? notice.title : danger ? "바로 끄고 쓰지 마세요" : replacing ? "바꾸기 전에 먼저 확인해 보세요" : shownVerdict ? VERDICT_TEXT[shownVerdict].title : "사진을 다시 찍어 주세요";
   // 지금 할 일 한 줄 + 큰 버튼 하나
   const todo: { text: string; action?: Link } = !item || !result ? { text: "" }
     : own === "rental_option" ? { text: "고치기 전에 집주인에게 먼저 알려 주세요." }
     : replacing && item.category === "appliance" ? eWasteAnswer(item.id, item.name)
     : replacing ? { text: REPLACE_NOTE.clothing, action: replaceLinks("clothing")[0] }
-    : route === "diy" && top ? { text: `직접 고쳐 볼 수 있어요. ${top.check}` }
+    : route === "diy" && top ? { text: "직접 고쳐 볼 수 있어요. 위 확인부터 차례로 해 보세요." }
     : route === "service_center" && item.category === "appliance"
       ? steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
       : steps[0].links[0]?.tel ? { text: `라벨에 적힌 ${result.label?.maker ?? "회사"}에 전화하세요. 라벨 번호와 맞는지 먼저 봐 주세요.`, action: steps[0].links[0] }
@@ -314,9 +316,9 @@ export default function Home() {
   const helpLabel = item?.category === "appliance" ? "서비스센터 연결" : "수선집 찾기";
 
   const speechText = item && result ? buildSpeech({
-    title: notice ? notice.title : shownVerdict ? VERDICT_TEXT[shownVerdict].title : "사진을 다시 찍어 주세요",
-    detail: top?.safety ? `조심하세요. ${top.safety}` : undefined,
-    action: todo.text,
+    title,
+    detail: [top?.safety && `조심하세요. ${top.safety}`, checks.length && `먼저 확인해 보세요. ${checks.join(" ")}`].filter(Boolean).join(" ") || undefined,
+    action: replacing ? `그래도 그대로면, ${VERDICT_TEXT.replace.title}. ${todo.text}` : todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined,
   }) : "";
 
@@ -338,6 +340,7 @@ export default function Home() {
       priceLabel: price?.source === "user" ? "산 가격" : "새 제품 가격",
       priceRange: top && price ? range(price.min, price.max) : undefined,
       cause: top?.name,
+      note: checks.length ? `먼저 확인할 것: ${checks.join(" ")}` : undefined,
       contact,
     });
     const r = await shareText(text);
@@ -379,7 +382,7 @@ export default function Home() {
               </div>
               <div className="grid">
                 {ITEMS.filter((i) => i.category === category).map((i) => (
-                  <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => setItemId(i.id)}><span aria-hidden="true">{ITEM_ICON[i.id]} </span>{i.name}</button>
+                  <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => { if (i.id !== itemId) setSymptom(""); setItemId(i.id); }}><span aria-hidden="true">{ITEM_ICON[i.id]} </span>{i.name}</button>
                 ))}
               </div>
             </div>
@@ -441,7 +444,7 @@ export default function Home() {
             <div className="section">
               <div className="step">{category === "appliance" ? "5" : "3"}. 어떤 증상인가요? (선택)</div>
               <div className="chips">
-                {SYMPTOM_HINTS[category].map((h) => (
+                {(SYMPTOM_CHIPS[itemId] ?? []).map((h) => (
                   <button key={h} className="chip" aria-pressed={symptom === h} onClick={() => setSymptom(h)}>{h}</button>
                 ))}
               </div>
@@ -521,8 +524,9 @@ export default function Home() {
             {shownVerdict && top ? (
               <section className="verdict">
                 <div className="label">{item.name} 진단 결과</div>
-                <h1>{notice ? notice.title : VERDICT_TEXT[shownVerdict].title}</h1>
-                <p>{notice ? notice.body : VERDICT_TEXT[shownVerdict].sub}</p>
+                <h1>{title}</h1>
+                {(notice || !(replacing || danger)) && <p>{notice ? notice.body : VERDICT_TEXT[shownVerdict].sub}</p>}
+                <p>짐작한 원인: <strong>{top.name}</strong> ({LIKELY[result.candidates[0].likelihood]})</p>
                 <div className="compare">
                   <div className="cell">고치는 값: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
                   <div className="cell">{price!.source === "user" ? "산 값" : "새로 사는 값"}: <strong>{range(price!.min, price!.max)}</strong></div>
@@ -537,9 +541,16 @@ export default function Home() {
               </section>
             )}
 
+            {checks.length > 0 && (
+              <section className="section">
+                <h2>{danger ? "먼저 이것부터 하세요" : "먼저 확인해 보세요"}</h2>
+                <ol className="list">{checks.map((c) => <li key={c}>{c}</li>)}</ol>
+              </section>
+            )}
+
             {/* 한 화면 한 행동: 지금 할 일 하나를 큰 버튼으로 */}
             <section className="section todo">
-              <h2>지금 할 일</h2>
+              <h2>{replacing ? `${danger ? "그다음" : "그래도 그대로면"}: ${VERDICT_TEXT.replace.title}` : danger ? "그다음 할 일" : "지금 할 일"}</h2>
               <p className="answer">{todo.text}</p>
               {todo.action && <BigAction link={todo.action} onClick={track} />}
               {who.from !== "none" && route === "service_center" && !replacing && (

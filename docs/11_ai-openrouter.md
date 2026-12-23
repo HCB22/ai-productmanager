@@ -12,7 +12,7 @@ sequenceDiagram
   participant F as Edge Function ai-diagnose
   participant D as Supabase DB
   participant O as Google Gemini (먼저) / OpenRouter (예비)
-  U->>U: 사진 확인 (기기 안 MobileNet) — 엉뚱한 사진이면 여기서 멈춤
+  U->>U: 사진 확인 (기기 안 MobileNet, AI와 동시에) — AI가 답을 못 줄 때만 결과를 봄
   U->>F: 사진·증상·물건 (사용자 토큰)
   F->>D: ai_quota_take() — 동의 확인 + 하루 횟수
   F->>O: 사진 + 고장 유형 목록 (키는 Supabase 비밀 값)
@@ -33,7 +33,9 @@ sequenceDiagram
 | 무료 모델 혼잡 | 무료 모델은 여럿이 나눠 써서 429(upstream rate-limited)가 자주 나요. 자기 Google AI Studio 키를 OpenRouter BYOK에 넣으면 자기 한도로 쓸 수 있어요 |
 | 하루 횟수 제한 | 한 사람 5번, 전체 40번 (무료 한도 50번 안쪽). DB 함수 `ai_quota_take()` 숫자만 바꾸면 됨. AI가 답을 못 주면(붐빔·늦음·오류·엉뚱한 답) `ai_quota_refund()`로 돌려줌(한 사람 하루 5번까지, 서버만 호출) |
 | 새 제품 가격 추정은 안 받음 | 무료 모델의 가격 추정은 믿기 어려움 → 화면은 표의 가격 범위 사용 (기존 규칙: 모를 때 값을 지어내지 않음) |
-| 기기 안 사진 확인은 그대로 | 음식·동물·풍경 사진은 AI에 보내기 전에 걸러서 횟수와 개인정보를 아낌 |
+| 기기 안 사진 확인은 AI의 예비 (12-23) | 전에는 AI에 보내기 전에 먼저 걸렀는데, 첫 사진은 모델 14MB를 받느라 최대 30초 기다리고 멀쩡한 물건 사진도 286장 중 6장(바지는 25장 중 5장)을 돌려보냄. 이제 AI를 켠 사람은 AI가 바로 보고, AI가 답을 못 줄 때만 기기 안 확인을 씀. 대신 엉뚱한 사진도 하루 횟수를 1번 씀 |
+| 큰 모델 먼저 (12-23) | `gemini-3.5-flash`에 먼저 묻고 18초 안에 답이 없거나 한도가 차면 `gemini-3.1-flash-lite`부터 차례로. JSON이 아닌 답도 다음 모델에 다시 물음 |
+| 결론과 할 일 맞추기 (12-23) | 결론은 규칙(`decide`), 수리처(route)는 AI가 따로 골라 "직접 고쳐 보세요" + "수선집에 맡기세요"가 함께 나옴 → `routeForVerdict()`가 결론에 맞춤 |
 
 ## 2-1. API 명세 (요청·응답 JSON)
 
@@ -74,7 +76,7 @@ sequenceDiagram
   "label": { "maker": "쿠쿠전자", "tel": "1588-8899", "kcNumber": null }, // 라벨에서 읽은 것만, 없으면 null
   "mode": "ai",
   "model": "google/gemini-3.1-flash-lite",
-  "promptVersion": "or-v2"
+  "promptVersion": "or-v3"
 }
 ```
 
@@ -149,7 +151,7 @@ sequenceDiagram
 
 ## 7. 파일
 
-- `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v2`)
+- `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v3`)
 - `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙에서 필요한 것만 뽑은 파일 (`build.sh` → `gen.mjs`로 생성, 직접 고치지 않음)
 - `supabase/migrations/20261221_ai_analysis.sql` — 동의 목적 추가, `ai_usage`, `ai_quota_take()`
 - `supabase/migrations/20261223_ai_quota_refund.sql` — 실패한 횟수 돌려주기 `ai_quota_refund()`
