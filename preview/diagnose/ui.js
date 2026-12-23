@@ -263,12 +263,23 @@ function s2View() {
     <button class="btn btn-primary big next" data-go="s3" ${S.preparing ? "disabled" : ""}>${m ? "다음" : "사진 없이 다음"}</button>`;
 }
 
+// 증상은 서버에 200자까지 저장돼서(DB diagnoses.symptom) 화면에서도 200자까지만 받아요
+const SYMPTOM_MAX = 200;
+const cutSymptom = (t) => t.slice(0, SYMPTOM_MAX);
+function symptomCount() {
+  const n = document.getElementById("symCount"), full = document.getElementById("symFull");
+  if (n) n.textContent = `${S.symptom.length} / ${SYMPTOM_MAX}자`;
+  if (full) full.hidden = S.symptom.length < SYMPTOM_MAX;
+}
+
 function s3View() {
   return `${progress(3, "어떻게 고장 났나요?")}
     <div class="chips">${HINTS[S.category || "appliance"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
     ${S.micOff ? "" : `<button class="btn ${S.listening ? "btn-primary" : "btn-secondary"} big mic" data-go="mic">${S.listening ? "듣고 있어요… 다 말하면 누르세요" : "🎤 말로 설명하기"}</button>`}
     ${S.micNote ? `<p class="small">${esc(S.micNote)}</p>` : ""}
-    <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="300" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
+    <label class="field">직접 적기 (선택)<textarea id="symptom" maxlength="${SYMPTOM_MAX}" placeholder="${S.category === "clothing" ? "예: 가방 끈 연결 부분이 뜯어졌어요" : "예: 스위치를 눌러도 불이 안 들어와요"}">${esc(S.symptom)}</textarea></label>
+    <p class="small" id="symCount">${S.symptom.length} / ${SYMPTOM_MAX}자</p>
+    <p class="warn" id="symFull" role="status" ${S.symptom.length < SYMPTOM_MAX ? "hidden" : ""}>${SYMPTOM_MAX}자까지만 적을 수 있어요. 중요한 내용만 짧게 적어 주세요.</p>
     <div class="section"><div class="step">산 지 얼마나 됐나요?</div>
       <div class="chips">${AGES.map(([id, l]) => `<button class="chip" data-age="${id}" aria-pressed="${S.age === id}">${l}</button>`).join("")}</div></div>
     <details class="section"><summary>${isOther() ? "더 적기: 모델명·산 곳 (선택)" : "직접 고치기: 제품 이름·산 가격 (선택)"}</summary>
@@ -552,8 +563,9 @@ function toggleMic() {
     const before = S.symptom && S.symptom !== "잘 모르겠어요" ? S.symptom + " " : "";
     rec.onresult = (e) => {
       const t = [...e.results].map((x) => x[0].transcript).join("");
-      S.symptom = before + t;
+      S.symptom = cutSymptom(before + t);
       const box = document.getElementById("symptom"); if (box) box.value = S.symptom;
+      symptomCount();
     };
     rec.onerror = (e) => set({ listening: false, micOff: e.error === "not-allowed" || e.error === "service-not-allowed", micNote: e.error === "no-speech" ? "말소리가 안 들렸어요. 다시 눌러 말해 주세요." : "이 화면에서는 말하기를 쓸 수 없어요. 아래에 적어 주세요." });
     rec.onend = () => set({ listening: false });
@@ -688,7 +700,7 @@ async function runDiagnose(save, basic) {
       h[0].key = id; saveHist(h);
       const faultIds = r.candidates.map((c) => c.faultId).slice(0, 5);
       S.saveFail = false;
-      const mine = S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: (S.symptom || "(증상 없음)").slice(0, 200), age: S.age, verdict: v,
+      const mine = S.savePromise = CLOUD.save({ id, category: item.category, item: S.itemId, brand: S.brand === "other" ? null : S.brand, symptom: cutSymptom(S.symptom || "(증상 없음)"), age: S.age, verdict: v,
         repair_min: cost.repairMin, repair_max: cost.repairMax, fault_ids: faultIds, route: r.route,
         new_price_min: price.min, new_price_max: price.max, price_source: price.source, ownership: "own", rule_version: RULE_VERSION }, loadNick())
         .then((saved) => {
@@ -794,7 +806,8 @@ main.addEventListener("input", (e) => {
   }
   if (e.target.id === "priceText") { S.priceText = e.target.value; document.getElementById("priceNote").innerHTML = priceNote(); }
   if (e.target.id === "symptom") {
-    S.symptom = e.target.value;
+    S.symptom = cutSymptom(e.target.value);
+    symptomCount();
     const run = document.getElementById("run");
     if (run) run.disabled = !(S.media || S.symptom);
     const hint = document.getElementById("runHint");
