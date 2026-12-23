@@ -1,4 +1,5 @@
 import { anyItemById, type FaultCause } from "../data/faults.ts";
+import { SYMPTOM_WORDS } from "../data/symptom-words.ts";
 import { fallbackRoute, type RepairRoute } from "../data/repair-links.ts";
 import type { DiagnoseResult } from "./diagnose.ts";
 
@@ -7,15 +8,12 @@ export function askRoute(category: string): RepairRoute {
   return category === "clothing" ? "local_shop" : "service_center";
 }
 
-// API 키가 없을 때: 증상 키워드로 고장 유형을 고르는 데모 모드
+// API 키가 없을 때: 증상 낱말(symptom-words.ts)로 고장 유형을 고르는 데모 모드
 // 증상과 맞는 고장이 없으면 흔한 원인을 지어내지 않고 "알아보지 못함"으로 돌려줌
 export function demoDiagnose(faults: FaultCause[], symptom: string, audioSummary?: string): DiagnoseResult {
-  const text = symptom.replace(/\s/g, "");
+  const text = symptom.replace(/[\s·.,!?~]/g, "");
   const top = faults
-    .map((f) => {
-      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w.replace(/\s/g, ""))));
-      return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
-    })
+    .map((f) => ({ f, hits: (SYMPTOM_WORDS[f.id] ?? []).filter((w) => w.test(text)).length }))
     .filter((s) => s.hits > 0)
     .sort((a, b) => b.hits - a.hits)
     .slice(0, 3);
@@ -28,7 +26,7 @@ export function demoDiagnose(faults: FaultCause[], symptom: string, audioSummary
     candidates: top.map((s, i) => ({
       faultId: s.f.id,
       likelihood: i === 0 ? "high" : "medium",
-      reason: `입력한 증상이 ‘${s.matched}’ 증상과 비슷해요.`,
+      reason: `적어 주신 증상이 ‘${s.f.symptoms[0]}’ 증상과 비슷해요.`,
     })),
     unsure: false,
     route: fallbackRoute(item.category, first.diy, !!first.safety),

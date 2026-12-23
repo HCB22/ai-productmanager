@@ -103,7 +103,7 @@ export const FAULTS: FaultType[] = [
   // 패딩
   { id: "padding-zipper-slider", itemId: "padding", name: "지퍼 슬라이더(고리) 벌어짐", symptoms: ["지퍼 올려도 벌어짐"], check: "슬라이더 양옆을 펜치로 살짝 조여 보기", diy: "easy", repairMin: 5000, repairMax: 10000, supplies: ["롱노즈 펜치", "지퍼 슬라이더 교체 키트"] },
   { id: "padding-zipper-full", itemId: "padding", name: "지퍼 전체 교체 필요", symptoms: ["이가 빠짐", "지퍼 끊어짐"], check: "지퍼 이빨이 빠지거나 부러졌는지 확인", diy: "pro", repairMin: 15000, repairMax: 35000 },
-  { id: "padding-tear", itemId: "padding", name: "겉감 찢어짐·털 빠짐", symptoms: ["구멍", "털 빠짐"], check: "찢어진 길이가 3cm 이하면 수선 패치로 가능", diy: "easy", repairMin: 3000, repairMax: 20000, supplies: ["패딩 수선 패치", "다리미 접착 패치"] },
+  { id: "padding-tear", itemId: "padding", name: "겉감 찢어짐·털 빠짐", symptoms: ["구멍", "털 빠짐"], check: "찢어진 길이가 3cm 이하면 수선 패치를 붙여 보기", diy: "easy", repairMin: 3000, repairMax: 20000, supplies: ["패딩 수선 패치", "다리미 접착 패치"] },
   // 청바지
   { id: "jeans-knee", itemId: "jeans", name: "무릎·허벅지 구멍", symptoms: ["구멍", "해짐"], check: "구멍 주변 원단이 얇아졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 20000, supplies: ["청바지 수선 패치", "다리미 접착 패치"] },
   { id: "jeans-hem", itemId: "jeans", name: "밑단 해짐·기장 수선", symptoms: ["밑단 뜯어짐", "길이"], check: "밑단 실밥이 풀렸는지 확인", diy: "normal", repairMin: 5000, repairMax: 10000, supplies: ["바느질 세트", "청바지 실"] },
@@ -111,6 +111,8 @@ export const FAULTS: FaultType[] = [
   // 셔츠·니트
   { id: "shirt-button", itemId: "shirt", name: "단추 떨어짐", symptoms: ["단추 없음"], check: "여분 단추가 안쪽 라벨에 달려 있는지 확인", diy: "easy", repairMin: 1000, repairMax: 3000, supplies: ["바느질 세트", "셔츠 단추"] },
   { id: "shirt-seam", itemId: "shirt", name: "솔기(박음질) 뜯어짐", symptoms: ["옆선 터짐", "겨드랑이 구멍"], check: "원단은 멀쩡하고 실만 풀렸는지 확인", diy: "easy", repairMin: 3000, repairMax: 8000, supplies: ["바느질 세트"] },
+  // 값: 유니클로 RE.UNIQLO STUDIO 수선 안내(2cm 이하 구멍 4,900원)와 천 덧대기 14,900원을 어림한 범위 (2026-12-23 확인)
+  { id: "shirt-hole", itemId: "shirt", name: "천에 난 구멍·찢어짐", symptoms: ["구멍", "찢어짐", "해짐"], check: "구멍이 2cm보다 작은지, 주변 천이 얇아졌는지 확인", diy: "normal", repairMin: 5000, repairMax: 15000, supplies: ["옷 수선 패치", "바느질 세트"] },
   { id: "shirt-pilling", itemId: "shirt", name: "보풀", symptoms: ["보풀", "털뭉침"], check: "보풀 제거기로 한 부분만 시험해 보기", diy: "easy", repairMin: 0, repairMax: 5000, supplies: ["보풀 제거기"] },
   // 운동화
   { id: "sneakers-sole", itemId: "sneakers", name: "밑창 떨어짐", symptoms: ["밑창 벌어짐", "입 벌림"], check: "밑창이 앞코만 떨어졌는지 전체인지 확인", diy: "normal", repairMin: 10000, repairMax: 30000, supplies: ["신발 전용 접착제", "집게"] },

@@ -32,6 +32,7 @@ var FX = (() => {
     PURCHASES: () => PURCHASES,
     REPLACE_NOTE: () => REPLACE_NOTE,
     RULE_VERSION: () => RULE_VERSION,
+    SYMPTOM_CHIPS: () => SYMPTOM_CHIPS,
     VERDICT_TEXT: () => VERDICT_TEXT,
     anyFaultById: () => anyFaultById,
     anyItemById: () => anyItemById,
@@ -43,6 +44,8 @@ var FX = (() => {
     eWasteAnswer: () => eWasteAnswer,
     eWasteRules: () => eWasteRules,
     fallbackRoute: () => fallbackRoute,
+    firstChecks: () => firstChecks,
+    isDanger: () => isDanger,
     koreanVoice: () => koreanVoice,
     makerById: () => makerById,
     mapLinks: () => mapLinks,
@@ -53,6 +56,7 @@ var FX = (() => {
     repairLinks: () => repairLinks,
     replaceLinks: () => replaceLinks,
     resolveBrand: () => resolveBrand,
+    routeForVerdict: () => routeForVerdict,
     shareText: () => shareText,
     shoppingLinks: () => shoppingLinks,
     speak: () => speak,
@@ -130,7 +134,7 @@ var FX = (() => {
     // 패딩
     { id: "padding-zipper-slider", itemId: "padding", name: "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354(\uACE0\uB9AC) \uBC8C\uC5B4\uC9D0", symptoms: ["\uC9C0\uD37C \uC62C\uB824\uB3C4 \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354 \uC591\uC606\uC744 \uD39C\uCE58\uB85C \uC0B4\uC9DD \uC870\uC5EC \uBCF4\uAE30", diy: "easy", repairMin: 5e3, repairMax: 1e4, supplies: ["\uB871\uB178\uC988 \uD39C\uCE58", "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8"] },
     { id: "padding-zipper-full", itemId: "padding", name: "\uC9C0\uD37C \uC804\uCCB4 \uAD50\uCCB4 \uD544\uC694", symptoms: ["\uC774\uAC00 \uBE60\uC9D0", "\uC9C0\uD37C \uB04A\uC5B4\uC9D0"], check: "\uC9C0\uD37C \uC774\uBE68\uC774 \uBE60\uC9C0\uAC70\uB098 \uBD80\uB7EC\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 35e3 },
-    { id: "padding-tear", itemId: "padding", name: "\uAC89\uAC10 \uCC22\uC5B4\uC9D0\xB7\uD138 \uBE60\uC9D0", symptoms: ["\uAD6C\uBA4D", "\uD138 \uBE60\uC9D0"], check: "\uCC22\uC5B4\uC9C4 \uAE38\uC774\uAC00 3cm \uC774\uD558\uBA74 \uC218\uC120 \uD328\uCE58\uB85C \uAC00\uB2A5", diy: "easy", repairMin: 3e3, repairMax: 2e4, supplies: ["\uD328\uB529 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
+    { id: "padding-tear", itemId: "padding", name: "\uAC89\uAC10 \uCC22\uC5B4\uC9D0\xB7\uD138 \uBE60\uC9D0", symptoms: ["\uAD6C\uBA4D", "\uD138 \uBE60\uC9D0"], check: "\uCC22\uC5B4\uC9C4 \uAE38\uC774\uAC00 3cm \uC774\uD558\uBA74 \uC218\uC120 \uD328\uCE58\uB97C \uBD99\uC5EC \uBCF4\uAE30", diy: "easy", repairMin: 3e3, repairMax: 2e4, supplies: ["\uD328\uB529 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
     // 청바지
     { id: "jeans-knee", itemId: "jeans", name: "\uBB34\uB98E\xB7\uD5C8\uBC85\uC9C0 \uAD6C\uBA4D", symptoms: ["\uAD6C\uBA4D", "\uD574\uC9D0"], check: "\uAD6C\uBA4D \uC8FC\uBCC0 \uC6D0\uB2E8\uC774 \uC587\uC544\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 2e4, supplies: ["\uCCAD\uBC14\uC9C0 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
     { id: "jeans-hem", itemId: "jeans", name: "\uBC11\uB2E8 \uD574\uC9D0\xB7\uAE30\uC7A5 \uC218\uC120", symptoms: ["\uBC11\uB2E8 \uB72F\uC5B4\uC9D0", "\uAE38\uC774"], check: "\uBC11\uB2E8 \uC2E4\uBC25\uC774 \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 5e3, repairMax: 1e4, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8", "\uCCAD\uBC14\uC9C0 \uC2E4"] },
@@ -138,6 +142,8 @@ var FX = (() => {
     // 셔츠·니트
     { id: "shirt-button", itemId: "shirt", name: "\uB2E8\uCD94 \uB5A8\uC5B4\uC9D0", symptoms: ["\uB2E8\uCD94 \uC5C6\uC74C"], check: "\uC5EC\uBD84 \uB2E8\uCD94\uAC00 \uC548\uCABD \uB77C\uBCA8\uC5D0 \uB2EC\uB824 \uC788\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 1e3, repairMax: 3e3, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8", "\uC154\uCE20 \uB2E8\uCD94"] },
     { id: "shirt-seam", itemId: "shirt", name: "\uC194\uAE30(\uBC15\uC74C\uC9C8) \uB72F\uC5B4\uC9D0", symptoms: ["\uC606\uC120 \uD130\uC9D0", "\uACA8\uB4DC\uB791\uC774 \uAD6C\uBA4D"], check: "\uC6D0\uB2E8\uC740 \uBA40\uCA61\uD558\uACE0 \uC2E4\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 3e3, repairMax: 8e3, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8"] },
+    // 값: 유니클로 RE.UNIQLO STUDIO 수선 안내(2cm 이하 구멍 4,900원)와 천 덧대기 14,900원을 어림한 범위 (2026-12-23 확인)
+    { id: "shirt-hole", itemId: "shirt", name: "\uCC9C\uC5D0 \uB09C \uAD6C\uBA4D\xB7\uCC22\uC5B4\uC9D0", symptoms: ["\uAD6C\uBA4D", "\uCC22\uC5B4\uC9D0", "\uD574\uC9D0"], check: "\uAD6C\uBA4D\uC774 2cm\uBCF4\uB2E4 \uC791\uC740\uC9C0, \uC8FC\uBCC0 \uCC9C\uC774 \uC587\uC544\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 5e3, repairMax: 15e3, supplies: ["\uC637 \uC218\uC120 \uD328\uCE58", "\uBC14\uB290\uC9C8 \uC138\uD2B8"] },
     { id: "shirt-pilling", itemId: "shirt", name: "\uBCF4\uD480", symptoms: ["\uBCF4\uD480", "\uD138\uBB49\uCE68"], check: "\uBCF4\uD480 \uC81C\uAC70\uAE30\uB85C \uD55C \uBD80\uBD84\uB9CC \uC2DC\uD5D8\uD574 \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 5e3, supplies: ["\uBCF4\uD480 \uC81C\uAC70\uAE30"] },
     // 운동화
     { id: "sneakers-sole", itemId: "sneakers", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uC785 \uBC8C\uB9BC"], check: "\uBC11\uCC3D\uC774 \uC55E\uCF54\uB9CC \uB5A8\uC5B4\uC84C\uB294\uC9C0 \uC804\uCCB4\uC778\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uC2E0\uBC1C \uC804\uC6A9 \uC811\uCC29\uC81C", "\uC9D1\uAC8C"] },
@@ -444,6 +450,12 @@ var FX = (() => {
     if (v.repairMax <= newMid * 0.4) return "repair";
     return "consider";
   }
+  function routeForVerdict(v, route, fault, category) {
+    if (v === "diy") return "diy";
+    if (route === "diy" && (fault.diy === "pro" || fault.safety)) return category === "clothing" ? "local_shop" : "service_center";
+    if (route === "service_center" && category === "clothing") return "local_shop";
+    return route;
+  }
 
   // ../app/src/lib/media.ts
   var MAX_SIDE = 1024;
@@ -637,16 +649,100 @@ var FX = (() => {
     return { spectrogram: b64(c.toDataURL("image/png")), summary };
   }
 
+  // ../app/src/data/symptom-words.ts
+  var NO_POWER = /전원(이|은|도)?(전혀|아예)?(안|못)|안켜|켜지지않|(안|못)눌|눌러도(켜지지|안켜|반응)|반응이?없|먹통|작동(을|이|도)?(안|하지않)|불.{0,2}안들어/;
+  var NOT_HOT = /안(데워|뜨거|따뜻|따듯|더워)|(데워|뜨거워|따뜻해)지지않|(음식|국|밥|물)이?(아직|그대로)?(차가|차갑|미지근)|열이?안/;
+  var HOLE = /구멍|찢|뜯겼|뜯어졌|해졌|해짐/;
+  var SYMPTOM_WORDS = {
+    "earbuds-one-side": [/(한|왼|오른)(쪽|짝)/],
+    "earbuds-mesh": [/소리.{0,6}작|작게들|볼륨.{0,10}작/, /먹먹|답답/],
+    "earbuds-case": [/충전/, /케이스.{0,10}(불|안|못)/],
+    "kettle-switch": [NO_POWER, /스위치|버튼/],
+    "kettle-scale": [/소음|시끄|소리.{0,8}(커|크|나)/, /늦게|오래걸|느리/, /하얀|석회|물때|가루/],
+    "kettle-leak": [/(물|밑|바닥|아래).{0,8}(새|샘|샌|젖|떨어)|누수/],
+    "microwave-magnetron": [NOT_HOT],
+    "microwave-turntable": [/(접시|판|회전).{0,6}(안|못|멈)/, /덜컹|덜그럭|덜덜/],
+    "microwave-door": [/문.{0,12}(안|못|헐거|고장)/, /작동(을|이|도)?안|시작.{0,6}안/, /전원.{0,4}안|안켜/],
+    "hairdryer-cord": [/(전선|선|줄|코드).{0,8}(움직|구부|만지|흔들|꺾)/, /가끔.{0,4}꺼|켜졌다꺼졌다|됐다안됐다/, /금방꺼|전원.{0,4}안|안켜/],
+    "hairdryer-filter": [/^(?!.*뜨거운바람).*바람.{0,6}(약|안나|시원치|줄)/, /(저절로|자동|뜨거워지).{0,8}꺼/, /뜨거운냄새/],
+    "hairdryer-heater": [/찬바람|차가운바람/, /뜨거운바람.{0,4}안/, NOT_HOT],
+    "vacuum-battery": [/금방.{0,4}(꺼|멈)|조금만.{0,8}(꺼|멈)/, /배터리/, /사용시간|분밖에|충전.{0,10}못써/],
+    "vacuum-brush": [/(브러시|브러쉬|솔|롤러|헤드).{0,8}(안|못|멈)/, /머리카락/],
+    "vacuum-filter": [/흡입|빨아|빨려|안빨/, /소음|시끄|소리.{0,8}(커|크|나)/, /필터/],
+    "phone-screen": [/액정|화면.{0,6}(깨|금|박살|줄)|깨졌|깨짐/, /터치/],
+    "phone-battery": [/배터리/, /금방.{0,4}(꺼|닳)/, /뜨거워|발열/, /충전.{0,6}(자주|번)/],
+    "phone-port": [/충전.{0,4}(안|못)/, /(흔들|선|케이블|단자).{0,10}(충전|안|반응)/],
+    "rice-gasket": [/(김|증기).{0,8}(새|샘|샌|나)/, /설익|덜익/, /패킹/],
+    "rice-pot": [/눌어|눌러붙|들러붙|(바닥|솥).{0,4}(붙|탄)/, /코팅|벗겨|까졌/],
+    "rice-heater": [NO_POWER, /에러|오류/, /(밥|취사).{0,6}안(돼|되|눌)/, NOT_HOT],
+    "fan-motor": [/(날개|선풍기).{0,4}(안|못)(돌|움직)|^안돌|^(?!.*(고개|머리|좌우|회전)).*안돌아가/, /느리|천천히/, /탄|타는/, NO_POWER, /바람.{0,4}안/],
+    "fan-swing": [/회전/, /(고개|머리|좌우|옆으로).{0,10}(안|못)/],
+    "fan-blade": [/소음|시끄|소리.{0,8}(커|크|나)/, /덜덜|달달|덜컹|흔들|떨/, /날개.{0,6}(금|깨|부러)/],
+    "airfryer-basket": [/코팅|벗겨|까졌/, /눌어|눌러붙|들러붙|달라붙/],
+    "airfryer-heater": [NOT_HOT, /안익|덜익|설익|그대로생/],
+    "airfryer-power": [NO_POWER, /타이머/, /금방꺼/],
+    "heat-controller": [/전원|안켜|반응이?없/, /온도.{0,6}(안|못)|조절/, /불.{0,3}안들/],
+    "heat-wire": [/(한쪽|반쪽|일부|군데|부분).{0,8}(차|따뜻|안|뜨거)/, NOT_HOT, /탄|타는/],
+    "heat-cover": [/커버|겉|얼룩|찢/],
+    "humid-scale": [/(분무|김|수증기).{0,6}(약|줄|적)/, /냄새|비린내|곰팡이|물때|하얀|가루/],
+    "humid-transducer": [/(분무|김|수증기).{0,8}안(나|돼|되)|안뿜/],
+    "humid-power": [NO_POWER, /깜[빡박]/, /금방꺼|켜자마자/],
+    "padding-zipper-slider": [/(지퍼|자크).{0,8}(벌어|열려|헐|안닫|안잠|안올)/, /(지퍼|자크).{0,4}고장/],
+    "padding-zipper-full": [/(지퍼|자크).{0,6}(이가?|이빨).{0,3}(빠|부러)/, /(지퍼|자크).{0,4}(끊|빠졌|떨어)/],
+    "padding-tear": [HOLE, /털.{0,4}(빠|나|새)/],
+    "jeans-knee": [/^(?!.*밑단).*(구멍|찢|해졌|해짐|터졌)/, /무릎|허벅지|엉덩이/],
+    "jeans-hem": [/밑단|기장/, /길어|길이|줄이/],
+    "jeans-button": [/단추|리벳/],
+    "shirt-button": [/단추/],
+    "shirt-seam": [/솔기|박음질|실밥|옆선/, /(옆선|옆구리|겨드랑이|어깨).{0,6}(터|뜯|구멍|찢)/],
+    "shirt-hole": [HOLE],
+    "shirt-pilling": [/보풀|털뭉/],
+    "sneakers-sole": [/(밑창|바닥|앞코|앞쪽).{0,6}(떨어|벌어|덜렁|들려|분리)/, /입.{0,3}벌/],
+    "sneakers-heel": [/뒤꿈치/, /안감|안쪽/],
+    "sneakers-wear": [/(밑창|바닥).{0,6}(닳|마모|구멍)/, /미끄/],
+    "shoes-heel": [/굽|뒤축/, /딱딱|또각/],
+    "shoes-sole": [/(밑창|바닥).{0,6}(떨어|벌어|구멍|덜렁|닳)/, /물.{0,4}(새|샘|들어)/],
+    "shoes-scuff": [/긁|갈라|벗겨/, /색.{0,4}(바|빠|변)/],
+    "bag-strap": [/(끈|손잡이|스트랩).{0,6}(끊|뜯|떨어|빠|고장)/],
+    "bag-zipper": [/지퍼|자크/],
+    "other-burning": [/탄내|탄냄새|타는냄새|연기|불꽃|스파크/, /탄내|탄냄새|타는냄새|연기|불꽃|스파크/],
+    // 두 번: 위험한 쪽을 먼저 보여 줘요
+    "other-leak": [/물.{0,4}(새|샘|샌)|누수/],
+    "other-power": [NO_POWER],
+    "other-heat": [NOT_HOT, /온도.{0,4}이상/],
+    "other-battery": [/금방.{0,3}꺼/, /배터리|사용시간|충전.{0,4}(안|못)/],
+    "other-speaker": [/소리.{0,4}안나/],
+    "other-motor": [/이상한소리|소음|시끄|덜덜|덜컹/, /안돌아/],
+    "other-clog": [/바람.{0,4}약|흡입.{0,6}약|안빨/, /필터|먼지/]
+  };
+  var SYMPTOM_CHIPS = {
+    earbuds: ["\uD55C\uCABD\uB9CC \uC548 \uB4E4\uB824\uC694", "\uC18C\uB9AC\uAC00 \uC791\uACE0 \uBA39\uBA39\uD574\uC694", "\uCDA9\uC804\uC774 \uC548 \uB3FC\uC694"],
+    kettle: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uBB3C\uC774 \uB2A6\uAC8C \uB053\uC5B4\uC694", "\uB053\uC744 \uB54C \uC18C\uB9AC\uAC00 \uCEE4\uC694", "\uBC14\uB2E5\uC73C\uB85C \uBB3C\uC774 \uC0C8\uC694"],
+    microwave: ["\uB3CC\uC544\uAC00\uB294\uB370 \uC548 \uB370\uC6CC\uC838\uC694", "\uC811\uC2DC\uAC00 \uC548 \uB3CC\uC544\uAC00\uC694", "\uB35C\uCEF9\uAC70\uB824\uC694", "\uBB38\uC744 \uB2EB\uC544\uB3C4 \uC2DC\uC791\uC774 \uC548 \uB3FC\uC694", "\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694"],
+    hairdryer: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uC120\uC744 \uC6C0\uC9C1\uC774\uBA74 \uAEBC\uC838\uC694", "\uB728\uAC70\uC6CC\uC9C0\uBA74 \uC800\uC808\uB85C \uAEBC\uC838\uC694", "\uBC14\uB78C\uC774 \uC57D\uD574\uC694", "\uCC2C\uBC14\uB78C\uB9CC \uB098\uC640\uC694"],
+    vacuum: ["\uAE08\uBC29 \uAEBC\uC838\uC694", "\uC798 \uC548 \uBE68\uB824\uC694", "\uBE0C\uB7EC\uC2DC\uAC00 \uC548 \uB3CC\uC544\uC694", "\uC18C\uB9AC\uAC00 \uCEE4\uC694"],
+    smartphone: ["\uD654\uBA74\uC774 \uAE68\uC84C\uC5B4\uC694", "\uD130\uCE58\uAC00 \uC548 \uB3FC\uC694", "\uBC30\uD130\uB9AC\uAC00 \uBE68\uB9AC \uB2F3\uC544\uC694", "\uCDA9\uC804\uC774 \uC548 \uB3FC\uC694"],
+    rice_cooker: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uC5D0\uB7EC \uBC88\uD638\uAC00 \uB5A0\uC694", "\uB69C\uAED1\uC5D0\uC11C \uAE40\uC774 \uC0C8\uC694", "\uBC25\uC774 \uC124\uC775\uC5B4\uC694", "\uBC25\uC774 \uB20C\uC5B4\uBD99\uC5B4\uC694"],
+    fan: ["\uB0A0\uAC1C\uAC00 \uC548 \uB3CC\uC544\uAC00\uC694", "\uCC9C\uCC9C\uD788 \uB3CC\uC544\uC694", "\uC88C\uC6B0 \uD68C\uC804\uC774 \uC548 \uB3FC\uC694", "\uB35C\uB35C\uAC70\uB9AC\uB294 \uC18C\uB9AC\uAC00 \uB098\uC694"],
+    airfryer: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uC74C\uC2DD\uC774 \uC548 \uC775\uC5B4\uC694", "\uBC14\uC2A4\uCF13 \uCF54\uD305\uC774 \uBC97\uACA8\uC84C\uC5B4\uC694"],
+    heating_pad: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uC628\uB3C4 \uC870\uC808\uC774 \uC548 \uB3FC\uC694", "\uD55C\uCABD\uB9CC \uB530\uB73B\uD574\uC694", "\uCEE4\uBC84\uAC00 \uCC22\uC5B4\uC84C\uC5B4\uC694"],
+    humidifier: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uAE40\uC774 \uC548 \uB098\uC640\uC694", "\uAE40\uC774 \uC57D\uD574\uC694", "\uB0C4\uC0C8\uAC00 \uB098\uC694"],
+    other_appliance: ["\uC804\uC6D0\uC774 \uC548 \uCF1C\uC838\uC694", "\uC774\uC0C1\uD55C \uC18C\uB9AC\uAC00 \uB098\uC694", "\uAE08\uBC29 \uAEBC\uC838\uC694", "\uC18C\uB9AC\uAC00 \uC548 \uB098\uC694", "\uC548 \uB370\uC6CC\uC838\uC694", "\uBB3C\uC774 \uC0C8\uC694", "\uD0C4 \uB0C4\uC0C8\uAC00 \uB098\uC694"],
+    padding: ["\uC9C0\uD37C\uB97C \uC62C\uB824\uB3C4 \uBC8C\uC5B4\uC838\uC694", "\uC9C0\uD37C \uC774\uAC00 \uBE60\uC84C\uC5B4\uC694", "\uAD6C\uBA4D\uC774 \uB0AC\uC5B4\uC694\xB7\uCC22\uC5B4\uC84C\uC5B4\uC694", "\uD138\uC774 \uBE60\uC838\uC694"],
+    jeans: ["\uAD6C\uBA4D\uC774 \uB0AC\uC5B4\uC694\xB7\uCC22\uC5B4\uC84C\uC5B4\uC694", "\uBC11\uB2E8\uC774 \uB72F\uC5B4\uC84C\uC5B4\uC694", "\uB2E8\uCD94\uAC00 \uB5A8\uC5B4\uC84C\uC5B4\uC694"],
+    shirt: ["\uB2E8\uCD94\uAC00 \uB5A8\uC5B4\uC84C\uC5B4\uC694", "\uAD6C\uBA4D\uC774 \uB0AC\uC5B4\uC694\xB7\uCC22\uC5B4\uC84C\uC5B4\uC694", "\uC606\uC120 \uC2E4\uBC25\uC774 \uD480\uB838\uC5B4\uC694", "\uBCF4\uD480\uC774 \uC0DD\uACBC\uC5B4\uC694"],
+    sneakers: ["\uBC11\uCC3D\uC774 \uB5A8\uC5B4\uC84C\uC5B4\uC694", "\uBC11\uCC3D\uC774 \uB2F3\uC544\uC11C \uBBF8\uB044\uB7EC\uC6CC\uC694", "\uB4A4\uAFC8\uCE58 \uC548\uCABD\uC774 \uD574\uC84C\uC5B4\uC694"],
+    dress_shoes: ["\uAD7D\uC774 \uB2F3\uC558\uC5B4\uC694", "\uBC11\uCC3D\uC774 \uB5A8\uC5B4\uC84C\uC5B4\uC694", "\uAC00\uC8FD\uC774 \uAE01\uD614\uC5B4\uC694", "\uBB3C\uC774 \uC0C8\uC694"],
+    bag: ["\uB048\xB7\uC190\uC7A1\uC774\uAC00 \uB04A\uC5B4\uC84C\uC5B4\uC694", "\uC9C0\uD37C\uAC00 \uACE0\uC7A5 \uB0AC\uC5B4\uC694"]
+  };
+
   // ../app/src/lib/demo.ts
   function askRoute(category) {
     return category === "clothing" ? "local_shop" : "service_center";
   }
   function demoDiagnose(faults, symptom, audioSummary) {
-    const text = symptom.replace(/\s/g, "");
-    const top = faults.map((f) => {
-      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w.replace(/\s/g, ""))));
-      return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
-    }).filter((s) => s.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);
+    const text = symptom.replace(/[\s·.,!?~]/g, "");
+    const top = faults.map((f) => ({ f, hits: (SYMPTOM_WORDS[f.id] ?? []).filter((w) => w.test(text)).length })).filter((s) => s.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);
     const item = anyItemById(faults[0].itemId);
     if (top.length === 0) {
       return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "demo" };
@@ -656,7 +752,7 @@ var FX = (() => {
       candidates: top.map((s, i) => ({
         faultId: s.f.id,
         likelihood: i === 0 ? "high" : "medium",
-        reason: `\uC785\uB825\uD55C \uC99D\uC0C1\uC774 \u2018${s.matched}\u2019 \uC99D\uC0C1\uACFC \uBE44\uC2B7\uD574\uC694.`
+        reason: `\uC801\uC5B4 \uC8FC\uC2E0 \uC99D\uC0C1\uC774 \u2018${s.f.symptoms[0]}\u2019 \uC99D\uC0C1\uACFC \uBE44\uC2B7\uD574\uC694.`
       })),
       unsure: false,
       route: fallbackRoute(item.category, first.diy, !!first.safety),
@@ -833,6 +929,38 @@ var FX = (() => {
   }
   function stopSpeaking() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  // ../app/src/lib/checks.ts
+  var OUTLET = [
+    "\uB2E4\uB978 \uCF58\uC13C\uD2B8\uC5D0 \uBC14\uB85C \uAF42\uC544 \uBCF4\uC138\uC694. \uCF58\uC13C\uD2B8\uB098 \uBA40\uD2F0\uD0ED \uBB38\uC81C\uC77C \uC218 \uC788\uC5B4\uC694.",
+    "\uBA40\uD2F0\uD0ED \uC2A4\uC704\uCE58\uAC00 \uCF1C\uC838 \uC788\uB294\uC9C0, \uCF54\uB4DC\uAC00 \uB05D\uAE4C\uC9C0 \uAF42\uD600 \uC788\uB294\uC9C0 \uBCF4\uC138\uC694."
+  ];
+  var CHARGER = "\uCDA9\uC804\uAE30\uC640 \uCDA9\uC804\uC120\uC744 \uB2E4\uB978 \uAC83\uC73C\uB85C \uBC14\uAFD4 \uBCF4\uC138\uC694. \uC81C\uD488\uC774 \uC544\uB2C8\uB77C \uCDA9\uC804\uC120 \uBB38\uC81C\uC77C \uC218 \uC788\uC5B4\uC694.";
+  var STOP_NOW = "\uBC14\uB85C \uC804\uC6D0\uC744 \uB044\uACE0 \uCF54\uB4DC\uB97C \uBF51\uC73C\uC138\uC694. \uACE0\uCE60 \uB54C\uAE4C\uC9C0 \uB2E4\uC2DC \uCF1C\uC9C0 \uB9C8\uC138\uC694.";
+  var CORDLESS = /* @__PURE__ */ new Set(["earbuds", "vacuum", "smartphone"]);
+  var POWER_FAULTS = /* @__PURE__ */ new Set(["kettle-switch", "microwave-door", "hairdryer-cord", "rice-heater", "fan-motor", "airfryer-power", "heat-controller", "humid-power", "other-power"]);
+  var CHARGE_FAULTS = /* @__PURE__ */ new Set(["earbuds-case", "phone-port", "vacuum-battery", "other-battery"]);
+  var NEVER_PLUG = /* @__PURE__ */ new Set(["kettle-leak", "heat-wire", "other-leak", "other-burning"]);
+  var squeeze = (s) => s.replace(/\s/g, "");
+  var DANGER = /탄내|탄냄새|타는냄새|타는듯|탔|연기|불꽃|스파크|불이(났|붙)|감전|찌릿|부풀/;
+  var WET = /물.{0,6}(새|샘|샌|쏟|빠)|누수|젖/;
+  var BAD_CORD = /(선|줄|코드).{0,8}(움직|구부|만지|흔들|꺾|벗겨|끊)/;
+  var NO_POWER2 = /전원|안켜|켜지지않|꺼져|꺼짐|반응이?없|먹통|작동(을|이|도)?안|안돌아|불.{0,2}안들/;
+  var NO_CHARGE = /충전|안켜|켜지지않|전원/;
+  var isDanger = (category, symptom) => category === "appliance" && DANGER.test(squeeze(symptom));
+  function firstChecks(input) {
+    const { category, itemId, fault } = input, s = squeeze(input.symptom);
+    if (isDanger(category, s)) return [STOP_NOW];
+    const own = fault ? [/확인$/.test(fault.check) ? `${fault.check}\uD574 \uBCF4\uC138\uC694.` : `${fault.check}.`] : [];
+    if (category !== "appliance") return own;
+    const noPlug = own.filter((x) => !x.includes("\uCF58\uC13C\uD2B8"));
+    if (fault && NEVER_PLUG.has(fault.id) || WET.test(s)) return noPlug;
+    if (CORDLESS.has(itemId)) return fault && CHARGE_FAULTS.has(fault.id) || NO_CHARGE.test(s) ? [CHARGER, ...own] : own;
+    if (BAD_CORD.test(s)) return noPlug;
+    if (fault && CHARGE_FAULTS.has(fault.id)) return [CHARGER, ...own];
+    if (!(fault && POWER_FAULTS.has(fault.id)) && !NO_POWER2.test(s)) return own;
+    return [...OUTLET, ...noPlug];
   }
   return __toCommonJS(entry_exports);
 })();

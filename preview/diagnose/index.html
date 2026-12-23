@@ -205,6 +205,12 @@ footer a, .small a { color: inherit; }
 .nick .btn{margin-top:12px}
 .warn[hidden]{display:none}
 
+/* 먼저 확인해 보세요: 순서가 보이게 번호 */
+.todo .compare { margin-bottom: 20px; }
+ol.list { counter-reset: n; }
+ol.list li { counter-increment: n; display: block; padding-left: 2.4em; position: relative; }
+ol.list li::before { content: counter(n); position: absolute; left: 0; font-weight: 800; width: 1.7em; height: 1.7em; line-height: 1.7em; text-align: center; border-radius: 50%; background: var(--line); }
+
 </style>
 </head>
 <body>
@@ -219,7 +225,7 @@ footer a, .small a { color: inherit; }
 <div id="callView" hidden></div>
 <script src="config.js"></script>
 <script src="cloud.js"></script>
-<script src="app.js?v=fd555bdf"></script>
-<script src="ui.js?v=dd6cacf5"></script>
+<script src="app.js?v=83db5861"></script>
+<script src="ui.js?v=ca8d5205"></script>
 </body>
 </html>

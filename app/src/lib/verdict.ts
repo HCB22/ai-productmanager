@@ -1,6 +1,7 @@
 // 결론은 AI가 아니라 이 규칙이 계산합니다 (PRD F3).
 // 새 제품 가격은 lib/price.ts의 pickPrice로 고릅니다 (직접 입력 > AI 추정 > 평균표).
-import type { DiyLevel } from "../data/faults.ts";
+import type { Category, DiyLevel } from "../data/faults.ts";
+import type { RepairRoute } from "../data/repair-links.ts";
 
 // 결론 규칙 버전: decide()의 기준(비율·나이 조건)을 바꾸면 올려요. 진단 기록(diagnoses.rule_version)에 같이 저장돼요.
 export const RULE_VERSION = "v1";
@@ -30,4 +31,13 @@ export function decide(v: VerdictInput): Verdict {
   if (v.age === "gt5" && v.repairMax >= newMid * 0.3) return "replace";
   if (v.repairMax <= newMid * 0.4) return "repair";
   return "consider";
+}
+
+// "지금 할 일"을 결론과 맞춤. 결론은 위 규칙이, 수리처(route)는 AI가 따로 골라서 "직접 고쳐 보세요"인데 "수선집에 맡기세요"가 나온 적이 있음(12-23 피드백).
+// 결론이 직접 고치기면 할 일도 직접 고치기. 전문가만 고칠 고장은 직접 고치기로 보내지 않고, 옷·신발·가방은 서비스센터로 보내지 않음.
+export function routeForVerdict(v: Verdict, route: RepairRoute, fault: { diy: DiyLevel; safety?: string }, category: Category): RepairRoute {
+  if (v === "diy") return "diy";
+  if (route === "diy" && (fault.diy === "pro" || fault.safety)) return category === "clothing" ? "local_shop" : "service_center";
+  if (route === "service_center" && category === "clothing") return "local_shop";
+  return route;
 }
