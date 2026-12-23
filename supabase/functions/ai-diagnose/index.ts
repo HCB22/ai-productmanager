@@ -204,6 +204,37 @@ async function callModel(input: NonNullable<ReturnType<typeof readBody>>, key: s
   }
 }
 
+// 서버 전용 키: 새 secret 키(apikey 헤더에만)가 있으면 그것을, 없으면 예전 service_role 키를 씀
+function adminHeaders(): Record<string, string> | null {
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const k = keys.default ?? Object.values(keys)[0];
+    if (typeof k === "string" && k) return { apikey: k };
+  } catch { /* 형식이 다르면 예전 키로 */ }
+  const old = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return old ? { apikey: old, Authorization: `Bearer ${old}` } : null;
+}
+
+// AI가 답을 못 줬으면 방금 쓴 하루 횟수를 돌려줌 (DB 함수 ai_quota_refund, 한 사람 하루 5번까지).
+// 사용자 번호는 토큰에서 읽음: 바로 앞의 ai_quota_take가 같은 토큰으로 성공했으니 이미 검증된 토큰임. 돌려주기가 실패해도 답은 그대로 보냄
+async function refund(auth: string) {
+  try {
+    const part = auth.slice(7).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const uid = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, "="))).sub;
+    const admin = adminHeaders();
+    if (!uid || !admin) throw new Error("no uid or key");
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/ai_quota_refund`, {
+      method: "POST",
+      headers: { ...admin, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_user: uid }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  } catch (e) {
+    console.error(JSON.stringify({ at: "refund_failed", error: String((e as Error).message).slice(0, 200) }));
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
@@ -229,6 +260,7 @@ Deno.serve(async (req) => {
   const started = Date.now();
   const res = await callModel(input, key);
   if ("error" in res) {
+    await refund(auth);
     console.error(JSON.stringify({ at: "ai_failed", error: res.error, status: res.status, detail: res.detail }));
     // detail: Gemini·OpenRouter가 모델마다 알려 준 이유(키 오류·모델 없음·혼잡 등). 키나 사진은 들어 있지 않아요. 원인 확인용
     return json(req, { error: res.error, upstreamStatus: res.status ?? null, detail: String(res.detail ?? "").slice(0, 900) || null }, res.error === "busy" ? 429 : 502);
@@ -236,6 +268,9 @@ Deno.serve(async (req) => {
   const result = checkResult(input.itemId, parseJson(res.text));
   // 사진·증상 원문은 로그에 남기지 않고, 지표용 요약만 남김
   console.log(JSON.stringify({ at: "done", model: res.model, ms: Date.now() - started, ok: !!result, unsure: result?.unsure, prompt: PROMPT_VERSION }));
-  if (!result) return json(req, { error: "bad_answer" }, 502);
+  if (!result) {
+    await refund(auth);
+    return json(req, { error: "bad_answer" }, 502);
+  }
   return json(req, { ...result, model: res.model, promptVersion: PROMPT_VERSION });
 });
