@@ -28,6 +28,11 @@ test("공유 글에 결론·비용·연락처, 사진 없음", () => {
   assert.ok(t.includes("1588-3366"));
   assert.ok(t.includes("참고용"));
 });
+test("AI가 답한 결과를 보낼 때만 AI 고지 문구가 붙음", () => {
+  const s = { itemName: "드라이기", symptom: "", title: "판단하기 어려워요" };
+  assert.ok(buildShareText({ ...s, ai: true }).includes("AI가 만든 답변이며 틀릴 수 있습니다"));
+  assert.ok(!buildShareText(s).includes("AI"));
+});
 test("증상·비용이 없어도 글이 만들어짐", () => {
   const t = buildShareText({ itemName: "드라이기", symptom: "", title: "판단하기 어려워요" });
   assert.ok(t.startsWith("[고칠지도] 드라이기\n→ 판단하기 어려워요"));
