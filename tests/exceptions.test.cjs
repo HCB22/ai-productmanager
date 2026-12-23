@@ -349,6 +349,40 @@ test("13. 가능성이 높은 원인으로 결론을 내요 (AI가 순서를 바
   assert.match((await texts(page)).verdict, /물때/);
 });
 
+// ───── AI 답변 고지 (AI 기본법) ─────
+const NOTICE = "AI가 만든 답변이며 틀릴 수 있습니다";
+test("14. AI가 답한 결과에는 고지 문구가 바로 보이고, 지난 진단에도 남아요", async (t) => {
+  const { page } = await open(t, aiAnswer({}), stored(true));
+  await toSymptom(page);
+  await page.click(POWER);
+  await page.click("#run");
+  await page.waitForSelector(".compare");
+  assert.equal(await page.locator(".verdict .ai-notice").isVisible(), true);
+  assert.ok((await texts(page)).verdict.includes(NOTICE));
+  await page.click("#brand");
+  await page.click(".hist-btn >> nth=0");
+  assert.ok((await page.locator(".verdict").innerText()).includes(NOTICE));
+});
+
+test("14. AI가 원인을 못 찾았다고 답해도 고지 문구가 보여요", async (t) => {
+  const { page } = await open(t, aiAnswer({ candidates: [], unsure: true }), stored(true));
+  await toSymptom(page);
+  await page.click(POWER);
+  await page.click("#run");
+  await page.locator(".verdict .ai-notice").waitFor();
+});
+
+test("14. AI를 쓰기 전 동의 화면에 고지하고, AI 없이 본 결과에는 붙이지 않아요", async (t) => {
+  const { page } = await open(t, () => null, { ...stored(), "fot-ai": "" });
+  await toSymptom(page);
+  await page.click(POWER);
+  await page.click("#run");
+  await page.getByText(NOTICE).waitFor();
+  await page.click("[data-go='aiNo']");
+  await page.waitForSelector(".compare");
+  assert.ok(!(await page.locator("#main").textContent()).includes(NOTICE));
+});
+
 // ───── 위치 이용 동의 ─────
 const GEO = { permissions: ["geolocation"], geolocation: { latitude: 35.858, longitude: 128.63 } };
 async function toNear(page) {

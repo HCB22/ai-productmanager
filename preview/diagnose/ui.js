@@ -2,7 +2,7 @@
 // 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
@@ -350,7 +350,9 @@ const speakBtn = () => `<div class="section"><button class="btn btn-secondary bi
 const shareSection = () => `<section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
       ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
       ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>`;
-const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(${/^google\/gemini/.test(r.model || "") ? "Google Gemini" : "무료 모델"})가 ${r.seen === "text" ? "적어 주신 설명을" : "사진을"} 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
+// AI가 실제로 답한 결과에만 고지 문구를 붙여요 (기본 진단은 AI가 만든 답변이 아니에요)
+const aiNotice = () => `<p class="ai-notice"><b>🤖 ${AI_NOTICE}</b></p>`;
+const aiLine = (r) => (r.mode === "ai" ? `${aiNotice()}<p class="small">AI(${/^google\/gemini/.test(r.model || "") ? "Google Gemini" : "무료 모델"})가 ${r.seen === "text" ? "적어 주신 설명을" : "사진을"} 보고 짐작했어요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
 // 서비스센터에 맡길 때 할 일 한 줄 + 순서대로 물어볼 곳
 const serviceTodo = (steps, itemId) => (steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
   : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(itemId)[0] });
@@ -386,7 +388,7 @@ function otherView() {
   if (top.diy === "easy" && !danger) todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
   S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
     contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
-  S.share = buildShareText({ itemName: name, symptom: S.symptom, title, cause: top.name, contact: { name: todo.action.label, tel: todo.action.tel } });
+  S.share = buildShareText({ ai: r.mode === "ai", itemName: name, symptom: S.symptom, title, cause: top.name, contact: { name: todo.action.label, tel: todo.action.tel } });
   S.call = { item: name, brand: who.from === "chip" || who.from === "photo" ? makerById(who.brand).name : "", model: S.productName || r.productGuess || "", symptom: S.symptom || "(증상 미입력)", age: AGES.find(([id]) => id === S.age)?.[1] ?? "", tel: todo.action.tel };
   return `${speakBtn()}
     <section class="verdict">
@@ -409,7 +411,7 @@ function otherView() {
       ${r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : ""}
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
       ${causeList(r)}
-      <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
+      <p class="small">${r.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
 }
@@ -450,7 +452,7 @@ function resultView() {
   S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${allChecks.length ? `먼저 확인해 보세요. ${allChecks.join(" ")}` : ""}`,
     action: replacing ? `${danger ? "그다음" : "그래도 그대로면"}, ${VERDICT_TEXT[v].title}. ${todo.text}` : todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
-  S.share = buildShareText({ itemName: item.name, symptom: S.symptom, title: VERDICT_TEXT[v].title, repairRange: range(top.repairMin, top.repairMax),
+  S.share = buildShareText({ ai: r.mode === "ai", itemName: item.name, symptom: S.symptom, title: VERDICT_TEXT[v].title, repairRange: range(top.repairMin, top.repairMax),
     priceLabel: price.source === "user" ? "산 가격" : "새 제품 가격", priceRange: range(price.min, price.max), cause: top.name,
     note: allChecks.length ? `먼저 확인할 것: ${allChecks.join(" ")}` : undefined,
     contact: todo.action ? { name: todo.action.label, tel: todo.action.tel } : undefined });
@@ -481,7 +483,7 @@ function resultView() {
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
       ${causeList(r)}
       <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
-      <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
+      <p class="small">${r.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
     <p class="warn" id="saveNote" role="status" ${S.saveFail ? "" : "hidden"}>이 진단을 서버에 저장하지 못했어요. 이 기기의 "지난 진단"에는 남아 있어요.</p>
     <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}">${x}</button>`).join("")}</div>
@@ -515,6 +517,7 @@ function unsureView() {
       <div class="label">${esc(itemName())} 진단</div>
       <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
       ${ai && S.result.observation ? `<p>AI가 본 것: ${esc(S.result.observation)}</p>` : ""}
+      ${ai ? aiNotice() : ""}
       <p>${ai && S.result.seen === "text" ? "AI가 적어 주신 설명만으로는 원인을 짐작하지 못했어요. 언제, 어떻게 안 되는지 더 자세히 적거나 사진을 올려 다시 시도해 주세요." : ai ? "AI가 사진만으로는 원인을 짐작하지 못했어요. 고장 난 곳이 잘 보이게 다시 찍거나, 증상을 골라 다시 시도해 주세요." : photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
       ${S.aiNote ? `<p>${esc(S.aiNote)}</p>` : ""}
       <p class="small">물건이나 고장을 알아보지 못해서 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p></section>
@@ -590,6 +593,7 @@ function aiAskView() {
   const c = loadAi();
   return `<section class="section consent"><h1>AI에게 진단을 맡길까요?</h1>
     <p>AI가 사진이나 적어 주신 설명을 보면 고장 원인을 더 잘 짐작할 수 있어요. 사진이 없어도 돼요. 보내기 전에 알려 드려요.</p>
+    <p><b>🤖 AI 진단 결과는 ${AI_NOTICE}.</b></p>
     <p class="warn"><b>꼭 알아 두세요.</b> 무료 AI라서 보낸 사진과 글이 <b>AI 회사의 AI 학습(훈련)에 쓰일 수 있고</b>, <b>AI 회사 직원이 직접 볼 수도 있고</b>, 회사에 따라 <b>다른 사람에게 공개될 수도 있어요.</b> 고칠지도는 이것을 막을 수 없어요. 그러니 사진은 얼굴이나 서류가 나오지 않게 물건만 찍고, 설명에는 이름, 전화번호, 집 주소를 적지 마세요.</p>
     <ul class="list">
       <li><b>보내는 것:</b> 고르거나 적어 주신 증상, 물건 종류, 적어 주신 제품 이름, 그리고 사진을 올렸으면 그 사진(동영상이면 장면 몇 장과 소리 그림, 라벨 사진). 닉네임과 위치는 보내지 않아요.</li>

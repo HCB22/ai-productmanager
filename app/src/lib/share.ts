@@ -1,6 +1,8 @@
 // 자녀·가족에게 결과 보내기 (PRD v0.3 F8)
 // 글자만 보냅니다. 사진·동영상은 보내지 않고 서버에 저장하지도 않습니다.
 
+import { AI_NOTICE } from "./ai-notice.ts";
+
 export interface ShareInput {
   itemName: string;
   symptom: string;
@@ -11,6 +13,7 @@ export interface ShareInput {
   cause?: string; // 가장 가능성 높은 원인
   contact?: { name: string; tel?: string }; // 연결할 곳
   note?: string; // 월세 옵션·렌탈 안내 등
+  ai?: boolean; // AI가 답한 결과면 true (고지 문구를 붙임)
 }
 
 export function buildShareText(s: ShareInput): string {
@@ -19,7 +22,7 @@ export function buildShareText(s: ShareInput): string {
   if (s.cause) lines.push(`예상 원인: ${s.cause}`);
   if (s.note) lines.push(s.note);
   if (s.contact) lines.push(`연락할 곳: ${s.contact.name}${s.contact.tel ? ` ${s.contact.tel}` : ""}`);
-  lines.push("(AI 추정이라 참고용이에요)");
+  lines.push(s.ai ? `(${AI_NOTICE}. 참고용으로만 봐 주세요)` : "(짐작한 결과라 참고용이에요)");
   return lines.join("\n");
 }
 

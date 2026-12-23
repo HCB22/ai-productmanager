@@ -6,6 +6,7 @@ import { BRANDS, E_WASTE_SOURCE, REPLACE_NOTE, eWasteAnswer, eWasteRules, makerB
 import { PURCHASES, contactSteps, type ContactStep, type Purchase } from "@/lib/contacts";
 import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
 import { buildShareText, shareText } from "@/lib/share";
+import { AI_NOTICE } from "@/lib/ai-notice";
 import { buildSpeech, koreanVoice, speak, stopSpeaking } from "@/lib/speech";
 import { firstChecks, isDanger } from "@/lib/checks";
 import { SYMPTOM_CHIPS } from "@/data/symptom-words";
@@ -342,6 +343,7 @@ export default function Home() {
       cause: top?.name,
       note: checks.length ? `먼저 확인할 것: ${checks.join(" ")}` : undefined,
       contact,
+      ai: result?.mode === "ai",
     });
     const r = await shareText(text);
     if (r === "cancel") return;
@@ -527,6 +529,7 @@ export default function Home() {
                 <h1>{title}</h1>
                 {(notice || !(replacing || danger)) && <p>{notice ? notice.body : VERDICT_TEXT[shownVerdict].sub}</p>}
                 <p>짐작한 원인: <strong>{top.name}</strong> ({LIKELY[result.candidates[0].likelihood]})</p>
+                {result.mode === "ai" && <p><strong>🤖 {AI_NOTICE}</strong></p>}
                 <div className="compare">
                   <div className="cell">고치는 값: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
                   <div className="cell">{price!.source === "user" ? "산 값" : "새로 사는 값"}: <strong>{range(price!.min, price!.max)}</strong></div>
@@ -537,6 +540,7 @@ export default function Home() {
               <section className="verdict" role="alert">
                 <h1>사진을 다시 찍어 주세요</h1>
                 <p>고장 난 물건이 잘 보이지 않아 고치는 값과 새로 사는 값을 알려 드릴 수 없어요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요.</p>
+                {result.mode === "ai" && <p><strong>🤖 {AI_NOTICE}</strong></p>}
                 <button className="btn btn-primary big" onClick={retake}>다시 시도</button>
               </section>
             )}
@@ -637,7 +641,7 @@ export default function Home() {
               )}
               {price && top && <p className="small">값 근거: {PRICE_SOURCE_TEXT[price.source]} · 고치는 값: {COST_SOURCE}, {COST_DATE}</p>}
               <p className="small">
-                AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.
+                {result.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.
                 {result.mode === "demo" && " 지금은 데모 모드라 증상 글자로만 추정했어요."}
               </p>
               <button className="btn btn-secondary" onClick={() => { setResult(null); setVoted(""); setShared(""); setCopiedMsg(false); setStep("input"); }}>제품 이름·가격 고쳐서 다시 진단</button>

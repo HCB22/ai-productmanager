@@ -20,6 +20,7 @@ var FX = (() => {
   // src/entry.ts
   var entry_exports = {};
   __export(entry_exports, {
+    AI_NOTICE: () => AI_NOTICE,
     BRANDS: () => BRANDS,
     COST_DATE: () => COST_DATE,
     COST_SOURCE: () => COST_SOURCE,
@@ -876,6 +877,9 @@ var FX = (() => {
   }
   var circled = (n) => "\u2460\u2461\u2462\u2463\u2464\u2465"[n - 1] ?? `${n}.`;
 
+  // ../app/src/lib/ai-notice.ts
+  var AI_NOTICE = "AI\uAC00 \uB9CC\uB4E0 \uB2F5\uBCC0\uC774\uBA70 \uD2C0\uB9B4 \uC218 \uC788\uC2B5\uB2C8\uB2E4";
+
   // ../app/src/lib/share.ts
   function buildShareText(s) {
     const lines = [`[\uACE0\uCE60\uC9C0\uB3C4] ${s.itemName}${s.symptom.trim() ? ` \u2014 ${s.symptom.trim()}` : ""}`, `\u2192 ${s.title}`];
@@ -883,7 +887,7 @@ var FX = (() => {
     if (s.cause) lines.push(`\uC608\uC0C1 \uC6D0\uC778: ${s.cause}`);
     if (s.note) lines.push(s.note);
     if (s.contact) lines.push(`\uC5F0\uB77D\uD560 \uACF3: ${s.contact.name}${s.contact.tel ? ` ${s.contact.tel}` : ""}`);
-    lines.push("(AI \uCD94\uC815\uC774\uB77C \uCC38\uACE0\uC6A9\uC774\uC5D0\uC694)");
+    lines.push(s.ai ? `(${AI_NOTICE}. \uCC38\uACE0\uC6A9\uC73C\uB85C\uB9CC \uBD10 \uC8FC\uC138\uC694)` : "(\uC9D0\uC791\uD55C \uACB0\uACFC\uB77C \uCC38\uACE0\uC6A9\uC774\uC5D0\uC694)");
     return lines.join("\n");
   }
   async function shareText(text) {
