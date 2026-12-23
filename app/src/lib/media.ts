@@ -39,6 +39,15 @@ export async function preparePhoto(file: File): Promise<Prepared> {
   return { images: [{ data: b64(c.toDataURL("image/jpeg", 0.85)), type: "image/jpeg", label: "사진" }], previewUrl: url, kind: "photo" };
 }
 
+// 동영상 준비가 멈춘 채로 끝없이 기다리지 않게 단계마다 시간 제한을 둠
+export const MAX_VIDEO_MB = 200;
+const LOAD_MS = 20_000, SEEK_MS = 8_000, AUDIO_MS = 15_000;
+const SLOW_VIDEO = "동영상을 읽는 데 너무 오래 걸려서 멈췄어요. 30초 안으로 짧게 다시 찍거나, 사진으로 올려 주세요.";
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error(SLOW_VIDEO)), ms); })]).finally(() => clearTimeout(t));
+}
+
 function seek(v: HTMLVideoElement, t: number) {
   return new Promise<void>((ok) => {
     v.onseeked = () => ok();
@@ -47,27 +56,37 @@ function seek(v: HTMLVideoElement, t: number) {
 }
 
 export async function prepareVideo(file: File): Promise<Prepared> {
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`동영상이 너무 커요(${MAX_VIDEO_MB}MB까지). 30초 안으로 짧게 다시 찍어 주세요.`);
   const url = URL.createObjectURL(file);
+  try {
+    return await readVideo(file, url);
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw e;
+  }
+}
+
+async function readVideo(file: File, url: string): Promise<Prepared> {
   const v = document.createElement("video");
   v.muted = true;
   v.playsInline = true;
   v.preload = "auto";
   v.src = url;
-  await new Promise<void>((ok, fail) => {
+  await within(new Promise<void>((ok, fail) => {
     v.onloadeddata = () => ok();
     v.onerror = () => fail(new Error("동영상을 열 수 없어요."));
-  });
+  }), LOAD_MS);
   const dur = Math.min(v.duration || 0, 30);
   const images: MediaImage[] = [];
   for (const [i, r] of [0.1, 0.35, 0.6, 0.85].entries()) {
-    await seek(v, dur * r);
+    await within(seek(v, dur * r), SEEK_MS);
     const c = canvasFrom(v.videoWidth, v.videoHeight);
     c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
     images.push({ data: b64(c.toDataURL("image/jpeg", 0.8)), type: "image/jpeg", label: `동영상 장면 ${i + 1} (${(dur * r).toFixed(1)}초)` });
   }
   let audioSummary: string | undefined;
   try {
-    const a = await analyzeAudio(await file.arrayBuffer());
+    const a = await within(file.arrayBuffer().then(analyzeAudio), AUDIO_MS); // 소리만 늦으면 장면만으로 진행
     if (a) {
       images.push({ data: a.spectrogram, type: "image/png", label: "소리 스펙트로그램 (가로: 시간, 세로: 소리 높이 0~8kHz, 밝을수록 큰 소리)" });
       audioSummary = a.summary;
