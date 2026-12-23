@@ -1,10 +1,10 @@
-# 11. AI 사진 분석 연결 (Google Gemini 무료 등급 + OpenRouter 무료 모델)
+# 11. AI 진단 연결 (Google Gemini 무료 등급 + OpenRouter 무료 모델)
 
 > 2026-12-21 · 고칠지도 시험판(`preview/diagnose/`) · 1인 프로젝트(변희철)
 
 ## 1. 한 줄 요약
 
-사진으로 진단할 때 **사용자가 따로 동의하면** 사진·증상을 **Supabase Edge Function `ai-diagnose`** 로 보내고, 함수가 **Google Gemini API(무료 등급)** 에게 먼저 물어보고(막히면 예비로 **OpenRouter 무료 비전 모델**) 그 답을 **결과를 검사해서** 돌려준다. 동의하지 않았거나 AI가 실패하면 지금까지처럼 **휴대폰 안 기본 진단(규칙)** 으로 보여 준다.
+진단할 때 **사용자가 따로 동의하면** 증상 설명과 (있으면) 사진을 **Supabase Edge Function `ai-diagnose`** 로 보내고, 함수가 **Google Gemini API(무료 등급)** 에게 먼저 물어보고(막히면 예비로 **OpenRouter 무료 비전 모델**) 그 답을 **결과를 검사해서** 돌려준다. 동의하지 않았거나 AI가 실패하면 지금까지처럼 **휴대폰 안 기본 진단(규칙)** 으로 보여 준다.
 
 ```mermaid
 sequenceDiagram
@@ -50,10 +50,10 @@ sequenceDiagram
 ```json
 {
   "itemId": "kettle",                 // 필수. app/src/data/faults.ts의 물건 id
-  "symptom": "전원이 안 켜져요",        // 선택. 300자까지. 이메일·전화번호는 서버가 가린 뒤 AI로 보냄
+  "symptom": "전원이 안 켜져요",        // 사진이 없으면 필수(12-23부터 설명만으로도 진단). 300자까지. 이메일·전화번호는 서버가 가린 뒤 AI로 보냄
   "productName": "쿠쿠 CK-E101",       // 선택. 80자까지. 같은 규칙으로 가림
   "audioSummary": "1.2kHz 지속음 ...", // 선택. 동영상일 때 소리 수치 400자까지
-  "media": [                           // 필수. 1~6장, base64 합계 8,000,000자까지
+  "media": [                           // 선택. 0~6장, base64 합계 8,000,000자까지
     { "data": "<base64>", "type": "image/jpeg", "label": "사진" }  // type: image/jpeg | image/png
   ]
 }
@@ -74,7 +74,7 @@ sequenceDiagram
   "label": { "maker": "쿠쿠전자", "tel": "1588-8899", "kcNumber": null }, // 라벨에서 읽은 것만, 없으면 null
   "mode": "ai",
   "model": "google/gemini-3.1-flash-lite",
-  "promptVersion": "or-v1"
+  "promptVersion": "or-v2"
 }
 ```
 
@@ -82,7 +82,7 @@ sequenceDiagram
 
 | HTTP | error | 뜻 | 화면 안내 |
 |---|---|---|---|
-| 400 | `bad_request` | 물건 id가 없거나 사진이 없거나 너무 큼 | AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요 |
+| 400 | `bad_request` | 물건 id가 없음, 사진도 설명도 없음, 보낸 사진을 쓸 수 없거나 너무 큼 | AI가 지금 답하지 못해서 기본 방식으로 살펴봤어요 |
 | 401 | `no_user` | 로그인 토큰 없음·무효 | 〃 |
 | 403 | `no_consent` | AI 분석 동의가 없거나 철회됨 | 〃 |
 | 429 | `user_limit` / `global_limit` | 하루 5번 / 전체 하루 40번 넘음 | 오늘 AI 분석을 다 쓰셨어요 / 모두 찼어요 |
@@ -105,9 +105,9 @@ sequenceDiagram
 
 ## 3. 개인정보 (국외 이전)
 
-- 동의 화면: 처음 사진으로 진단할 때 한 번 "사진을 AI로 살펴볼까요?" — 보내는 것, 받는 곳(먼저 Google Gemini API, 막히면 OpenRouter·Google Gemma·NVIDIA, 모두 미국), 사람 검토 가능, 무료 모델이라 제공사가 기록·학습에 쓸 수 있음, 얼굴·주소 찍지 않기, 하루 5번, 거부해도 진단 가능.
-- 동의 기록: `consents` 표 `purpose = 'ai_analysis'`, `version = 'v3'` (12-22: 받는 곳에 Google Gemini API를 더해 v2에서 올림 → 모두 다시 동의. v2: AI 학습·공개 가능성을 더 분명히 적음). 끄면 `withdrawn_at`이 남고 함수가 거절함.
-- 처리방침 v5 6장: 이전 항목·나라·받는 곳·시기와 방법·목적·보관·거부 방법.
+- 동의 화면: 처음 사진이나 설명으로 진단할 때 한 번 "AI에게 진단을 맡길까요?" — 보내는 것, 받는 곳(먼저 Google Gemini API, 막히면 OpenRouter·Google Gemma·NVIDIA, 모두 미국), 사람 검토 가능, 무료 모델이라 제공사가 기록·학습에 쓸 수 있음, 얼굴·주소 찍지 않기, 하루 5번, 거부해도 진단 가능.
+- 동의 기록: `consents` 표 `purpose = 'ai_analysis'`, `version = 'v4'` (12-23: 사진 없이 설명만으로도 AI에 보내게 되어 v3에서 올림 → 모두 다시 동의. v3, 12-22: 받는 곳에 Google Gemini API를 더해 v2에서 올림 → 모두 다시 동의. v2: AI 학습·공개 가능성을 더 분명히 적음). 끄면 `withdrawn_at`이 남고 함수가 거절함.
+- 처리방침 v7 6장: 이전 항목·나라·받는 곳·시기와 방법·목적·보관·거부 방법.
 - 사진·증상 원문은 DB에도, 함수 로그에도 남기지 않음 (로그는 모델 이름·걸린 시간·성공 여부만).
 - 새 표 `ai_usage`(날짜·익명 번호·횟수)는 30일 뒤 자동 삭제, 화면에서는 읽기·쓰기 불가.
 
@@ -144,10 +144,12 @@ sequenceDiagram
 | TC-AI-09 | 증상에 전화번호·이메일을 적음 | AI로 가는 글에서 "[전화번호 가림]" "[이메일 가림]"으로 바뀜 | 함수 로컬 ✅ |
 | TC-AI-10 | 실제 OpenRouter로 사진 진단 | 30초 안에 결과 | 12-22 OpenRouter: 무료 모델 모두 혼잡(429/503) → 기본 진단으로 넘어감 확인 |
 | TC-AI-11 | 실제 Google Gemini로 사진 진단 (함수 v13) | 결과가 옴 | 12-22 ✅ 전자레인지 그림 + "돌아가는데 안 데워져요" → `google/gemini-3.1-flash-lite`, 마그네트론 고장(high)·서비스센터, 5.9초. 하늘 그림 → unsure, "전자레인지가 아니라 하늘과 들판 그림" |
+| TC-AI-12 | 사진 없이 설명만 적고 진단 (12-23) | AI에 증상만 보내고 "적어 주신 설명을 보고 짐작한 결과"로 표시. 모델이 사진을 본 것처럼 적은 내용은 서버가 버림 | 자동 시험(가짜 서버) ✅ |
+| TC-AI-13 | "잘 모르겠어요"만 고름, 사진 없음 | AI에 보내지 않음(물어볼 내용이 없음) | 자동 시험 ✅ |
 
 ## 7. 파일
 
-- `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v1`)
+- `supabase/functions/ai-diagnose/index.ts` — 함수 본문 (프롬프트 `or-v2`)
 - `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙에서 필요한 것만 뽑은 파일 (`build.sh` → `gen.mjs`로 생성, 직접 고치지 않음)
 - `supabase/migrations/20261221_ai_analysis.sql` — 동의 목적 추가, `ai_usage`, `ai_quota_take()`
 - `supabase/migrations/20261223_ai_quota_refund.sql` — 실패한 횟수 돌려주기 `ai_quota_refund()`

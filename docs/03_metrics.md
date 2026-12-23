@@ -94,7 +94,7 @@ group by 1 order by 1;
 ### 지금 기록하는 이벤트 (`app/src/lib/log.ts` → `events` 테이블)
 | 이벤트 | 언제 | 속성 |
 |------|------|------|
-| `diagnose` | 진단 API가 결과를 돌려줄 때 | `item_id`, `input_kind`(photo/video), `fault_ids`, `unsure`, `route`, `brand`, `mode`(ai/demo), `age_band`, `product_name_given`, `price_given`, `ownership`(own/rental_option/rental_sub), `product_recognized`, `prompt_version`, `latency_ms` |
+| `diagnose` | 진단 API가 결과를 돌려줄 때 | `item_id`, `input_kind`(photo/video, 시험판은 사진 없으면 text), `fault_ids`, `unsure`, `route`, `brand`, `mode`(ai/demo), `age_band`, `product_name_given`, `price_given`, `ownership`(own/rental_option/rental_sub), `product_recognized`, `prompt_version`, `latency_ms` |
 | `next_action` | 결과 화면 링크·버튼을 누를 때 | `item_id`, `verdict`, `value`(누른 링크 이름, 다시 하기는 `restart`) |
 | `helpful` | 👍/👎를 누를 때 | `item_id`, `verdict`, `value` |
 | `share` | "자녀·가족에게 결과 보내기"로 보냈을 때 (취소는 안 셈) | `item_id`, `verdict`, `value`(share = 공유 창, copy = 글 복사) |

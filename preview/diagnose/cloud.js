@@ -120,8 +120,8 @@
       body: JSON.stringify({ nickname }) }, s.access);
     try { localStorage.setItem(NKEY, s.uid + ":" + nickname); } catch (_) {}
   }
-  // AI 사진 분석 동의(국외 이전 동의)도 서버 consents 표에 남겨요. Edge Function은 이 동의가 살아 있을 때만 AI를 불러요.
-  const AKEY = "fot-ai-db", AI_V = "v3";  // ui.js AI_VERSION과 같게
+  // AI 진단 동의(국외 이전 동의)도 서버 consents 표에 남겨요. Edge Function은 이 동의가 살아 있을 때만 AI를 불러요.
+  const AKEY = "fot-ai-db", AI_V = "v4";  // ui.js AI_VERSION과 같게
   async function ensureAiConsent(s) {
     if (localStorage.getItem(AKEY) === s.uid + ":" + AI_V) return;
     await call("/rest/v1/consents?on_conflict=user_id,purpose,version", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -186,7 +186,7 @@
       forget();
       try { localStorage.removeItem("fot-withdraw-pending"); } catch (_) {}
     },
-    // AI 사진 분석: 사진(장면)·증상·물건 종류를 Edge Function(ai-diagnose)으로 보내 Google Gemini(막히면 OpenRouter 무료 모델) 결과를 받아요.
+    // AI 진단: 증상·물건 종류와 (있으면) 사진·장면을 Edge Function(ai-diagnose)으로 보내 Google Gemini(막히면 OpenRouter 무료 모델) 결과를 받아요.
     // 기록 저장에 동의하지 않은 기기도 쓸 수 있게, 필요할 때 익명 계정을 만들어요(하루 사용 횟수를 세기 위해).
     // 실패하면 throw (e.code: no_key·no_consent·user_limit·global_limit·busy·timeout·upstream·bad_answer) → 화면은 기본 진단으로.
     async aiDiagnose(payload, signal) {
