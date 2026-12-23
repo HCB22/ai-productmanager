@@ -16,7 +16,9 @@
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), opt.timeout || 8000);
     try {
-      const { timeout, ...rest } = opt;
+      const { timeout, signal, ...rest } = opt;
+      if (signal?.aborted) ctl.abort();
+      signal?.addEventListener("abort", () => ctl.abort(), { once: true });
       const r = await fetch(URL + path, {
         ...rest, signal: ctl.signal,
         headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opt.headers || {}) },
@@ -187,10 +189,10 @@
     // AI 사진 분석: 사진(장면)·증상·물건 종류를 Edge Function(ai-diagnose)으로 보내 Google Gemini(막히면 OpenRouter 무료 모델) 결과를 받아요.
     // 기록 저장에 동의하지 않은 기기도 쓸 수 있게, 필요할 때 익명 계정을 만들어요(하루 사용 횟수를 세기 위해).
     // 실패하면 throw (e.code: no_key·no_consent·user_limit·global_limit·busy·timeout·upstream·bad_answer) → 화면은 기본 진단으로.
-    async aiDiagnose(payload) {
+    async aiDiagnose(payload, signal) {
       const s = await session();
       await ensureAiConsent(s);
-      return call("/functions/v1/ai-diagnose", { method: "POST", body: JSON.stringify(payload), timeout: 50000 }, s.access);
+      return call("/functions/v1/ai-diagnose", { method: "POST", body: JSON.stringify(payload), timeout: 50000, signal }, s.access);
     },
     // AI 분석 동의 철회: 서버 동의 기록에 철회 시각을 남겨요(시각은 DB가 정함). 계정이 없으면 할 일 없음.
     async aiWithdraw() {

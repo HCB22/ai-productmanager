@@ -589,6 +589,19 @@ function aiPayload() {
   const media = [...(S.media?.images ?? []), ...(S.labelPhoto?.images ?? []).map((m) => ({ ...m, label: "제품 라벨(명판) 사진" }))].slice(0, 6);
   return { itemId: S.itemId, symptom: S.symptom === "잘 모르겠어요" ? "" : S.symptom, audioSummary: S.media?.audioSummary || "", productName: fullName(), media };
 }
+// AI 요청은 한 번에 하나만. 기다리다 그만두고 같은 내용으로 다시 누르면 새로 보내지 않고 보낸 요청의 답을 이어서 기다려요
+// (하루 횟수를 두 번 쓰지 않게). 사진이나 증상이 바뀌었으면 앞의 요청을 끊고 새로 보내요.
+let aiJob = null;
+function dropAi() { aiJob?.ctl.abort(); aiJob = null; }
+function askAi() {
+  const payload = aiPayload(), key = JSON.stringify(payload);
+  if (aiJob?.key === key) return aiJob.promise;
+  dropAi();
+  const ctl = new AbortController();
+  const job = aiJob = { key, ctl, promise: CLOUD.aiDiagnose(payload, ctl.signal) };
+  job.promise.catch(() => { if (aiJob === job) aiJob = null; });  // 실패한 요청은 다시 쓰지 않아요
+  return job.promise;
+}
 // 서버 답을 한 번 더 확인: 이 물건의 고장 목록에 있는 것만
 function aiResult(x) {
   if (!x || !Array.isArray(x.candidates)) return null;
@@ -639,9 +652,10 @@ async function runDiagnose(save, basic) {
   let result = null;
   if (useAi) {
     waitScreen({ aiBusy: true });
-    try { result = aiResult(await within(CLOUD.aiDiagnose(aiPayload()), AI_MS)); }
+    try { result = aiResult(await within(askAi(), AI_MS)); }
     catch (e) { result = null; S.aiNote = AI_FAIL[navigator.onLine === false ? "offline" : e?.name === "AbortError" ? "timeout" : e?.code] || ""; }
     if (gone()) return;
+    dropAi();  // 답을 받았거나 너무 늦어서 끝난 요청
     // 사진을 아무도 확인하지 못했으면 값을 지어내지 않아요
     if (!result && !photoSeen) return fail(navigator.onLine === false ? "offline" : "ai");
     stopRun();
@@ -710,6 +724,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "aiYes" || d.go === "aiNo") {
     const was = loadAi()?.on === true;
     keepAi(d.go === "aiYes");
+    if (d.go === "aiNo") dropAi();
     if (d.go === "aiNo" && was && CLOUD) CLOUD.aiWithdraw().catch(() => {});  // 서버 동의 기록에 철회 시각 남김
     if (S.afterAi === "run") runDiagnose(true); else set({ step: "home" });
   }
@@ -728,7 +743,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "basic") runDiagnose(true, true);
   else if (d.go === "stop") { stopRun(); set({ step: "s3" }); }
   else if (d.go === "back") { rec?.stop(); if (S.step === "s1" && S.category) set({ category: "", itemId: "" }); else set({ step: BACK[S.step] ?? "home" }); }
-  else if (d.go === "restart") { ttsStop(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
+  else if (d.go === "restart") { ttsStop(); dropAi(); set({ ...fresh, speaking: false, noVoice: false, step: "s1" }); }
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
   else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; S.clearFail = false; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, () => { S.clearFail = true; if (S.step === "home") render(); }); }
@@ -802,7 +817,7 @@ function applyEasy(on) {
   try { localStorage.setItem("easy", on ? "1" : "0"); } catch (_) {}
 }
 easyBtn.onclick = () => applyEasy(root.className !== "easy");
-document.getElementById("brand").onclick = () => { ttsStop(); stopRun(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
+document.getElementById("brand").onclick = () => { ttsStop(); stopRun(); dropAi(); set({ ...fresh, step: "home", speaking: false }); refreshCloud(); };
 let easy = true;
 try { easy = localStorage.getItem("easy") !== "0"; } catch (_) {}
 applyEasy(easy);
