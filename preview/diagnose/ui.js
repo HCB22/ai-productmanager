@@ -158,6 +158,8 @@ const NICK_HOW = ["입으로 고친", "더 망가뜨린", "콧김으로 고친",
 const NICK_WHO = ["옆집삼촌", "박반장", "한사장", "오이장", "김대리", "이과장", "최여사", "정선생", "조카", "막내"];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const autoNick = () => `${pick(NICK_HOW)} ${pick(NICK_WHO)}`;
+// 예전 자동 별명("고칠이 1234")이 저장된 기기는 열 때 한 번 새 별명으로 바꿔요. 직접 지은 별명은 그대로 두고, 서버에는 다음 진단을 저장할 때 반영돼요
+if (/^고칠이 [0-9]{4}$/.test(loadNick())) keepNick(autoNick());
 // DB와 같은 규칙: 2~12자, 이메일·링크·숫자 7개 이상(전화번호 등) 안 됨
 function nickProblem(n) {
   if (n.length < 2 || n.length > 12) return "2~12자로 적어 주세요.";
