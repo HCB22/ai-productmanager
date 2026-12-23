@@ -153,7 +153,7 @@ const AI_FAIL = { busy: "AI가 지금 붐벼서 이번에는 기본 방식으로
 const NICK_KEY = "fot-nick";
 const loadNick = () => { try { return localStorage.getItem(NICK_KEY) || ""; } catch (_) { return ""; } };
 const keepNick = (n) => { try { localStorage.setItem(NICK_KEY, n); } catch (_) {} };
-const autoNick = () => "고칠이 " + String(Math.floor(1000 + Math.random() * 9000));
+const autoNick = () => "이웃 " + String(Math.floor(1000 + Math.random() * 9000));
 // DB와 같은 규칙: 2~12자, 이메일·링크·숫자 7개 이상(전화번호 등) 안 됨
 function nickProblem(n) {
   if (n.length < 2 || n.length > 12) return "2~12자로 적어 주세요.";
