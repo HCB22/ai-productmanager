@@ -29,7 +29,7 @@ async function open(file, opt = {}) {
   // wasm-eval은 사진 확인 모델의 long.js가 "되면 쓰고 안 되면 일반 계산"으로 넘어가는 자리라 막혀도 괜찮아요
   await page.exposeFunction("__violation", (v) => { if (!v.includes("wasm-eval")) log.violations.push(v); });
   await page.addInitScript((store) => {
-    document.addEventListener("securitypolicyviolation", (e) => window.__violation(`${e.effectiveDirective} ${e.blockedURI}`));
+    document.addEventListener("securitypolicyviolation", (e) => window.__violation(`${e.effectiveDirective} ${e.blockedURI} @ ${e.sourceFile}`));
     for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
   }, opt.store || {});
   await ctx.route("**/*", async (route) => {
@@ -37,10 +37,13 @@ async function open(file, opt = {}) {
     if (u.href.startsWith(BASE)) {
       const f = path.join(ROOT, decodeURIComponent(u.pathname.slice("/ai-productmanager/".length)));
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
-      return route.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || "application/octet-stream" });
+      // 진짜 캡차 점검 때는 Cloudflare가 주는 "항상 통과" 시험용 사이트 키로 바꿔서 토큰이 나오는지 봐요
+      const body = opt.live && f.endsWith("config.js") ? fs.readFileSync(f, "utf8").replace(/TURNSTILE_SITE_KEY: "[^"]*"/, 'TURNSTILE_SITE_KEY: "1x00000000000000000000AA"') : fs.readFileSync(f);
+      return route.fulfill({ body, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
     if (u.hostname.endsWith(".supabase.co")) {
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+      if (u.pathname.endsWith("/signup")) log.captcha = route.request().postDataJSON()?.gotrue_meta_security?.captcha_token;
       const body = u.pathname.endsWith("/ai-diagnose") ? opt.ai : u.pathname.startsWith("/rest/") ? [] : { error: "test" };
       return route.fulfill({ status: body ? 200 : 503, headers: CORS, json: body || {} });
     }
@@ -168,13 +171,13 @@ test("진짜 카카오맵 검색과 Turnstile이 CSP에 막히지 않아요", { 
   await toNearby(page);
   await page.waitForSelector(".near .places, .near .warn", { timeout: 30000 });
   const near = await page.locator(".near").innerText();
-  const cloud = await page.evaluate(() => { window.FOTCloud.start("시험이").catch(() => {}); return new Promise((ok) => { let n = 0; const t = setInterval(() => { if (window.turnstile || ++n > 60) { clearInterval(t); ok(!!window.turnstile); } }, 250); }); });
-  await page.waitForTimeout(4000);
+  await page.evaluate(() => window.FOTCloud.start("시험이").catch(() => {}));  // 캡차 → 가짜 가입 요청까지
   const fonts = await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].filter((f) => f.status === "loaded").length));
-  console.log(JSON.stringify({ near: near.slice(0, 300), turnstile: cloud, fonts, violations: log.violations, errors: log.errors }));
-  assert.deepEqual(log.violations, []);
+  console.log(JSON.stringify({ near: near.slice(0, 300), captcha: !!log.captcha, fonts, violations: log.violations, errors: log.errors }));
+  // 바깥 스크립트가 "eval을 쓸 수 있나" 떠보는 것은 막혀도 돼요. 아래에서 기능이 실제로 되는지 확인하니까요
+  assert.deepEqual(log.violations.filter((v) => !(v.startsWith("script-src eval") && !v.includes(BASE))), []);
   assert.match(near, /길찾기/, "카카오 검색 결과가 나오지 않았어요");
-  assert.ok(cloud, "Turnstile을 불러오지 못했어요");
+  assert.ok(log.captcha, "Turnstile 토큰을 받지 못했어요");
   assert.ok(fonts > 0, "글꼴을 불러오지 못했어요");
   await close();
 });
