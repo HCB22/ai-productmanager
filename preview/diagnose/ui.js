@@ -660,6 +660,7 @@ async function runDiagnose(save, basic) {
   const waitedAi = S.aiBusy;  // AI 답을 기다리다가 "기다리지 않고 보기"를 눌렀는지
   stopRun();
   S.symptom = S.symptom.trim();
+  S.reported = "";
   S.saveFail = false;
   const my = runId, gone = () => my !== runId;
   const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
