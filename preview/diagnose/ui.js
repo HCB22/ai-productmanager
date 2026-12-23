@@ -1,5 +1,5 @@
 // 진단 화면 미리보기. FX = entry.ts 번들
-// 진단: AI 사진 분석에 동의하면 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
+// 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
 const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, BRANDS, replaceLinks, repairLinks, shoppingLinks, decide, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
@@ -88,7 +88,30 @@ function searchPlaces(q, pos) {
     }, opt);
   }));
 }
+// 위치 이용 동의 (위치 이용약관 v1): 처음 "내 위치에서 찾기"를 누를 때 여쭤보고, 동의한 사실만 이 기기에 적어 둬요.
+// 동의하지 않은 것은 적어 두지 않아요(다시 누르면 다시 여쭤봄). 동의 전에는 브라우저에 위치를 요청하지 않아요.
+const LOC_KEY = "fot-loc", LOC_VERSION = "v1";  // location-terms.html 버전과 같게
+const locOk = () => { try { const c = JSON.parse(localStorage.getItem(LOC_KEY) || "null"); return c?.v === LOC_VERSION && c.ok === true; } catch (_) { return false; } };
+const keepLoc = (ok) => { try { if (ok) localStorage.setItem(LOC_KEY, JSON.stringify({ v: LOC_VERSION, ok, at: new Date().toISOString() })); else localStorage.removeItem(LOC_KEY); } catch (_) {} };
+const locTerms = () => `<ul class="list">
+      <li><b>쓰는 것:</b> 이 기기의 현재 위치</li>
+      <li><b>쓰는 까닭:</b> 가까운 서비스센터·수리점을 거리순으로 찾기</li>
+      <li><b>받는 곳:</b> 카카오맵(주식회사 카카오). 검색할 때 위치를 보내요.</li>
+      <li><b>보관:</b> 고칠지도는 위치를 저장하지 않아요. 검색에만 쓰고 버려요.</li>
+      <li>동의하지 않아도 동네 이름으로 찾을 수 있어요. 동의는 처음 화면에서 언제든 끌 수 있어요.</li>
+      <li>만 14세 미만은 위치 대신 동네 이름으로 찾아 주세요.</li>
+    </ul>`;
+const locMore = `<p class="small"><a href="location-terms.html" target="_blank" rel="noopener">위치 이용약관 자세히 보기</a></p>`;
+// 처음 화면에서 여는 위치 이용 설정
+function locView() {
+  const on = locOk();
+  return `<section class="section consent"><button class="back" data-go="home">← 처음으로</button><h1>내 위치를 써도 될까요?</h1>
+    <p>지금 설정: <b>${on ? "동의함" : "동의 안 함"}</b></p>${locTerms()}
+    ${on ? `<button class="btn btn-primary big" data-go="locOff">위치 이용 동의 끄기</button>` : `<button class="btn btn-primary big" data-go="locOn">만 14세 이상이고, 동의해요</button>`}
+    <button class="btn btn-secondary big" data-go="home">그대로 두기</button>${locMore}</section>`;
+}
 function findNear(q) {
+  if (!locOk()) { set({ near: { status: "ask", q, places: [] } }); document.getElementById("locAsk")?.focus(); return; }
   S.near = { status: "loading", q, places: [] }; render();
   const done = (places) => set({ near: { status: "list", q, places } });
   const fail = () => set({ near: { status: "error", q, places: [] } });
@@ -103,9 +126,12 @@ function nearView(q, fallback) {
   const links = fallback.map((l) => `<a class="btn btn-secondary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join("");
   if (!KAKAO_KEY) return `<section class="section near"><h2>가까운 곳 찾기</h2>${links}</section>`;
   let body = "";
-  if (n.status === "idle") body = `<button class="btn btn-primary big" data-near="${esc(q)}">📍 내 위치에서 가까운 곳 찾기</button><p class="small">위치는 검색에만 쓰고 저장하지 않아요.</p>`;
+  if (n.status === "idle") body = `<button class="btn btn-primary big" data-near="${esc(q)}">📍 내 위치에서 가까운 곳 찾기</button><button class="btn btn-secondary big" data-byname="${esc(q)}">동네 이름으로 찾기</button><p class="small">위치는 동의하실 때만, 검색에만 쓰고 저장하지 않아요.</p>`;
+  else if (n.status === "ask") body = `<div class="consent"><h3 id="locAsk" tabindex="-1">내 위치를 써도 될까요?</h3>${locTerms()}
+      <button class="btn btn-primary big" data-locyes="${esc(q)}">만 14세 이상이고, 동의해요</button>
+      <button class="btn btn-secondary big" data-byname="${esc(q)}">동의하지 않고 동네 이름으로 찾기</button>${locMore}</div>`;
   else if (n.status === "loading") body = `<p class="answer">찾고 있어요…</p>`;
-  else if (n.status === "denied") body = `<p>위치를 쓸 수 없어요. 사는 동네 이름을 적어 주세요.</p><label class="field">동네 이름<input id="dong" type="text" maxlength="30" placeholder="예: 대구 수성구 범어동"></label><button class="btn btn-primary big" data-dong="${esc(q)}">이 동네에서 찾기</button>`;
+  else if (n.status === "denied") body = `<p>${n.byName ? "" : "위치를 쓸 수 없어요. "}사는 동네 이름을 적어 주세요.</p><label class="field">동네 이름<input id="dong" type="text" maxlength="30" placeholder="예: 대구 수성구 범어동"></label><button class="btn btn-primary big" data-dong="${esc(q)}">이 동네에서 찾기</button>`;
   else if (n.status === "error") body = `<p class="warn">지금은 찾을 수 없어요. 아래 지도에서 찾아 주세요.</p>${links}`;
   else if (!n.places.length) body = `<p>가까운 곳을 못 찾았어요. 지도에서 찾아 주세요.</p>${links}`;
   else body = `<ol class="places">${n.places.map((p) => `<li><div class="pl-h"><strong>${esc(p.name)}</strong>${p.dist != null ? `<span class="pl-d">${meters(p.dist)}</span>` : ""}</div><p class="small">${esc(p.address)}</p>
@@ -143,9 +169,11 @@ const CONSENT_KEY = "fot-consent", CONSENT_VERSION = "v2";  // v2: 닉네임 추
 const loadConsent = () => { try { const c = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null"); return c && c.v === CONSENT_VERSION ? c : null; } catch (_) { return null; } };
 const keepConsent = (save) => { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, save, at: new Date().toISOString() })); } catch (_) {} };
 const cloudOn = () => !!CLOUD && loadConsent()?.save === true;  // 서버 기록은 동의한 기기에서만
-// AI 사진 분석 동의 (국외 이전 동의, 기록 저장 동의와 따로). 처음 사진으로 진단할 때 한 번 여쭤봐요.
-const AI_KEY = "fot-ai", AI_VERSION = "v3";  // cloud.js AI_V와 같게
+// AI 진단 동의 (국외 이전 동의, 기록 저장 동의와 따로). 처음 사진이나 설명으로 진단할 때 한 번 여쭤봐요. v4: 사진 없이 설명만으로도 AI가 진단
+const AI_KEY = "fot-ai", AI_VERSION = "v4";  // cloud.js AI_V와 같게
 const loadAi = () => { try { const c = JSON.parse(localStorage.getItem(AI_KEY) || "null"); return c && c.v === AI_VERSION ? c : null; } catch (_) { return null; } };
+// 버전과 상관없이 전에 켠 적이 있는지: 끌 때 서버에 남은 예전 동의도 함께 철회하려고 봐요
+const aiWasOn = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || "null")?.on === true; } catch (_) { return false; } };
 const keepAi = (on) => { try { localStorage.setItem(AI_KEY, JSON.stringify({ v: AI_VERSION, on, at: new Date().toISOString() })); } catch (_) {} };
 const aiReady = () => !!CLOUD && (window.FOT_CONFIG || {}).AI_ENABLED !== false;
 const AI_FAIL = { busy: "AI가 지금 붐벼서 이번에는 기본 방식으로 살펴봤어요. 잠시 후 다시 진단하면 AI로 볼 수 있어요.", timeout: "AI 답이 너무 늦어서 이번에는 기본 방식으로 살펴봤어요. 잠시 후 다시 진단하면 AI로 볼 수 있어요.", offline: "인터넷이 끊겨서 AI를 쓰지 못했어요. 이번에는 기본 방식으로 살펴봤어요.", skipped: "AI 답을 기다리지 않고 기본 방식으로 살펴봤어요.", user_limit: "오늘 AI 분석을 다 쓰셨어요(하루 5번). 이번에는 기본 방식으로 살펴봤어요.", global_limit: "오늘 AI 분석이 모두 찼어요. 이번에는 기본 방식으로 살펴봤어요." };
@@ -224,7 +252,7 @@ function homeView() {
     ${S.clearFail ? `<p class="warn" role="alert">이 기기의 기록은 지웠지만 서버 기록은 아직 지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><button class="btn btn-secondary" data-go="clearHist">서버 기록 다시 지우기</button>` : S.cloudFail ? `<p class="warn" role="status">서버에 저장된 기록을 지금 불러오지 못했어요. 이 기기에 남은 기록만 보여 드려요.</p>` : ""}
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}${S.cloudOk && !x.id ? " · 이 기기에만 있음" : ""}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
       <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? `기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요.${h.some((x) => !x.id) ? " ‘이 기기에만 있음’이라고 적힌 기록은 서버에 없어요." : ""}` : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
-    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 사진 분석 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}</p>`;
+    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 진단 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}${KAKAO_KEY ? ` · <button class="linkish" data-go="locSet">위치 이용 (${locOk() ? "동의함" : "동의 안 함"})</button>` : ""}</p>`;
 }
 
 function s1View() {
@@ -240,10 +268,10 @@ function s1View() {
     <button class="btn btn-primary big next" id="s1Next" data-go="s2" ${s1Ready() ? "" : "disabled"}>다음</button>`;
 }
 
-// 사진이 어디로 가는지: AI 사진 분석 설정(켬·끔·아직 안 정함)에 맞게
+// 사진이 어디로 가는지: AI 진단 설정(켬·끔·아직 안 정함)에 맞게
 function photoNote() {
   const ai = aiReady() ? loadAi() : { on: false };
-  if (ai?.on) return "AI 사진 분석이 켜져 있어요. 진단하기를 누르면 사진을 미국에 있는 무료 AI로 보내고, AI 학습에 쓰일 수 있어요. 고칠지도는 저장하지 않아요. 처음 화면에서 끌 수 있어요.";
+  if (ai?.on) return "AI 진단이 켜져 있어요. 진단하기를 누르면 사진과 증상 설명을 미국에 있는 무료 AI로 보내고, AI 학습에 쓰일 수 있어요. 고칠지도는 저장하지 않아요. 처음 화면에서 끌 수 있어요.";
   if (ai) return "사진·동영상은 이 기기 안에서만 살펴보고 어디에도 보내지 않아요.";
   return "사진·동영상은 이 기기 안에서 살펴봐요. AI로 보낼지는 진단하기 전에 따로 여쭤보고, 동의하실 때만 보내요.";
 }
@@ -281,6 +309,8 @@ function symptomCount() {
 // 띄어쓰기만 적은 것은 안 적은 것과 같아요
 const hasSymptom = () => !!S.symptom.trim();
 
+// AI에 물어볼 수 있는지: 사진이 있거나, 증상을 골랐거나 적었을 때 ("잘 모르겠어요"만으로는 물어볼 것이 없음)
+const canAskAi = () => !!S.media || (hasSymptom() && S.symptom !== "잘 모르겠어요");
 function s3View() {
   return `${progress(3, "어떻게 고장 났나요?")}
     <div class="chips">${HINTS[S.category || "appliance"].map((h) => `<button class="chip" data-hint="${h}" aria-pressed="${S.symptom === h}">${h}</button>`).join("")}</div>
@@ -298,6 +328,7 @@ function s3View() {
       <div id="priceNote">${priceNote()}</div>`}
       ${S.category === "appliance" ? `<p>어디서 샀나요?</p><div class="chips">${PURCHASES.map((p) => `<button class="chip" data-buy="${p.id}" aria-pressed="${S.purchase === p.id}">${p.label}</button>`).join("")}</div>` : ""}</details>
     <p class="hint" id="runHint" role="status" ${S.media || hasSymptom() ? "hidden" : ""}>${RUN_HINT}</p>
+    ${aiReady() && loadAi()?.on ? `<p class="small">AI 진단이 켜져 있어요. 사진이 없어도 적어 주신 설명을 미국에 있는 무료 AI로 보내고, AI 학습에 쓰일 수 있어요. 이름, 전화번호, 주소는 적지 마세요.</p>` : ""}
     <button class="btn btn-primary big next" id="run" ${S.media || hasSymptom() ? "" : "disabled"}>진단하기</button>`;
 }
 
@@ -318,7 +349,7 @@ const speakBtn = () => `<div class="section"><button class="btn btn-secondary bi
 const shareSection = () => `<section class="section"><button class="btn btn-secondary big" data-go="share">가족에게 결과 보내기</button>
       ${S.shareMsg ? `<p class="small">${esc(S.shareMsg)}</p>` : ""}
       ${S.shareFallback ? `<textarea id="shareBox" readonly>${esc(S.share)}</textarea>` : ""}</section>`;
-const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(${/^google\/gemini/.test(r.model || "") ? "Google Gemini" : "무료 모델"})가 사진을 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
+const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(${/^google\/gemini/.test(r.model || "") ? "Google Gemini" : "무료 모델"})가 ${r.seen === "text" ? "적어 주신 설명을" : "사진을"} 보고 짐작한 결과예요. 확정 진단이 아니에요.</p>` : S.aiNote ? `<p class="small">${esc(S.aiNote)}</p>` : "");
 // 서비스센터에 맡길 때 할 일 한 줄 + 순서대로 물어볼 곳
 const serviceTodo = (steps, itemId) => (steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
   : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(itemId)[0] });
@@ -426,7 +457,7 @@ function resultView() {
     ${shareSection()}
     <details class="section"><summary>다른 방법 보기</summary>${more}</details>
     <details class="section"><summary>자세히 보기 (원인·제품)</summary>
-      ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : r.mode === "ai" ? `<p>AI가 사진에서 제품 이름은 알아보지 못했어요.</p>` : `<p>기본 진단은 사진으로 제품을 알아보지 않아요. "AI 사진 분석"을 켜면 알아볼 수 있어요.</p>`}
+      ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : r.mode === "ai" ? `<p>${r.seen === "text" ? "사진 없이 설명만 보고 짐작해서 제품 이름은 알 수 없어요." : "AI가 사진에서 제품 이름은 알아보지 못했어요."}</p>` : `<p>기본 진단은 사진으로 제품을 알아보지 않아요. "AI 진단"을 켜고 사진을 올리면 알아볼 수 있어요.</p>`}
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
       ${causeList(r)}
       <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
@@ -462,7 +493,7 @@ function unsureView() {
       <div class="label">${esc(itemName())} 진단</div>
       <h1>${photo ? "사진을 다시 찍어 주세요" : "어디가 고장 났는지 알아보지 못했어요"}</h1>
       ${ai && S.result.observation ? `<p>AI가 본 것: ${esc(S.result.observation)}</p>` : ""}
-      <p>${ai ? "AI가 사진만으로는 원인을 짐작하지 못했어요. 고장 난 곳이 잘 보이게 다시 찍거나, 증상을 골라 다시 시도해 주세요." : photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
+      <p>${ai && S.result.seen === "text" ? "AI가 적어 주신 설명만으로는 원인을 짐작하지 못했어요. 언제, 어떻게 안 되는지 더 자세히 적거나 사진을 올려 다시 시도해 주세요." : ai ? "AI가 사진만으로는 원인을 짐작하지 못했어요. 고장 난 곳이 잘 보이게 다시 찍거나, 증상을 골라 다시 시도해 주세요." : photo ? "사진에서 고장 난 물건이 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요." : "증상을 하나 골라 주시면 다시 살펴볼게요. 잘 모르겠으면 아래 버튼으로 바로 물어보세요."}</p>
       ${S.aiNote ? `<p>${esc(S.aiNote)}</p>` : ""}
       <p class="small">물건이나 고장을 알아보지 못해서 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p></section>
     <button class="btn btn-primary big" data-go="${photo ? "retake" : "retry"}">다시 시도</button>
@@ -495,10 +526,10 @@ function errorView() {
 
 // 기다리는 화면: 8초가 넘으면 늦어진다고 알리고, 기다리지 않을 방법을 보여 줌
 function loadingView() {
-  const what = S.aiBusy ? "AI가 사진을 살펴보고 있어요… (30초쯤 걸릴 수 있어요)" : S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…";
+  const what = S.aiBusy ? `AI가 ${S.media ? "사진을" : "적어 주신 설명을"} 살펴보고 있어요… (30초쯤 걸릴 수 있어요)` : S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…";
   return `<p class="spinner" role="status">${what}</p>
     ${S.slow ? `<div class="section" role="status"><p>평소보다 늦어지고 있어요. 인터넷이 느리거나 ${S.aiBusy ? "AI가" : "서버가"} 붐빌 때 그래요.</p>
-      ${canSkipPhoto() ? `<button class="btn btn-secondary big" data-go="basic">기다리지 않고 증상만으로 보기</button>` : ""}
+      ${canSkipPhoto() ? `<button class="btn btn-secondary big" data-go="basic">${S.media ? "기다리지 않고 증상만으로 보기" : "기다리지 않고 AI 없이 보기"}</button>` : ""}
       <button class="btn btn-secondary big" data-go="stop">그만두고 앞 화면으로</button></div>` : ""}`;
 }
 
@@ -519,8 +550,8 @@ function consentView() {
   const c = loadConsent();
   return `<section class="section consent"><h1>시작하기 전에 알려 드려요</h1>
     <ul class="list">
-      <li><b>사진과 동영상은 저장하지 않아요.</b> 기본으로는 이 휴대폰 안에서만 살펴보고, "AI 사진 분석"을 켤 때만 따로 여쭤본 뒤 AI로 보내요.</li>
-      <li>이름, 전화번호, 주소는 <b>받지 않아요.</b> 가까운 수리점을 찾을 때만 위치를 카카오맵 검색에 쓰고, 저장하지 않아요.</li>
+      <li><b>사진과 동영상은 저장하지 않아요.</b> 기본으로는 이 휴대폰 안에서만 살펴봐요. 사진과 증상 설명은 "AI 진단"을 켤 때만, 따로 여쭤본 뒤 AI로 보내요.</li>
+      <li>이름, 전화번호, 주소는 <b>받지 않아요.</b> 위치는 가까운 수리점을 찾을 때 따로 여쭤본 뒤 카카오맵 검색에만 쓰고, 저장하지 않아요.</li>
       <li><b>동의하시면</b> 진단 결과(물건 종류, 증상, 결론)와 닉네임을 "지난 진단 다시 보기"를 위해 서울에 있는 서버에 <b>1년 동안</b> 보관해요. 언제든 "기록 지우기"로 바로 지울 수 있어요.</li>
       <li>나중에 "기록 저장 없이"로 바꾸면 서버의 기록과 닉네임, 이 기기의 익명 번호를 <b>모두 지워요.</b></li>
       <li>동의하지 않아도 진단은 똑같이 쓸 수 있어요. 그때는 기록이 이 기기에만 남아요.</li>
@@ -530,16 +561,16 @@ function consentView() {
     <p class="small"><a href="privacy.html">개인정보 처리방침 자세히 보기</a>${c ? ` · 지금 설정: ${c.save ? "서버에 저장" : "이 기기에만"}` : ""}</p></section>`;
 }
 
-// AI 사진 분석 동의 화면 (국외 이전 동의: 항목·나라·받는 곳·시기와 방법·목적·보관·거부할 권리)
+// AI 진단 동의 화면 (국외 이전 동의: 항목·나라·받는 곳·시기와 방법·목적·보관·거부할 권리)
 function aiAskView() {
   const c = loadAi();
-  return `<section class="section consent"><h1>사진을 AI로 살펴볼까요?</h1>
-    <p>AI가 사진을 보면 고장 원인을 더 잘 짐작할 수 있어요. 보내기 전에 알려 드려요.</p>
-    <p class="warn"><b>꼭 알아 두세요.</b> 무료 AI라서 보낸 사진과 글이 <b>AI 회사의 AI 학습(훈련)에 쓰일 수 있고</b>, <b>AI 회사 직원이 직접 볼 수도 있고</b>, 회사에 따라 <b>다른 사람에게 공개될 수도 있어요.</b> 고칠지도는 이것을 막을 수 없어요. 그러니 얼굴, 집 주소, 이름, 서류가 사진에 나오지 않게 물건만 찍어 주세요.</p>
+  return `<section class="section consent"><h1>AI에게 진단을 맡길까요?</h1>
+    <p>AI가 사진이나 적어 주신 설명을 보면 고장 원인을 더 잘 짐작할 수 있어요. 사진이 없어도 돼요. 보내기 전에 알려 드려요.</p>
+    <p class="warn"><b>꼭 알아 두세요.</b> 무료 AI라서 보낸 사진과 글이 <b>AI 회사의 AI 학습(훈련)에 쓰일 수 있고</b>, <b>AI 회사 직원이 직접 볼 수도 있고</b>, 회사에 따라 <b>다른 사람에게 공개될 수도 있어요.</b> 고칠지도는 이것을 막을 수 없어요. 그러니 사진은 얼굴이나 서류가 나오지 않게 물건만 찍고, 설명에는 이름, 전화번호, 집 주소를 적지 마세요.</p>
     <ul class="list">
-      <li><b>보내는 것:</b> 찍은 사진(동영상이면 장면 몇 장과 소리 그림), 고른 증상, 물건 종류, 적어 주신 제품 이름. 이름·전화번호·위치는 보내지 않아요.</li>
+      <li><b>보내는 것:</b> 고르거나 적어 주신 증상, 물건 종류, 적어 주신 제품 이름, 그리고 사진을 올렸으면 그 사진(동영상이면 장면 몇 장과 소리 그림, 라벨 사진). 닉네임과 위치는 보내지 않아요.</li>
       <li><b>받는 곳:</b> Google의 Gemini AI(Google LLC, 미국)로 진단할 때마다 암호화해서 보내요. Google이 바쁘면 OpenRouter(미국)를 거쳐 다른 무료 AI(Google Gemma 또는 NVIDIA Nemotron, 미국)로 보내요.</li>
-      <li><b>고칠지도는</b> 사진을 저장하지 않아요. AI 회사 쪽 기록은 그 회사 방침을 따라요.</li>
+      <li><b>고칠지도는</b> AI에 보낸 사진을 저장하지 않아요. AI 회사 쪽 기록은 그 회사 방침을 따라요.</li>
       <li>하루 5번까지 쓸 수 있어요. 횟수를 세려고 이 기기에 익명 번호를 만들어요(이름·전화번호 없음).</li>
       <li>동의하지 않아도 진단은 이 휴대폰 안에서 기본 방식으로 똑같이 쓸 수 있어요. 처음 화면에서 언제든 끌 수 있어요.</li>
     </ul>
@@ -549,7 +580,7 @@ function aiAskView() {
 }
 
 function render() {
-  main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "aiAsk" ? aiAskView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
+  main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "aiAsk" ? aiAskView() : S.step === "loc" ? locView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
     : S.step === "loading" ? loadingView()
     : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
 }
@@ -662,7 +693,7 @@ function waitScreen(patch) {
 
 // save: 새 진단(기록 남김) / basic: 사용자가 "증상만으로 보기"를 고름 (사진 확인·AI·인터넷 없이 규칙으로만)
 async function runDiagnose(save, basic) {
-  if (save && !basic && S.media && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
+  if (save && !basic && canAskAi() && aiReady() && !loadAi()) return set({ step: "aiAsk", afterAi: "run" });  // 처음 한 번: AI 분석 여쭤보기
   const waitedAi = S.aiBusy;  // AI 답을 기다리다가 "기다리지 않고 보기"를 눌렀는지
   stopRun();
   S.symptom = S.symptom.trim();
@@ -670,7 +701,7 @@ async function runDiagnose(save, basic) {
   S.saveFail = false;
   const my = runId, gone = () => my !== runId;
   const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
-  const useAi = save && !basic && !!S.media && aiReady() && !!loadAi()?.on;
+  const useAi = save && !basic && canAskAi() && aiReady() && !!loadAi()?.on;
   S.aiNote = basic && waitedAi ? AI_FAIL.skipped : basic && S.media ? "사진은 확인하지 않고 증상만으로 살펴봤어요." : "";
   let photoSeen = true;  // 사진이 물건 사진인지 확인했는지
   if (save && !basic) {
@@ -689,9 +720,10 @@ async function runDiagnose(save, basic) {
     if (!ok) { stopRun(); return set({ step: "result", tries: 0, result: { candidates: [], unsure: true, why: "photo" } }); }
   }
   let result = null;
+  const seen = S.media || S.labelPhoto ? "photo" : "text";  // AI가 무엇을 보고 짐작했는지 (결과 화면 안내용)
   if (useAi) {
     waitScreen({ aiBusy: true });
-    try { result = aiResult(await within(askAi(), AI_MS)); }
+    try { result = aiResult(await within(askAi(), AI_MS)); if (result) result.seen = seen; }
     catch (e) { result = null; S.aiNote = AI_FAIL[navigator.onLine === false ? "offline" : e?.name === "AbortError" ? "timeout" : e?.code] || ""; }
     if (gone()) return;
     dropAi();  // 답을 받았거나 너무 늦어서 끝난 요청
@@ -705,7 +737,7 @@ async function runDiagnose(save, basic) {
   S.tries = 0;
   if (!result) result = demoDiagnose(S.itemId, S.symptom === "잘 모르겠어요" ? "" : S.symptom, S.media?.audioSummary);
   if (!result.candidates.length) return set({ step: "result", result: { ...result, why: "symptom" } });
-  S.ai = result.mode === "ai" ? { candidates: result.candidates, route: result.route, observation: result.observation, productGuess: result.productGuess, label: result.label } : null;
+  S.ai = result.mode === "ai" ? { candidates: result.candidates, route: result.route, observation: result.observation, productGuess: result.productGuess, label: result.label, seen: result.seen, model: result.model } : null;
   set({ step: "result", result });
   if (save && isOther()) {
     // 결론·값이 없어서 서버 진단 표(verdict 필수)에는 넣지 않고 이 기기에만 남겨요
@@ -734,7 +766,7 @@ async function runDiagnose(save, basic) {
           if (S.savePromise === mine) S.diagId = saved;
           // 저장을 기다리는 동안 새 진단이 생겼거나 기록을 지웠을 수 있어서, 지금 목록에서 찾아 고쳐요
           saveHist(loadHist().map((x) => (x.key === id ? { ...x, id: saved } : x))); refreshCloud();
-          CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: r.mode === "ai" ? "ai" : "demo", input_kind: S.media?.kind === "video" ? "video" : "photo", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
+          CLOUD.logDiagnose(saved, { item_id: S.itemId, verdict: v, route: r.route, fault_ids: faultIds, mode: r.mode === "ai" ? "ai" : "demo", input_kind: S.media ? S.media.kind : "text", age_band: S.age, price_source: price.source, rule_version: RULE_VERSION }).catch(() => {});
         }, () => { if (S.savePromise !== mine) return; S.saveFail = true; const n = document.getElementById("saveNote"); if (n) n.hidden = false; });  // 실패해도 이 기기 기록은 남아요
     }
   }
@@ -759,9 +791,13 @@ main.addEventListener("click", (e) => {
     set({ step: S.afterNick || "home", nickDraft: null });
   }
   else if (d.go === "consent") set({ step: "consent", afterConsent: "home" });
+  else if (d.go === "locSet") set({ step: "loc" });
+  else if (d.go === "locOn" || d.go === "locOff") { keepLoc(d.go === "locOn"); set({ step: "home" }); }
+  else if (d.locyes) { keepLoc(true); findNear(d.locyes); }
+  else if (d.byname) { set({ near: { status: "denied", q: d.byname, places: [], byName: true } }); document.getElementById("dong")?.focus(); }
   else if (d.go === "aiSet") set({ step: "aiAsk", afterAi: "home" });
   else if (d.go === "aiYes" || d.go === "aiNo") {
-    const was = loadAi()?.on === true;
+    const was = aiWasOn();
     keepAi(d.go === "aiYes");
     if (d.go === "aiNo") dropAi();
     if (d.go === "aiNo" && was && CLOUD) CLOUD.aiWithdraw().catch(() => {});  // 서버 동의 기록에 철회 시각 남김

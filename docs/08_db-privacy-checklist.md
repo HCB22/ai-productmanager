@@ -195,7 +195,7 @@ erDiagram
 
 **외부 AI·운영**
 - [x] 외부 AI API에 필요한 정보만 보내는가? — 기기에서 줄인 사진과 증상만 Google Gemini API로 전송(증상 속 전화번호·이메일은 가려서), 이름·연락처 없음. 서버는 받은 사진을 저장하지 않음
-- [x] 국외 이전 고지 — 12-21부터 시험판도 "AI 사진 분석"에 따로 동의한 사람만 사진을 Google Gemini API(미국)로 보냄(막히면 OpenRouter(미국)→무료 모델(Google·NVIDIA, 미국)). 12-22 받는 곳 변경으로 동의 v3·처리방침 v5. 처리방침 6장에 이전 항목·국가·받는 곳·시기·방법·목적·보관·거부 방법, 동의 기록은 consents(purpose ai_analysis). [docs/11](11_ai-openrouter.md)
+- [x] 국외 이전 고지 — 12-21부터 시험판도 "AI 사진 분석"에 따로 동의한 사람만 사진을 Google Gemini API(미국)로 보냄(막히면 OpenRouter(미국)→무료 모델(Google·NVIDIA, 미국)). 12-22 받는 곳 변경으로 동의 v3·처리방침 v5. 12-23 설명만으로도 AI에 보내게 되어 동의 v4·처리방침 v7. 처리방침 6장에 이전 항목·국가·받는 곳·시기·방법·목적·보관·거부 방법, 동의 기록은 consents(purpose ai_analysis). [docs/11](11_ai-openrouter.md)
 - [x] 로그에 개인정보가 남지 않는가? — events에 사진·증상 원문·user_id 없음
 - [x] 개발·테스트는 가상 데이터로 — DB에 남은 진단은 모두 테스트 사이트에서 직접 만든 가상 진단
 

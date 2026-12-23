@@ -13,16 +13,19 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const session = { access: "a", refresh: "r", exp: 4102444800, uid: "00000000-0000-4000-8000-000000000000" };
-const stored = (ai = false) => ({ "fot-nick": "시험이", "fot-consent": { v: "v2", save: true }, "fot-ai": { v: "v3", on: ai }, "fot-sb-session": session });
+const stored = (ai = false) => ({ "fot-nick": "시험이", "fot-consent": { v: "v2", save: true }, "fot-ai": { v: "v4", on: ai }, "fot-sb-session": session });
 const AI_OK = { candidates: [{ faultId: "kettle-switch", likelihood: "high", reason: "시험" }], unsure: false, route: "service_center", observation: "시험 관찰", productGuess: null, label: null, model: "test" };
+
+// 가짜 카카오 SDK: 무엇을 검색했는지(검색어, 위치를 보냈는지)를 window.__searches에 남겨요
+const KAKAO = `window.__searches=[];window.kakao={maps:{load:(f)=>f(),LatLng:function(a,b){this.a=a;this.b=b},services:{Status:{OK:"OK",ZERO_RESULT:"Z"},SortBy:{DISTANCE:1},Places:function(){this.keywordSearch=(q,cb,o)=>{window.__searches.push({q,pos:o.location?[o.location.a,o.location.b]:null});cb([{place_name:"시험 수선집",address_name:"대구",phone:"",distance:"10",x:"1",y:"2"}],"OK")}}}}}`;
 
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
 // server(경로, 요청) → { status, json } 또는 undefined(빈 목록)
-async function open(t, server = () => {}, store = stored()) {
-  const ctx = await browser.newContext({ locale: "ko-KR" });
+async function open(t, server = () => {}, store = stored(), ctxOpt = {}) {
+  const ctx = await browser.newContext({ locale: "ko-KR", ...ctxOpt });
   t.after(() => ctx.close());
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
@@ -42,6 +45,7 @@ async function open(t, server = () => {}, store = stored()) {
       const r = (await server(call)) || {};
       return route.fulfill({ status: r.status || 200, headers: CORS, json: r.json === undefined ? [] : r.json }).catch(() => {});  // 화면이 끊은 요청
     }
+    if (u.hostname === "dapi.kakao.com") return route.fulfill({ contentType: MIME[".js"], body: KAKAO });
     return route.fulfill({ status: 200, headers: CORS, body: "" });
   });
   await page.goto(BASE + "preview/diagnose/index.html");
@@ -221,6 +225,94 @@ test("7. 틀린 전화번호 신고는 실제로 보내고, 실패하면 실패�
   assert.equal(sent[1].auth, undefined, "누가 보냈는지 알 수 있는 토큰이 함께 갔어요");
 });
 
+// ───── 사진 없이 설명만으로 AI 진단 ─────
+test("8. 사진 없이 설명만 적어도 AI에 묻고, 설명을 보고 짐작했다고 알려요", async (t) => {
+  const { page, calls } = await open(t, (c) => (c.path === "ai-diagnose" ? { json: { ...AI_OK, observation: "" } } : null), stored(true));
+  await toSymptom(page);
+  await page.fill("#symptom", "물을 부어도 불이 안 들어와요");
+  await page.click("#run");
+  await page.waitForSelector(".compare");
+  const sent = calls.filter((c) => c.path === "ai-diagnose");
+  assert.equal(sent.length, 1);
+  assert.deepEqual([sent[0].body.symptom, sent[0].body.media], ["물을 부어도 불이 안 들어와요", []]);
+  assert.match(await page.locator(".verdict").innerText(), /AI\(.*적어 주신 설명을 보고/);
+  await page.click("#brand");
+  await page.click(".hist-btn >> nth=0");
+  assert.match(await page.locator(".verdict").innerText(), /적어 주신 설명을 보고/, "지난 진단에서도 같아야 해요");
+});
+
+test("8. 예전 동의(v3)로는 보내지 않고 다시 여쭤보고, 거절하면 예전 서버 동의도 철회해요", async (t) => {
+  const { page, calls, count } = await open(t, (c) => (c.path === "ai-diagnose" ? { json: AI_OK } : null), { ...stored(), "fot-ai": { v: "v3", on: true } });
+  await toSymptom(page);
+  await page.click(POWER);
+  await page.click("#run");
+  await page.getByText("AI에게 진단을 맡길까요?").waitFor();
+  assert.equal(count("POST", "ai-diagnose"), 0);
+  await page.click("[data-go='aiNo']");
+  await page.waitForSelector(".compare");
+  assert.equal(count("POST", "ai-diagnose"), 0);
+  assert.ok(calls.some((c) => c.method === "PATCH" && c.path === "consents" && c.body.withdrawn_at));
+});
+
+test("8. '잘 모르겠어요'만 고르면 AI에 묻지 않아요", async (t) => {
+  const { page, count } = await open(t, () => null, stored(true));
+  await toSymptom(page);
+  await page.click("[data-hint='잘 모르겠어요']");
+  await page.click("#run");
+  await page.getByText("알아보지 못했어요").first().waitFor();
+  assert.equal(count("POST", "ai-diagnose"), 0);
+});
+
+// ───── 위치 이용 동의 ─────
+const GEO = { permissions: ["geolocation"], geolocation: { latitude: 35.858, longitude: 128.63 } };
+async function toNear(page) {
+  await page.addInitScript(() => { window.__geo = 0; const g = Geolocation.prototype.getCurrentPosition; Geolocation.prototype.getCurrentPosition = function (...a) { window.__geo++; return g.apply(this, a); }; });
+  await page.reload();
+  await page.click("[data-go='s1']");
+  await page.click("[data-cat='clothing']");
+  await page.click("[data-item='bag']");
+  await page.click("#s1Next");
+  await page.click(".next[data-go='s3']");
+  await page.click("[data-hint='끈·손잡이가 끊어졌어요']");
+  await page.click("#run");
+  await page.click("[data-near]");
+}
+const geoCalls = (page) => page.evaluate(() => window.__geo);
+
+test("9. 동의하기 전에는 위치를 쓰지 않고, 동의하면 찾고, 다음에는 다시 묻지 않아요", async (t) => {
+  const { page } = await open(t, () => {}, stored(), GEO);
+  await toNear(page);
+  await page.waitForSelector("#locAsk");
+  assert.equal(await geoCalls(page), 0);
+  await page.click("[data-locyes]");
+  await page.waitForSelector(".places");
+  assert.equal(await geoCalls(page), 1);
+  assert.deepEqual((await page.evaluate(() => window.__searches))[0].pos, [35.858, 128.63]);
+  await toNear(page);
+  await page.waitForSelector(".places");
+  assert.equal(await page.locator("#locAsk").count(), 0);
+  // 처음 화면에서 끄면 다시 여쭤봐요
+  await page.click("#brand");
+  await page.click("[data-go='locSet']");
+  await page.click("[data-go='locOff']");
+  await toNear(page);
+  await page.waitForSelector("#locAsk");
+  assert.equal(await geoCalls(page), 0);
+});
+
+test("9. 동의하지 않으면 위치 없이 동네 이름으로 찾아요", async (t) => {
+  const { page } = await open(t, () => {}, stored(), GEO);
+  await toNear(page);
+  await page.locator(".near .consent [data-byname]").click();
+  await page.fill("#dong", "대구 범어동");
+  await page.click("[data-dong]");
+  await page.waitForSelector(".places");
+  assert.equal(await geoCalls(page), 0);
+  const [s] = await page.evaluate(() => window.__searches);
+  assert.equal(s.pos, null);
+  assert.match(s.q, /^대구 범어동 /);
+});
+
 // ───── 서버 함수(ai-diagnose): 가짜 Deno로 실행 ─────
 let serve;
 const env = { SUPABASE_URL: "https://db.test", GEMINI_API_KEY: "g", GEMINI_MODELS: "m1", SUPABASE_SERVICE_ROLE_KEY: "old" };
@@ -237,8 +329,8 @@ async function callFunction(gemini, extra = {}) {
   };
   const jwt = `h.${Buffer.from(JSON.stringify({ sub: session.uid, name: "한글?>" })).toString("base64url")}.s`;
   try {
-    const r = await serve(new Request("https://f.test", { method: "POST", headers: { authorization: `Bearer ${jwt}`, apikey: "pub" }, body: JSON.stringify({ itemId: "kettle", symptom: "", media: [{ data: "AAAA", type: "image/png", label: "사진" }] }) }));
-    return { status: r.status, json: await r.json(), refunds: log.filter((x) => x.url.endsWith("/ai_quota_refund")) };
+    const r = await serve(new Request("https://f.test", { method: "POST", headers: { authorization: `Bearer ${jwt}`, apikey: "pub" }, body: JSON.stringify(extra.input ?? { itemId: "kettle", symptom: "", media: [{ data: "AAAA", type: "image/png", label: "사진" }] }) }));
+    return { status: r.status, json: await r.json(), refunds: log.filter((x) => x.url.endsWith("/ai_quota_refund")), quota: log.filter((x) => x.url.endsWith("/ai_quota_take")).length, sent: log.find((x) => x.url.includes(":generateContent"))?.body };
   } finally { globalThis.fetch = realFetch; }
 }
 const answer = (o) => () => Response.json({ candidates: [{ content: { parts: [{ text: typeof o === "string" ? o : JSON.stringify(o) }] } }] });
@@ -256,4 +348,15 @@ test("5. AI가 답을 못 주면 횟수를 돌려주고, 답을 주면 돌려주
   assert.deepEqual([limit.status, limit.refunds.length], [429, 0]);
   const down = await callFunction(() => Response.json({}, { status: 503 }), { refundFails: true });
   assert.deepEqual([down.status, down.json.error], [502, "upstream"], "돌려주기가 실패해도 원래 답은 가야 해요");
+});
+
+test("8. 서버는 설명만 와도 답하고, 본 적 없는 사진 이야기는 버려요", async () => {
+  const text = await callFunction(answer({ ...AI_OK, productGuess: "지어낸 제품", label: { maker: "지어낸 회사", tel: null, kcNumber: null } }), { input: { itemId: "kettle", symptom: "불이 안 들어와요 010-1234-5678" } });
+  assert.deepEqual([text.status, text.json.candidates[0].faultId, text.json.observation, text.json.productGuess, text.json.label], [200, "kettle-switch", "", null, null]);
+  assert.match(text.sent, /사진: 없음/);
+  assert.doesNotMatch(text.sent, /1234-5678|inline_data/);
+  for (const input of [{ itemId: "kettle", symptom: "  " }, { itemId: "kettle", symptom: "불이 안 들어와요", media: [{ data: "AAAA", type: "text/html" }] }]) {
+    const bad = await callFunction(answer(AI_OK), { input });
+    assert.deepEqual([bad.status, bad.json.error, bad.quota], [400, "bad_request", 0]);
+  }
 });

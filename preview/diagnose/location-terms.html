@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- XSS 방어(CSP): 아래에 적힌 곳의 스크립트만 실행하고, 적힌 주소로만 데이터를 보내요. HTML 안에 <script>코드</script>나 onclick="…"을 직접 쓰면 막히니 .js 파일에 쓰세요. 새 외부 서비스를 붙이면 여기에 주소를 더하고 node --test tests/xss.test.cjs 로 확인하세요. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고칠지도 위치 이용약관</title>
+<style>
+  /* 다크모드: 휴대폰·컴퓨터 설정을 그대로 따라감 */
+  :root { color-scheme: light; --paper: #f3eee6; --ink: #1b1a18; --soft: #5b564e; --line: #c9c2b6; --card: #fff; --head: #ebe4d8; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --paper: #171917; --ink: #f2eee5; --soft: #c9c5bc; --line: #4a4f4b; --card: #202321; --head: #2e332f; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); word-break: keep-all; font: 19px/1.7 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 64px; }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 36px 0 8px; padding-top: 12px; border-top: 2px solid var(--ink); }
+  .meta { color: var(--soft); font-size: 16px; margin: 0 0 20px; }
+  .box { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 16px 18px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 17px; background: var(--card); }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--head); }
+  a { color: inherit; }
+  .back { display: inline-block; margin-top: 28px; padding: 14px 22px; border: 2px solid var(--ink); border-radius: 12px; text-decoration: none; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>위치 이용약관</h1>
+  <p class="meta">고칠지도 시험판 · 버전 v1 · 시행일 2026년 12월 23일</p>
+
+  <div class="box">
+    <strong>한눈에 보기</strong>
+    <ul>
+      <li>위치는 <strong>동의하고 "내 위치에서 가까운 곳 찾기"를 눌렀을 때만</strong> 써요.</li>
+      <li>가까운 곳을 찾으려고 카카오맵에 보내고, 고칠지도는 <strong>저장하지 않아요.</strong></li>
+      <li>동의하지 않아도 <strong>동네 이름</strong>으로 찾을 수 있고, 진단도 똑같이 쓸 수 있어요.</li>
+    </ul>
+  </div>
+
+  <h2>1. 어떤 서비스에 쓰나요</h2>
+  <p>이 기기의 현재 위치에서 20km 안에 있는 서비스센터·수리점·수선집을 거리순으로 3곳까지 보여 드려요. 다른 목적으로는 쓰지 않아요. 요금은 없어요.</p>
+
+  <h2>2. 위치를 어떻게 얻고 어디로 보내나요</h2>
+  <table>
+    <tr><th>항목</th><th>내용</th></tr>
+    <tr><td>얻는 방법</td><td>브라우저의 위치 기능(GPS, 와이파이 등). 고칠지도에 동의한 뒤에 브라우저가 한 번 더 물어볼 수 있어요.</td></tr>
+    <tr><td>얻는 때</td><td>찾기 버튼을 누른 그때 한 번. 계속 따라다니며 확인하지 않아요.</td></tr>
+    <tr><td>받는 곳</td><td>주식회사 카카오(카카오맵 장소 검색). 이 기기에서 카카오로 바로 보내요. 카카오가 받은 정보는 <a href="https://www.kakao.com/policy/privacy">카카오 개인정보처리방침</a>을 따라요.</td></tr>
+    <tr><td>보내는 것</td><td>현재 위치(위도·경도)와 검색어(예: "가방 수선")</td></tr>
+  </table>
+
+  <h2>3. 보관</h2>
+  <p>고칠지도는 위치를 서버에도, 이 기기의 진단 기록에도 저장하지 않아요. 위치가 고칠지도 서버를 거치지 않아서, 언제 어디에서 찾았는지에 대한 기록도 고칠지도에는 없어요. 동의했다는 사실과 시각만 이 기기에 적어 둬요.</p>
+
+  <h2>4. 내가 할 수 있는 것</h2>
+  <ul>
+    <li><strong>동의하지 않기:</strong> 동네 이름을 적어서 찾으면 돼요.</li>
+    <li><strong>동의 끄기:</strong> 첫 화면 아래의 "위치 이용"에서 언제든 끌 수 있어요. 끄면 그때부터 위치를 쓰지 않고, 다시 찾을 때 새로 여쭤봐요.</li>
+    <li><strong>브라우저에서 막기:</strong> 휴대폰이나 브라우저 설정에서 이 사이트의 위치 권한을 끌 수도 있어요.</li>
+    <li><strong>물어보기:</strong> 위치를 어떻게 쓰는지 궁금하거나 잘못 쓰였다고 생각되면 아래 문의처로 알려 주세요.</li>
+  </ul>
+
+  <h2>5. 만 14세 미만</h2>
+  <p>보호자 동의를 확인하는 방법이 아직 없어서, 만 14세 미만은 위치로 찾기를 쓸 수 없어요. 동네 이름으로 찾아 주세요.</p>
+
+  <h2>6. 알아 두세요</h2>
+  <p>위치와 검색 결과는 실제와 다를 수 있어요. 가기 전에 전화로 확인해 주세요. 이 약관은 시험판용이고, 정식으로 문을 열기 전에 다시 검토할 거예요.</p>
+
+  <h2>7. 문의</h2>
+  <p>운영자: 변희철 (고칠지도, AI 프로덕트 매니저 과정 1인 프로젝트)<br>
+  문의: <a href="https://github.com/HCB22/ai-productmanager/issues">GitHub 문의 게시판</a></p>
+  <p class="meta">약관이 바뀌면 이 화면에 알리고, 동의 내용이 달라지면 다시 여쭤볼게요. <a href="privacy.html">개인정보 처리방침</a>도 함께 봐 주세요.</p>
+
+  <a class="back" href="./">← 고칠지도로 돌아가기</a>
+</main>
+</body>
+</html>
