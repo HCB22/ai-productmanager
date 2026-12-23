@@ -151,4 +151,4 @@ sequenceDiagram
 - `supabase/functions/ai-diagnose/_shared.js` — `app/src`의 고장 목록·안전 규칙에서 필요한 것만 뽑은 파일 (`build.sh` → `gen.mjs`로 생성, 직접 고치지 않음)
 - `supabase/migrations/20261221_ai_analysis.sql` — 동의 목적 추가, `ai_usage`, `ai_quota_take()`
 - `supabase/migrations/20261223_ai_quota_refund.sql` — 실패한 횟수 돌려주기 `ai_quota_refund()`
-- `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html` (v5)
+- `preview/diagnose/cloud.js` (`aiDiagnose`, `aiWithdraw`), `index.html` (동의 화면·결과 표시), `privacy.html`

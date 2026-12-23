@@ -316,8 +316,22 @@ const aiLine = (r) => (r.mode === "ai" ? `<p class="small">🤖 AI(${/^google\/g
 // 서비스센터에 맡길 때 할 일 한 줄 + 순서대로 물어볼 곳
 const serviceTodo = (steps, itemId) => (steps[0].id === "maker" ? { text: `${steps[0].title.replace(/^[①-⑥]\s*/, "")}에 전화하세요.`, action: steps[0].links[0] }
   : { text: "제품 뒤나 밑면 라벨에 적힌 회사 번호로 전화하세요. 라벨이 없으면 근처 수리점에 맡기세요.", action: mapLinks(itemId)[0] });
+// 어느 번호가 틀렸는지: 회사 ID, 라벨에서 읽은 번호(label), 지도(map) (정식 앱과 같은 값)
+const wrongValue = (who, r) => (who.brand !== "other" ? who.brand : r.label?.tel ? "label" : "map");
+// 틀린 번호 신고: 보낸 것이 확인됐을 때만 고맙다고 해요. 화면 전체를 다시 그리면 펼친 칸이 닫혀서 이 자리만 바꿔요
+const wrongBody = () => (S.reported === "sent" ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>`
+  : `${S.reported === "fail" ? `<p class="warn">신고를 보내지 못했어요. 인터넷을 확인하고 잠시 후 다시 눌러 주세요.</p>` : ""}
+    <button class="btn btn-secondary" data-go="wrong" ${S.reported === "sending" ? "disabled" : ""}>${S.reported === "sending" ? "보내는 중이에요…" : "전화번호가 틀렸어요"}</button>
+    <p class="small">누르면 물건 종류와 회사 이름만 보내요. 누가 보냈는지는 남기지 않아요.</p>`);
+function reportWrong() {
+  if (S.reported === "sending" || S.reported === "sent") return;
+  const my = S.result;  // 그사이 다른 진단으로 넘어갔으면 그 화면은 건드리지 않아요
+  const show = (v) => { if (S.result !== my) return; S.reported = v; const n = document.getElementById("wrongBox"); if (n) n.innerHTML = wrongBody(); };
+  show("sending");
+  CLOUD.reportWrong(S.itemId, S.wrongValue).then(() => show("sent"), () => show("fail"));
+}
 const serviceMore = (steps) => `${steps.map((st) => `<div class="contact-step"><h3>${esc(st.title)}</h3>${st.note ? `<p class="small">${esc(st.note)}</p>` : ""}${st.links.length ? linkList(st.links) : ""}</div>`).join("")}
-      ${S.reported ? `<p class="small">알려 주셔서 고마워요. 확인해서 고칠게요.</p>` : `<button class="btn btn-secondary" data-go="wrong">전화번호가 틀렸어요</button>`}`;
+      ${CLOUD ? `<div id="wrongBox" role="status">${wrongBody()}</div>` : ""}`;
 const causeList = (r) => `<ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
         return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>`;
 
@@ -328,6 +342,7 @@ function otherView() {
   const who = resolveBrand(S.brand, fullName(), r.productGuess ?? "");
   const steps = contactSteps({ brand: who.brand, itemId: OTHER_ITEM.id, category: OTHER_ITEM.category, label: r.label, purchase: S.purchase });
   const todo = serviceTodo(steps, OTHER_ITEM.id);
+  S.wrongValue = wrongValue(who, r);
   if (top.diy === "easy") todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
   S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety}` : ""}`, action: todo.text,
     contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
@@ -375,6 +390,7 @@ function resultView() {
       <p class="small">직접 하기 어려우면 근처 ${item.category === "clothing" ? (/sneakers|dress_shoes/.test(item.id) ? "구두 수선집" : item.id === "bag" ? "가방 수선집" : "수선집") : "수리점"}에 맡기세요.</p>${linkList(repairLinks("local_shop", who.brand, item.id, item.category))}`;
   } else if (r.route === "service_center" && item.category === "appliance") {
     todo = serviceTodo(steps, item.id);
+    S.wrongValue = wrongValue(who, r);
     more = serviceMore(steps);
   } else {
     const ls = repairLinks(r.route, who.brand, item.id, item.category);
@@ -768,7 +784,7 @@ main.addEventListener("click", (e) => {
   else if (d.item) { set({ itemId: d.item }); if (isOther()) document.getElementById("otherName")?.focus(); }
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
-  else if (d.go === "wrong") set({ reported: true });
+  else if (d.go === "wrong") reportWrong();
   else if (d.go === "callView") openCall();
   else if (d.near) findNear(d.near);
   else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); searchPlaces(`${v} ${d.dong}`, null).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }

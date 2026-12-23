@@ -203,6 +203,11 @@
       await call(`/rest/v1/consents?purpose=eq.ai_analysis&user_id=eq.${n.uid}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ withdrawn_at: new Date().toISOString() }) }, n.access);
     },
+    // 틀린 전화번호 신고: 물건·회사 ID만. 로그인 없이 보내서 누가 보냈는지 남지 않아요. 서버가 받지 않으면 throw
+    async reportWrong(item, value) {
+      const ok = await call("/rest/v1/rpc/report_wrong_number", { method: "POST", body: JSON.stringify({ p_item: item, p_value: value }) });
+      if (ok !== true) throw new Error("not accepted");
+    },
     pendingWithdraw: () => { try { return localStorage.getItem("fot-withdraw-pending") === "1"; } catch (_) { return false; } },
     uid: () => load()?.uid ?? null,
   };
