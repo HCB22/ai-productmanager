@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<!-- XSS 방어(CSP): 아래에 적힌 곳의 스크립트만 실행하고, 적힌 주소로만 데이터를 보내요. HTML 안에 <script>코드</script>나 onclick="…"을 직접 쓰면 막히니 .js 파일에 쓰세요. 새 외부 서비스를 붙이면 여기에 주소를 더하고 node --test tests/xss.test.cjs 로 확인하세요. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>고칠지도 개인정보 처리방침</title>
 <style>

@@ -1,0 +1,818 @@
+var FX = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/entry.ts
+  var entry_exports = {};
+  __export(entry_exports, {
+    BRANDS: () => BRANDS,
+    COST_DATE: () => COST_DATE,
+    COST_SOURCE: () => COST_SOURCE,
+    E_WASTE_PICKUP: () => E_WASTE_PICKUP,
+    E_WASTE_SOURCE: () => E_WASTE_SOURCE,
+    FAULTS: () => FAULTS,
+    ITEMS: () => ITEMS,
+    OTHER_ITEM: () => OTHER_ITEM,
+    PRICE_SOURCE_TEXT: () => PRICE_SOURCE_TEXT,
+    PURCHASES: () => PURCHASES,
+    REPLACE_NOTE: () => REPLACE_NOTE,
+    RULE_VERSION: () => RULE_VERSION,
+    VERDICT_TEXT: () => VERDICT_TEXT,
+    anyFaultById: () => anyFaultById,
+    anyItemById: () => anyItemById,
+    buildShareText: () => buildShareText,
+    buildSpeech: () => buildSpeech,
+    contactSteps: () => contactSteps,
+    decide: () => decide,
+    demoDiagnose: () => demoDiagnose2,
+    eWasteAnswer: () => eWasteAnswer,
+    eWasteRules: () => eWasteRules,
+    fallbackRoute: () => fallbackRoute,
+    koreanVoice: () => koreanVoice,
+    makerById: () => makerById,
+    mapLinks: () => mapLinks,
+    parsePrice: () => parsePrice,
+    pickPrice: () => pickPrice,
+    preparePhoto: () => preparePhoto,
+    prepareVideo: () => prepareVideo,
+    repairLinks: () => repairLinks,
+    replaceLinks: () => replaceLinks,
+    resolveBrand: () => resolveBrand,
+    shareText: () => shareText,
+    shoppingLinks: () => shoppingLinks,
+    speak: () => speak,
+    stopSpeaking: () => stopSpeaking
+  });
+
+  // ../app/src/data/faults.ts
+  var COST_SOURCE = "\uD300 \uC870\uC0AC \uC608\uC2DC\uAC12 (\uAC80\uC218 \uC804)";
+  var COST_DATE = "2026-12-16";
+  var ITEMS = [
+    { id: "earbuds", category: "appliance", name: "\uBB34\uC120 \uC774\uC5B4\uD3F0", newPriceMin: 5e4, newPriceMax: 25e4 },
+    { id: "kettle", category: "appliance", name: "\uC804\uAE30\uD3EC\uD2B8", newPriceMin: 2e4, newPriceMax: 6e4 },
+    { id: "microwave", category: "appliance", name: "\uC804\uC790\uB808\uC778\uC9C0", newPriceMin: 9e4, newPriceMax: 25e4 },
+    { id: "hairdryer", category: "appliance", name: "\uB4DC\uB77C\uC774\uAE30", newPriceMin: 2e4, newPriceMax: 15e4 },
+    { id: "vacuum", category: "appliance", name: "\uBB34\uC120 \uCCAD\uC18C\uAE30", newPriceMin: 15e4, newPriceMax: 7e5 },
+    { id: "smartphone", category: "appliance", name: "\uD734\uB300\uD3F0", newPriceMin: 2e5, newPriceMax: 15e5 },
+    { id: "rice_cooker", category: "appliance", name: "\uC804\uAE30\uBC25\uC1A5", newPriceMin: 6e4, newPriceMax: 4e5 },
+    { id: "fan", category: "appliance", name: "\uC120\uD48D\uAE30", newPriceMin: 3e4, newPriceMax: 15e4 },
+    { id: "airfryer", category: "appliance", name: "\uC5D0\uC5B4\uD504\uB77C\uC774\uC5B4", newPriceMin: 4e4, newPriceMax: 25e4 },
+    { id: "heating_pad", category: "appliance", name: "\uC804\uAE30\uC7A5\uD310\xB7\uC804\uAE30\uC694", newPriceMin: 3e4, newPriceMax: 2e5 },
+    { id: "humidifier", category: "appliance", name: "\uAC00\uC2B5\uAE30", newPriceMin: 3e4, newPriceMax: 2e5 },
+    { id: "padding", category: "clothing", name: "\uD328\uB529\xB7\uC810\uD37C", newPriceMin: 8e4, newPriceMax: 4e5 },
+    { id: "jeans", category: "clothing", name: "\uCCAD\uBC14\uC9C0\xB7\uBC14\uC9C0", newPriceMin: 3e4, newPriceMax: 15e4 },
+    { id: "shirt", category: "clothing", name: "\uC154\uCE20\xB7\uB2C8\uD2B8", newPriceMin: 2e4, newPriceMax: 12e4 },
+    { id: "sneakers", category: "clothing", name: "\uC6B4\uB3D9\uD654", newPriceMin: 6e4, newPriceMax: 25e4 },
+    { id: "dress_shoes", category: "clothing", name: "\uAD6C\uB450", newPriceMin: 8e4, newPriceMax: 4e5 },
+    { id: "bag", category: "clothing", name: "\uAC00\uBC29", newPriceMin: 4e4, newPriceMax: 3e5 }
+  ];
+  var ELEC = "\uC804\uAE30 \uC81C\uD488 \uB0B4\uBD80 \uBD84\uD574\uB294 \uAC10\uC804\xB7\uD654\uC7AC \uC704\uD5D8\uC774 \uC788\uC5B4\uC694. \uC804\uBB38\uAC00\uC5D0\uAC8C \uB9E1\uAE30\uC138\uC694.";
+  var FAULTS = [
+    // 무선 이어폰
+    { id: "earbuds-one-side", itemId: "earbuds", name: "\uD55C\uCABD \uC720\uB2DB \uBC30\uD130\uB9AC\xB7\uC2A4\uD53C\uCEE4 \uACE0\uC7A5", symptoms: ["\uD55C\uCABD\uB9CC \uC548 \uB4E4\uB9BC", "\uD55C\uCABD \uC18C\uB9AC \uC791\uC74C"], check: "\uCF00\uC774\uC2A4\uC5D0 \uB123\uACE0 \uCD08\uAE30\uD654(\uD398\uC5B4\uB9C1 \uC7AC\uC124\uC815)\uD574\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 9e4 },
+    { id: "earbuds-mesh", itemId: "earbuds", name: "\uC2A4\uD53C\uCEE4\uB9DD \uC774\uBB3C\uC9C8 \uB9C9\uD798", symptoms: ["\uC18C\uB9AC \uC791\uC74C", "\uBA39\uBA39\uD568"], check: "\uC2A4\uD53C\uCEE4\uB9DD\uC5D0 \uADC0\uC9C0\xB7\uBA3C\uC9C0\uAC00 \uBCF4\uC774\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 1e4, supplies: ["\uC774\uC5B4\uD3F0 \uCCAD\uC18C \uD0A4\uD2B8", "\uBD80\uB4DC\uB7EC\uC6B4 \uC194", "\uC54C\uCF54\uC62C \uC19C"] },
+    { id: "earbuds-case", itemId: "earbuds", name: "\uCDA9\uC804 \uCF00\uC774\uC2A4 \uC811\uC810 \uBD88\uB7C9", symptoms: ["\uCDA9\uC804 \uC548 \uB428", "\uCF00\uC774\uC2A4 \uBD88 \uC548 \uB4E4\uC5B4\uC634"], check: "\uCF00\uC774\uC2A4 \uC548\uCABD \uAE08\uC18D \uC811\uC810\uC744 \uB9C8\uB978 \uBA74\uBD09\uC73C\uB85C \uB2E6\uC544 \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 6e4, supplies: ["\uBA74\uBD09", "\uBB34\uC218 \uC54C\uCF54\uC62C"] },
+    // 전기포트
+    { id: "kettle-switch", itemId: "kettle", name: "\uC804\uC6D0 \uC2A4\uC704\uCE58 \uACE0\uC7A5", symptoms: ["\uC2A4\uC704\uCE58 \uC548 \uB20C\uB9BC", "\uC804\uC6D0 \uC548 \uCF1C\uC9D0"], check: "\uB2E4\uB978 \uCF58\uC13C\uD2B8\uC5D0 \uAF42\uC544\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", repairMin: 1e4, repairMax: 25e3, safety: ELEC },
+    { id: "kettle-scale", itemId: "kettle", name: "\uBB3C\uB54C(\uC11D\uD68C) \uC313\uC784", symptoms: ["\uC18C\uC74C", "\uB2A6\uAC8C \uB053\uC74C", "\uD558\uC580 \uAC00\uB8E8"], check: "\uB0B4\uBD80 \uBC14\uB2E5\uC5D0 \uD558\uC580 \uBB3C\uB54C\uAC00 \uC788\uB294\uC9C0 \uD655\uC778 (\uAD6C\uC5F0\uC0B0 \uC138\uCC99)", diy: "easy", repairMin: 0, repairMax: 3e3, supplies: ["\uAD6C\uC5F0\uC0B0"] },
+    { id: "kettle-leak", itemId: "kettle", name: "\uBC14\uB2E5 \uB204\uC218", symptoms: ["\uBB3C \uC0D8", "\uBC14\uB2E5 \uC816\uC74C"], check: "\uBB3C\uC744 \uB123\uACE0 \uD734\uC9C0 \uC704\uC5D0 \uC62C\uB824 \uC5B4\uB514\uC11C \uC0C8\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 3e4, safety: ELEC },
+    // 전자레인지
+    { id: "microwave-magnetron", itemId: "microwave", name: "\uB9C8\uADF8\uB124\uD2B8\uB860 \uACE0\uC7A5", symptoms: ["\uC548 \uB370\uC6CC\uC9D0", "\uB3CC\uC544\uAC00\uB294\uB370 \uC548 \uB728\uAC70\uC6C0"], check: "\uBB3C \uD55C \uCEF5\uC744 1\uBD84 \uB3CC\uB824 \uC628\uB3C4\uAC00 \uC624\uB974\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 6e4, repairMax: 12e4, safety: "\uC804\uC790\uB808\uC778\uC9C0 \uB0B4\uBD80\uC5D0\uB294 \uC804\uC6D0\uC744 \uAEBC\uB3C4 \uACE0\uC804\uC555\uC774 \uB0A8\uC544 \uC788\uC5B4\uC694. \uC808\uB300 \uBD84\uD574\uD558\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "microwave-turntable", itemId: "microwave", name: "\uD68C\uC804 \uC811\uC2DC \uBAA8\uD130\xB7\uB864\uB7EC \uACE0\uC7A5", symptoms: ["\uC811\uC2DC \uC548 \uB3CE", "\uB35C\uCEF9\uAC70\uB9BC"], check: "\uC811\uC2DC\uC640 \uB864\uB7EC\uB97C \uBE7C\uC11C \uB2E4\uC2DC \uB07C\uC6CC \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 3e4, supplies: ["\uC804\uC790\uB808\uC778\uC9C0 \uD68C\uC804 \uB864\uB7EC \uB9C1", "\uC804\uC790\uB808\uC778\uC9C0 \uD68C\uC804 \uC811\uC2DC"] },
+    { id: "microwave-door", itemId: "microwave", name: "\uBB38 \uC2A4\uC704\uCE58(\uB3C4\uC5B4 \uB798\uCE58) \uACE0\uC7A5", symptoms: ["\uC791\uB3D9 \uC548 \uD568", "\uBB38 \uB2EB\uC544\uB3C4 \uC2DC\uC791 \uC548 \uB428"], check: "\uBB38\uC744 \uC138\uAC8C \uB2EB\uC558\uC744 \uB54C\uB9CC \uC791\uB3D9\uD558\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 6e4, safety: ELEC },
+    // 드라이기
+    { id: "hairdryer-cord", itemId: "hairdryer", name: "\uC804\uC120 \uB2E8\uC120", symptoms: ["\uAC00\uB054 \uAEBC\uC9D0", "\uC120 \uC6C0\uC9C1\uC774\uBA74 \uCF1C\uC9D0"], check: "\uC120\uC744 \uAD6C\uBD80\uB9B4 \uB54C \uAEBC\uC9C0\uB294\uC9C0 \uD655\uC778 (\uD655\uC778 \uD6C4 \uBC14\uB85C \uC0AC\uC6A9 \uC911\uC9C0)", diy: "pro", repairMin: 15e3, repairMax: 3e4, safety: ELEC },
+    { id: "hairdryer-filter", itemId: "hairdryer", name: "\uD761\uC785\uAD6C \uD544\uD130 \uBA3C\uC9C0 \uB9C9\uD798", symptoms: ["\uB728\uAC70\uC6B4 \uB0C4\uC0C8", "\uBC14\uB78C \uC57D\uD568", "\uC790\uB3D9 \uAEBC\uC9D0"], check: "\uB4A4\uCABD \uD761\uC785\uAD6C\uC5D0 \uBA3C\uC9C0\uAC00 \uC313\uC600\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 0, supplies: ["\uBD80\uB4DC\uB7EC\uC6B4 \uC194"] },
+    { id: "hairdryer-heater", itemId: "hairdryer", name: "\uD788\uD130 \uC5F4\uC120 \uACE0\uC7A5", symptoms: ["\uCC2C\uBC14\uB78C\uB9CC \uB098\uC634"], check: "\uC628\uB3C4 \uBC84\uD2BC\uC744 \uBC14\uAFD4\uB3C4 \uCC2C\uBC14\uB78C\uC778\uC9C0 \uD655\uC778", diy: "pro", repairMin: 2e4, repairMax: 4e4, safety: ELEC },
+    // 무선 청소기
+    { id: "vacuum-battery", itemId: "vacuum", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uC0AC\uC6A9 \uC2DC\uAC04 \uC9E7\uC74C"], check: "\uC644\uCDA9 \uD6C4 \uC0AC\uC6A9 \uC2DC\uAC04\uC774 \uCC98\uC74C\uBCF4\uB2E4 \uC808\uBC18 \uC774\uD558\uC778\uC9C0 \uD655\uC778", diy: "easy", repairMin: 5e4, repairMax: 15e4, supplies: ["\uBB34\uC120\uCCAD\uC18C\uAE30 \uD638\uD658 \uBC30\uD130\uB9AC"] },
+    { id: "vacuum-brush", itemId: "vacuum", name: "\uBE0C\uB7EC\uC2DC \uBA38\uB9AC\uCE74\uB77D \uC5C9\uD0B4", symptoms: ["\uBE0C\uB7EC\uC2DC \uC548 \uB3CE", "\uD761\uC785 \uC57D\uD568"], check: "\uD5E4\uB4DC\uB97C \uBD84\uB9AC\uD574 \uBE0C\uB7EC\uC2DC\uC5D0 \uBA38\uB9AC\uCE74\uB77D\uC774 \uAC10\uACBC\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 4e4, supplies: ["\uAC00\uC704", "\uCCAD\uC18C\uAE30 \uBE0C\uB7EC\uC2DC \uAD50\uCCB4\uC6A9"] },
+    { id: "vacuum-filter", itemId: "vacuum", name: "\uD544\uD130 \uB9C9\uD798", symptoms: ["\uD761\uC785 \uC57D\uD568", "\uC18C\uC74C \uD07C", "\uC774\uC0C1\uD55C \uC18C\uB9AC"], check: "\uBA3C\uC9C0\uD1B5 \uD544\uD130\uB97C \uBE7C\uC11C \uBB3C\uC138\uCC99 \uD6C4 \uC644\uC804\uD788 \uB9D0\uB9AC\uAE30", diy: "easy", repairMin: 0, repairMax: 25e3, supplies: ["\uBB34\uC120\uCCAD\uC18C\uAE30 \uD544\uD130 \uAD50\uCCB4\uC6A9"] },
+    // 휴대폰
+    { id: "phone-screen", itemId: "smartphone", name: "\uD654\uBA74(\uC561\uC815) \uAE68\uC9D0", symptoms: ["\uD654\uBA74 \uAE68\uC9D0", "\uAE08 \uAC10", "\uD130\uCE58 \uC548 \uB428"], check: "\uD654\uBA74\uC5D0 \uAE08\uC774 \uAC14\uAC70\uB098 \uD130\uCE58\uAC00 \uC548 \uB418\uB294 \uACF3\uC774 \uC788\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e4, repairMax: 4e5 },
+    { id: "phone-battery", itemId: "smartphone", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uBC30\uD130\uB9AC \uBE68\uB9AC \uB2F3\uC74C", "\uB728\uAC70\uC6CC\uC9D0"], check: "\uC124\uC815\uC758 \uBC30\uD130\uB9AC \uBA54\uB274\uC5D0\uC11C \uBC30\uD130\uB9AC \uC0C1\uD0DC(\uC131\uB2A5)\uAC00 80% \uC544\uB798\uC778\uC9C0 \uD655\uC778", diy: "pro", repairMin: 5e4, repairMax: 13e4, safety: "\uBC30\uD130\uB9AC\uAC00 \uBD80\uD480\uC5C8\uC73C\uBA74 \uBC14\uB85C \uC4F0\uC9C0 \uB9D0\uACE0 \uC11C\uBE44\uC2A4\uC13C\uD130\uC5D0 \uAC00\uC838\uAC00\uC138\uC694. \uB204\uB974\uAC70\uB098 \uB72F\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "phone-port", itemId: "smartphone", name: "\uCDA9\uC804 \uB2E8\uC790 \uBA3C\uC9C0 \uB9C9\uD798", symptoms: ["\uCDA9\uC804 \uC548 \uB428", "\uC120 \uD754\uB4E4\uBA74 \uCDA9\uC804\uB428"], check: "\uCDA9\uC804 \uAD6C\uBA4D \uC548\uC5D0 \uBA3C\uC9C0\uAC00 \uC788\uB294\uC9C0 \uBD88\uBE5B\uC73C\uB85C \uBE44\uCDB0 \uBCF4\uAE30 (\uD540\xB7\uC1E0\uBD99\uC774\uB85C \uC464\uC2DC\uC9C0 \uB9C8\uC138\uC694)", diy: "easy", repairMin: 0, repairMax: 5e4, supplies: ["\uD734\uB300\uD3F0 \uCDA9\uC804\uB2E8\uC790 \uCCAD\uC18C \uC194"] },
+    // 전기밥솥
+    { id: "rice-gasket", itemId: "rice_cooker", name: "\uB69C\uAED1 \uACE0\uBB34\uD328\uD0B9 \uB0A1\uC74C", symptoms: ["\uAE40 \uC0D8", "\uB69C\uAED1\uC5D0\uC11C \uAE40 \uB098\uC634", "\uBC25 \uC124\uC775\uC74C"], check: "\uB69C\uAED1 \uC548\uCABD \uACE0\uBB34\uD328\uD0B9\uC774 \uB531\uB531\uD558\uAC70\uB098 \uCC22\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 5e3, repairMax: 2e4, supplies: ["\uBC25\uC1A5 \uACE0\uBB34\uD328\uD0B9"] },
+    { id: "rice-pot", itemId: "rice_cooker", name: "\uB0B4\uC1A5 \uCF54\uD305 \uBC97\uACA8\uC9D0", symptoms: ["\uBC25 \uB20C\uC5B4\uBD99\uC74C", "\uCF54\uD305 \uBC97\uACA8\uC9D0"], check: "\uB0B4\uC1A5 \uBC14\uB2E5\uC5D0 \uCF54\uD305\uC774 \uBC97\uACA8\uC9C4 \uACF3\uC774 \uC788\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 3e4, repairMax: 8e4, supplies: ["\uBC25\uC1A5 \uB0B4\uC1A5"] },
+    { id: "rice-heater", itemId: "rice_cooker", name: "\uAC00\uC5F4 \uBD80\uD488\xB7\uC13C\uC11C \uACE0\uC7A5", symptoms: ["\uBC25 \uC548 \uB428", "\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uC5D0\uB7EC \uD45C\uC2DC"], check: "\uD654\uBA74\uC5D0 \uC5D0\uB7EC \uBC88\uD638\uAC00 \uB728\uBA74 \uC801\uC5B4 \uB450\uAE30 (\uC11C\uBE44\uC2A4\uC13C\uD130\uC5D0 \uC54C\uB824 \uC8FC\uC138\uC694)", diy: "pro", repairMin: 3e4, repairMax: 1e5, safety: ELEC },
+    // 선풍기
+    { id: "fan-motor", itemId: "fan", name: "\uBAA8\uD130 \uCD95 \uBED1\uBED1\uD568\xB7\uBAA8\uD130 \uACE0\uC7A5", symptoms: ["\uB0A0\uAC1C \uB290\uB9BC", "\uC548 \uB3CC\uC544\uAC10", "\uD0C4 \uB0C4\uC0C8"], check: "\uC804\uC6D0\uC744 \uBF51\uACE0 \uB0A0\uAC1C\uB97C \uC190\uC73C\uB85C \uB3CC\uB824 \uBED1\uBED1\uD55C\uC9C0 \uD655\uC778 (\uD0C4 \uB0C4\uC0C8\uAC00 \uB098\uBA74 \uBC14\uB85C \uC0AC\uC6A9 \uC911\uC9C0)", diy: "pro", repairMin: 15e3, repairMax: 4e4, safety: ELEC },
+    { id: "fan-swing", itemId: "fan", name: "\uD68C\uC804(\uC88C\uC6B0) \uC548 \uB428", symptoms: ["\uD68C\uC804 \uC548 \uB428", "\uACE0\uAC1C \uC548 \uB3CC\uC544\uAC10"], check: "\uD68C\uC804 \uBC84\uD2BC\uC774\uB098 \uBA38\uB9AC \uC704 \uD68C\uC804 \uC190\uC7A1\uC774\uAC00 \uB20C\uB824 \uC788\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 0, repairMax: 25e3 },
+    { id: "fan-blade", itemId: "fan", name: "\uB0A0\uAC1C \uD754\uB4E4\uB9BC\xB7\uAE08 \uAC10", symptoms: ["\uC18C\uC74C", "\uB35C\uB35C\uAC70\uB9BC", "\uD754\uB4E4\uB9BC"], check: "\uB0A0\uAC1C \uACE0\uC815 \uCEA1\uC744 \uB05D\uAE4C\uC9C0 \uC870\uC600\uB294\uC9C0, \uB0A0\uAC1C\uC5D0 \uAE08\uC774 \uAC14\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 15e3, supplies: ["\uC120\uD48D\uAE30 \uB0A0\uAC1C"] },
+    // 에어프라이어
+    { id: "airfryer-basket", itemId: "airfryer", name: "\uBC14\uC2A4\uCF13 \uCF54\uD305 \uBC97\uACA8\uC9D0", symptoms: ["\uCF54\uD305 \uBC97\uACA8\uC9D0", "\uC74C\uC2DD \uB20C\uC5B4\uBD99\uC74C"], check: "\uBC14\uC2A4\uCF13 \uBC14\uB2E5 \uCF54\uD305\uC774 \uBC97\uACA8\uC838 \uC1E0\uAC00 \uBCF4\uC774\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 15e3, repairMax: 4e4, supplies: ["\uC5D0\uC5B4\uD504\uB77C\uC774\uC5B4 \uBC14\uC2A4\uCF13"] },
+    { id: "airfryer-heater", itemId: "airfryer", name: "\uC5F4\uC120 \uACE0\uC7A5", symptoms: ["\uC548 \uB728\uAC70\uC6C0", "\uC548 \uC775\uC74C"], check: "5\uBD84 \uC608\uC5F4\uD55C \uB4A4\uC5D0\uB3C4 \uC548\uCABD\uC774 \uB530\uB73B\uD574\uC9C0\uC9C0 \uC54A\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 25e3, repairMax: 6e4, safety: ELEC },
+    { id: "airfryer-power", itemId: "airfryer", name: "\uC804\uC6D0\xB7\uD0C0\uC774\uBA38 \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uD0C0\uC774\uBA38 \uC548 \uB3CC\uC544\uAC10"], check: "\uBC14\uC2A4\uCF13\uC744 \uB05D\uAE4C\uC9C0 \uBC00\uC5B4 \uB123\uC5C8\uB294\uC9C0 \uD655\uC778 (\uB35C \uB4E4\uC5B4\uAC00\uBA74 \uC548 \uCF1C\uC838\uC694)", diy: "pro", repairMin: 15e3, repairMax: 4e4, safety: ELEC },
+    // 전기장판·전기요
+    { id: "heat-controller", itemId: "heating_pad", name: "\uC628\uB3C4\uC870\uC808\uAE30 \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uC628\uB3C4 \uC870\uC808 \uC548 \uB428", "\uBD88 \uC548 \uB4E4\uC5B4\uC634"], check: "\uC870\uC808\uAE30\uB97C \uC7A5\uD310 \uC5F0\uACB0 \uBD80\uBD84\uC5D0 \uB05D\uAE4C\uC9C0 \uAF42\uC558\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 15e3, repairMax: 4e4, safety: "\uAC19\uC740 \uD68C\uC0AC\xB7\uAC19\uC740 \uBAA8\uB378\uC758 \uC815\uD488 \uC870\uC808\uAE30\uB9CC \uC4F0\uC138\uC694. \uB9DE\uC9C0 \uC54A\uB294 \uC870\uC808\uAE30\uB294 \uBD88\uC774 \uB0A0 \uC218 \uC788\uC5B4\uC694.", supplies: ["\uC804\uAE30\uC7A5\uD310 \uC628\uB3C4\uC870\uC808\uAE30"] },
+    { id: "heat-wire", itemId: "heating_pad", name: "\uC5F4\uC120 \uB04A\uC5B4\uC9D0", symptoms: ["\uD55C\uCABD\uB9CC \uB530\uB73B\uD568", "\uC77C\uBD80 \uCC28\uAC00\uC6C0", "\uD0C4 \uB0C4\uC0C8"], check: "\uD0C4 \uC790\uAD6D\uC774\uB098 \uB0C4\uC0C8\uAC00 \uC788\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778\uD558\uACE0, \uC788\uC73C\uBA74 \uBC14\uB85C \uCF54\uB4DC\uB97C \uBF51\uAE30", diy: "pro", repairMin: 3e4, repairMax: 8e4, safety: "\uC5F4\uC120\uC774 \uB04A\uC5B4\uC9C4 \uC7A5\uD310\uC740 \uBD88\uC774 \uB0A0 \uC218 \uC788\uC5B4\uC694. \uC9C1\uC811 \uACE0\uCE58\uC9C0 \uB9D0\uACE0 \uBC14\uB85C \uC0AC\uC6A9\uC744 \uBA48\uCD94\uC138\uC694." },
+    { id: "heat-cover", itemId: "heating_pad", name: "\uCEE4\uBC84 \uCC22\uC5B4\uC9D0\xB7\uC5BC\uB8E9", symptoms: ["\uCEE4\uBC84 \uCC22\uC5B4\uC9D0", "\uC5BC\uB8E9"], check: "\uAC89 \uCEE4\uBC84\uB9CC \uC0C1\uD588\uB294\uC9C0, \uC548\uCABD \uC5F4\uC120\uC774 \uBCF4\uC774\uB294\uC9C0 \uD655\uC778 (\uC5F4\uC120\uC774 \uBCF4\uC774\uBA74 \uC0AC\uC6A9 \uC911\uC9C0)", diy: "easy", repairMin: 1e4, repairMax: 4e4, supplies: ["\uC804\uAE30\uC7A5\uD310 \uCEE4\uBC84"] },
+    // 가습기
+    { id: "humid-scale", itemId: "humidifier", name: "\uBB3C\uB54C\xB7\uBB3C\uACF0\uD321\uC774", symptoms: ["\uBD84\uBB34 \uC57D\uD568", "\uB0C4\uC0C8", "\uD558\uC580 \uAC00\uB8E8"], check: "\uBB3C\uD1B5\uACFC \uC9C4\uB3D9\uD310\uC5D0 \uD558\uC580 \uBB3C\uB54C\uB098 \uBB3C\uACF0\uD321\uC774\uAC00 \uC788\uB294\uC9C0 \uD655\uC778 (\uAD6C\uC5F0\uC0B0 \uC138\uCC99)", diy: "easy", repairMin: 0, repairMax: 5e3, supplies: ["\uAD6C\uC5F0\uC0B0", "\uAC00\uC2B5\uAE30 \uCCAD\uC18C \uC194"] },
+    { id: "humid-transducer", itemId: "humidifier", name: "\uC9C4\uB3D9\uC790(\uCD08\uC74C\uD30C\uD310) \uACE0\uC7A5", symptoms: ["\uBD84\uBB34 \uC548 \uB428", "\uAE40 \uC548 \uB098\uC634"], check: "\uBB3C\uC774 \uCDA9\uBD84\uD55C\uB370\uB3C4 \uAE40\uC774 \uC804\uD600 \uC548 \uB098\uC624\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, safety: "\uAC08\uC544 \uB07C\uC6B8 \uB54C\uB294 \uAF2D \uC804\uC6D0 \uCF54\uB4DC\uB97C \uBF51\uACE0 \uBB3C\uC744 \uBE44\uC6B4 \uB4A4\uC5D0 \uD558\uC138\uC694.", supplies: ["\uAC00\uC2B5\uAE30 \uC9C4\uB3D9\uC790"] },
+    { id: "humid-power", itemId: "humidifier", name: "\uC804\uC6D0\xB7\uBB3C \uAC10\uC9C0 \uC13C\uC11C \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uBD88 \uAE5C\uBE61\uC784"], check: "\uBB3C\uD1B5\uC744 \uB05D\uAE4C\uC9C0 \uB07C\uC6E0\uB294\uC9C0, \uBB3C\uC774 \uCDA9\uBD84\uD55C\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 4e4, safety: ELEC },
+    // 패딩
+    { id: "padding-zipper-slider", itemId: "padding", name: "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354(\uACE0\uB9AC) \uBC8C\uC5B4\uC9D0", symptoms: ["\uC9C0\uD37C \uC62C\uB824\uB3C4 \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354 \uC591\uC606\uC744 \uD39C\uCE58\uB85C \uC0B4\uC9DD \uC870\uC5EC \uBCF4\uAE30", diy: "easy", repairMin: 5e3, repairMax: 1e4, supplies: ["\uB871\uB178\uC988 \uD39C\uCE58", "\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8"] },
+    { id: "padding-zipper-full", itemId: "padding", name: "\uC9C0\uD37C \uC804\uCCB4 \uAD50\uCCB4 \uD544\uC694", symptoms: ["\uC774\uAC00 \uBE60\uC9D0", "\uC9C0\uD37C \uB04A\uC5B4\uC9D0"], check: "\uC9C0\uD37C \uC774\uBE68\uC774 \uBE60\uC9C0\uAC70\uB098 \uBD80\uB7EC\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 15e3, repairMax: 35e3 },
+    { id: "padding-tear", itemId: "padding", name: "\uAC89\uAC10 \uCC22\uC5B4\uC9D0\xB7\uD138 \uBE60\uC9D0", symptoms: ["\uAD6C\uBA4D", "\uD138 \uBE60\uC9D0"], check: "\uCC22\uC5B4\uC9C4 \uAE38\uC774\uAC00 3cm \uC774\uD558\uBA74 \uC218\uC120 \uD328\uCE58\uB85C \uAC00\uB2A5", diy: "easy", repairMin: 3e3, repairMax: 2e4, supplies: ["\uD328\uB529 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
+    // 청바지
+    { id: "jeans-knee", itemId: "jeans", name: "\uBB34\uB98E\xB7\uD5C8\uBC85\uC9C0 \uAD6C\uBA4D", symptoms: ["\uAD6C\uBA4D", "\uD574\uC9D0"], check: "\uAD6C\uBA4D \uC8FC\uBCC0 \uC6D0\uB2E8\uC774 \uC587\uC544\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 2e4, supplies: ["\uCCAD\uBC14\uC9C0 \uC218\uC120 \uD328\uCE58", "\uB2E4\uB9AC\uBBF8 \uC811\uCC29 \uD328\uCE58"] },
+    { id: "jeans-hem", itemId: "jeans", name: "\uBC11\uB2E8 \uD574\uC9D0\xB7\uAE30\uC7A5 \uC218\uC120", symptoms: ["\uBC11\uB2E8 \uB72F\uC5B4\uC9D0", "\uAE38\uC774"], check: "\uBC11\uB2E8 \uC2E4\uBC25\uC774 \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 5e3, repairMax: 1e4, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8", "\uCCAD\uBC14\uC9C0 \uC2E4"] },
+    { id: "jeans-button", itemId: "jeans", name: "\uB2E8\uCD94\xB7\uB9AC\uBCB3 \uBE60\uC9D0", symptoms: ["\uB2E8\uCD94 \uB5A8\uC5B4\uC9D0"], check: "\uB5A8\uC5B4\uC9C4 \uB2E8\uCD94\uAC00 \uC788\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 3e3, repairMax: 7e3, supplies: ["\uCCAD\uBC14\uC9C0 \uB2E8\uCD94 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB9DD\uCE58"] },
+    // 셔츠·니트
+    { id: "shirt-button", itemId: "shirt", name: "\uB2E8\uCD94 \uB5A8\uC5B4\uC9D0", symptoms: ["\uB2E8\uCD94 \uC5C6\uC74C"], check: "\uC5EC\uBD84 \uB2E8\uCD94\uAC00 \uC548\uCABD \uB77C\uBCA8\uC5D0 \uB2EC\uB824 \uC788\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 1e3, repairMax: 3e3, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8", "\uC154\uCE20 \uB2E8\uCD94"] },
+    { id: "shirt-seam", itemId: "shirt", name: "\uC194\uAE30(\uBC15\uC74C\uC9C8) \uB72F\uC5B4\uC9D0", symptoms: ["\uC606\uC120 \uD130\uC9D0", "\uACA8\uB4DC\uB791\uC774 \uAD6C\uBA4D"], check: "\uC6D0\uB2E8\uC740 \uBA40\uCA61\uD558\uACE0 \uC2E4\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 3e3, repairMax: 8e3, supplies: ["\uBC14\uB290\uC9C8 \uC138\uD2B8"] },
+    { id: "shirt-pilling", itemId: "shirt", name: "\uBCF4\uD480", symptoms: ["\uBCF4\uD480", "\uD138\uBB49\uCE68"], check: "\uBCF4\uD480 \uC81C\uAC70\uAE30\uB85C \uD55C \uBD80\uBD84\uB9CC \uC2DC\uD5D8\uD574 \uBCF4\uAE30", diy: "easy", repairMin: 0, repairMax: 5e3, supplies: ["\uBCF4\uD480 \uC81C\uAC70\uAE30"] },
+    // 운동화
+    { id: "sneakers-sole", itemId: "sneakers", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uC785 \uBC8C\uB9BC"], check: "\uBC11\uCC3D\uC774 \uC55E\uCF54\uB9CC \uB5A8\uC5B4\uC84C\uB294\uC9C0 \uC804\uCCB4\uC778\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uC2E0\uBC1C \uC804\uC6A9 \uC811\uCC29\uC81C", "\uC9D1\uAC8C"] },
+    { id: "sneakers-heel", itemId: "sneakers", name: "\uB4A4\uAFC8\uCE58 \uC548\uAC10 \uD574\uC9D0", symptoms: ["\uB4A4\uAFC8\uCE58 \uAD6C\uBA4D", "\uC548\uAC10 \uCC22\uC5B4\uC9D0"], check: "\uC548\uCABD \uB4A4\uAFC8\uCE58 \uCC9C\uC774 \uCC22\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 1e4, repairMax: 25e3 },
+    { id: "sneakers-wear", itemId: "sneakers", name: "\uBC11\uCC3D \uB9C8\uBAA8", symptoms: ["\uBC11\uCC3D \uB2F3\uC74C", "\uBBF8\uB044\uB7EC\uC6C0"], check: "\uBC11\uCC3D \uBB34\uB2AC\uAC00 \uAC70\uC758 \uC5C6\uC5B4\uC84C\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 3e4, repairMax: 6e4 },
+    // 구두
+    { id: "shoes-heel", itemId: "dress_shoes", name: "\uAD7D(\uB4A4\uCD95) \uB2F3\uC74C", symptoms: ["\uAD7D \uB2F3\uC74C", "\uB4A4\uCD95 \uB2F3\uC74C", "\uB531\uB531 \uC18C\uB9AC"], check: "\uB4A4\uCD95 \uACE0\uBB34\uAC00 \uBE44\uC2A4\uB4EC\uD788 \uB2F3\uC558\uB294\uC9C0 \uD655\uC778", diy: "pro", repairMin: 8e3, repairMax: 2e4 },
+    { id: "shoes-sole", itemId: "dress_shoes", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0\xB7\uAD6C\uBA4D", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uBC11\uCC3D \uAD6C\uBA4D", "\uBB3C \uC0D8"], check: "\uBC11\uCC3D\uC774 \uB5A8\uC5B4\uC9C4 \uAC74\uC9C0, \uAD6C\uBA4D\uC774 \uB09C \uAC74\uC9C0 \uD655\uC778", diy: "pro", repairMin: 2e4, repairMax: 6e4 },
+    { id: "shoes-scuff", itemId: "dress_shoes", name: "\uAC00\uC8FD \uAE01\uD798\xB7\uC0C9 \uBE60\uC9D0", symptoms: ["\uAE01\uD798", "\uC0C9 \uBC14\uB7A8", "\uAC00\uC8FD \uAC08\uB77C\uC9D0"], check: "\uAE01\uD78C \uACF3\uC774 \uAC89\uB9CC \uC0C1\uD588\uB294\uC9C0, \uAC00\uC8FD\uC774 \uAC08\uB77C\uC84C\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 2e4, supplies: ["\uAD6C\uB450\uC57D", "\uAC00\uC8FD \uD06C\uB9BC"] },
+    // 가방
+    { id: "bag-strap", itemId: "bag", name: "\uB048\xB7\uC190\uC7A1\uC774 \uB04A\uC5B4\uC9D0", symptoms: ["\uB048 \uB04A\uC5B4\uC9D0", "\uC190\uC7A1\uC774 \uB72F\uC5B4\uC9D0"], check: "\uB048 \uC790\uCCB4\uAC00 \uB04A\uACBC\uB294\uC9C0, \uBC15\uC74C\uC9C8\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 1e4, repairMax: 3e4, supplies: ["\uAC00\uC8FD \uC218\uC120 \uBC14\uB298 \uC2E4 \uC138\uD2B8", "\uAC00\uBC29 \uB048 \uAD50\uCCB4\uC6A9"] },
+    { id: "bag-zipper", itemId: "bag", name: "\uC9C0\uD37C \uACE0\uC7A5", symptoms: ["\uC9C0\uD37C \uC548 \uB2EB\uD798", "\uC9C0\uD37C \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354\uB9CC \uD5D0\uAC70\uC6B4\uC9C0, \uC774\uBE68\uC774 \uBE60\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 8e3, repairMax: 25e3, supplies: ["\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB871\uB178\uC988 \uD39C\uCE58"] }
+  ];
+  var OTHER_ITEM = { id: "other_appliance", category: "appliance", name: "\uADF8 \uC678 \uAC00\uC804" };
+  var OTHER_FAULTS = [
+    { id: "other-burning", itemId: "other_appliance", name: "\uACFC\uC5F4\xB7\uD569\uC120 \uC704\uD5D8", symptoms: ["\uD0C4 \uB0C4\uC0C8", "\uC5F0\uAE30", "\uBD88\uAF43\xB7\uC2A4\uD30C\uD06C", "\uC2A4\uD30C\uD06C"], check: "\uBC14\uB85C \uC804\uC6D0 \uCF54\uB4DC\uB97C \uBF51\uACE0 \uB2E4\uC2DC \uCF1C\uC9C0 \uB9C8\uC138\uC694", diy: "pro", safety: "\uBD88\uC774 \uB0A0 \uC218 \uC788\uC5B4\uC694. \uBC14\uB85C \uCF54\uB4DC\uB97C \uBF51\uACE0, \uACE0\uCE60 \uB54C\uAE4C\uC9C0 \uC4F0\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "other-leak", itemId: "other_appliance", name: "\uBB3C\uC774 \uC0C8\uB294 \uBD80\uBD84 \uACE0\uC7A5", symptoms: ["\uBB3C\xA0\uC0D8", "\uBB3C\uC774\xA0\uC0C8 \uB098\uC634", "\uB204\uC218"], check: "\uC804\uC6D0 \uCF54\uB4DC\uB97C \uBF51\uACE0, \uC5B4\uB514\uAC00 \uC816\uC5C8\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778", diy: "pro", safety: "\uC816\uC740 \uC804\uAE30 \uC81C\uD488\uC740 \uAC10\uC804\uB420 \uC218 \uC788\uC5B4\uC694. \uCF54\uB4DC\uB97C \uBF51\uACE0 \uC4F0\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "other-power", itemId: "other_appliance", name: "\uC804\uC6D0\xB7\uC804\uC120 \uCABD \uACE0\uC7A5", symptoms: ["\uC804\uC6D0 \uC548 \uCF1C\uC9D0", "\uC791\uB3D9 \uC548 \uD568", "\uBC84\uD2BC \uC548 \uB20C\uB9BC"], check: "\uB2E4\uB978 \uCF58\uC13C\uD2B8\uC5D0 \uAF42\uC544\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-heat", itemId: "other_appliance", name: "\uB370\uC6B0\uB294 \uBD80\uD488(\uC5F4\uC120) \uACE0\uC7A5", symptoms: ["\uC548\xA0\uB370\uC6CC \uC90C", "\uC548\xA0\uB728\uAC70\uC6C0", "\uC628\uB3C4\xA0\uC774\uC0C1"], check: "\uC628\uB3C4 \uC124\uC815\uC774 \uB0AE\uAC8C \uB418\uC5B4 \uC788\uC9C0 \uC54A\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-battery", itemId: "other_appliance", name: "\uBC30\uD130\uB9AC \uC218\uBA85 \uC800\uD558\xB7\uCDA9\uC804 \uBD88\uB7C9", symptoms: ["\uAE08\uBC29 \uAEBC\uC9D0", "\uC0AC\uC6A9\xA0\uC2DC\uAC04 \uC9E7\uC74C", "\uCDA9\uC804 \uC548 \uB428"], check: "\uCDA9\uC804\uC120\uC744 \uBC14\uAFD4 \uC644\uC804\uD788 \uCDA9\uC804\uD55C \uB4A4\uC5D0\uB3C4 \uAC19\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: "\uBC30\uD130\uB9AC\uAC00 \uBD80\uD480\uC5C8\uC73C\uBA74 \uBC14\uB85C \uC4F0\uC9C0 \uB9C8\uC138\uC694. \uB204\uB974\uAC70\uB098 \uB72F\uC9C0 \uB9C8\uC138\uC694." },
+    { id: "other-speaker", itemId: "other_appliance", name: "\uC18C\uB9AC \uB098\uB294 \uBD80\uD488(\uC2A4\uD53C\uCEE4) \uACE0\uC7A5", symptoms: ["\uC18C\uB9AC\uAC00\xA0\uC548 \uB098\uC634"], check: "\uC18C\uB9AC \uD06C\uAE30\uAC00 0\uC774\uAC70\uB098 \uC74C\uC18C\uAC70\uB85C \uB418\uC5B4 \uC788\uC9C0 \uC54A\uC740\uC9C0 \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-motor", itemId: "other_appliance", name: "\uBAA8\uD130\xB7\uC6C0\uC9C1\uC774\uB294 \uBD80\uD488 \uACE0\uC7A5", symptoms: ["\uC774\uC0C1\uD55C\xA0\uC18C\uB9AC", "\uC18C\uC74C", "\uB35C\uB35C\uAC70\uB9BC", "\uC548 \uB3CC\uC544\uAC10"], check: "\uD3C9\uD3C9\uD55C \uACF3\uC5D0 \uB193\uC600\uB294\uC9C0, \uD5D0\uAC70\uC6B4 \uBD80\uD488\uC774 \uC788\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778", diy: "pro", safety: ELEC },
+    { id: "other-clog", itemId: "other_appliance", name: "\uBA3C\uC9C0\xB7\uD544\uD130 \uB9C9\uD798", symptoms: ["\uBC14\uB78C \uC57D\uD568", "\uD761\uC785 \uC57D\uD568", "\uD544\uD130 \uB9C9\uD798"], check: "\uC804\uC6D0\uC744 \uB044\uACE0 \uCF54\uB4DC\uB97C \uBF51\uC740 \uB4A4, \uBE84 \uC218 \uC788\uB294 \uD544\uD130\uC758 \uBA3C\uC9C0\uB97C \uD138\uC5B4 \uBCF4\uAE30", diy: "easy" }
+  ];
+  var itemById = (id) => ITEMS.find((i) => i.id === id);
+  var faultById = (id) => FAULTS.find((f) => f.id === id);
+  var faultsForItem = (itemId) => FAULTS.filter((f) => f.itemId === itemId);
+  var anyItemById = (id) => id === OTHER_ITEM.id ? OTHER_ITEM : itemById(id);
+  var anyFaultById = (id) => faultById(id) ?? OTHER_FAULTS.find((f) => f.id === id);
+  var anyFaultsForItem = (itemId) => itemId === OTHER_ITEM.id ? OTHER_FAULTS : faultsForItem(itemId);
+
+  // ../app/src/data/repair-links.ts
+  var MAKERS = [
+    {
+      id: "samsung",
+      name: "\uC0BC\uC131",
+      center: "\uC0BC\uC131\uC804\uC790\uC11C\uBE44\uC2A4",
+      aliases: ["\uC0BC\uC131", "samsung", "\uBE44\uC2A4\uD3EC\uD06C", "bespoke", "\uAC24\uB7ED\uC2DC", "galaxy"],
+      tel: "1588-3366",
+      telNote: "\uD3C9\uC77C 9~18\uC2DC, \uD1A0 9~13\uC2DC",
+      onlineUrl: "https://www.samsungsvc.co.kr",
+      visitUrl: "https://www.samsungsvc.co.kr/reserve/reserveEngineer",
+      centerFindUrl: "https://www.samsung.com/sec/digitalplaza/centerMain/?centerYn=Y",
+      centerQuery: "\uC0BC\uC131\uC804\uC790\uC11C\uBE44\uC2A4",
+      verified: true,
+      source: "https://www.samsung.com/sec/support/product-repair/"
+    },
+    {
+      id: "lg",
+      name: "LG",
+      center: "LG\uC804\uC790 \uC11C\uBE44\uC2A4",
+      aliases: ["lg", "\uC5D8\uC9C0", "\uC624\uBE0C\uC81C", "objet", "\uD4E8\uB9AC\uCF00\uC5B4", "\uD2B8\uB86C", "\uB514\uC624\uC2A4", "\uCF54\uB4DC\uC81C\uB85C", "\uADF8\uB7A8"],
+      tel: "1544-7777",
+      telNote: "\uD3C9\uC77C 9~18\uC2DC (\uAE34\uAE09 \uACE0\uC7A5 24\uC2DC\uAC04)",
+      onlineUrl: "https://www.lge.co.kr/support",
+      visitUrl: "https://www.lge.co.kr/support/service-engineer-reservation",
+      centerFindUrl: "https://www.lge.co.kr/support/visit-center-reservation",
+      centerQuery: "LG\uC804\uC790 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://www.lge.co.kr/support"
+    },
+    {
+      id: "cuckoo",
+      name: "\uCFE0\uCFE0",
+      center: "\uCFE0\uCFE0 \uACE0\uAC1D\uC13C\uD130",
+      aliases: ["\uCFE0\uCFE0", "cuckoo"],
+      tel: "1588-8899",
+      telNote: "\uAD6C\uB9E4 \uC81C\uD488 (\uB80C\uD0C8 \uC81C\uD488\uC740 1577-0010)",
+      onlineUrl: "https://www.cuckoo.co.kr",
+      visitUrl: "https://www.cuckoo.co.kr/mycuckoo/bizTripAsWrite",
+      centerFindUrl: "https://www.cuckoo.co.kr/customer/customerServiceCenterFind",
+      centerQuery: "\uCFE0\uCFE0 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://www.cuckoo.co.kr"
+    },
+    {
+      id: "dyson",
+      name: "\uB2E4\uC774\uC2A8",
+      center: "\uB2E4\uC774\uC2A8 \uACE0\uAC1D\uC9C0\uC6D0",
+      aliases: ["\uB2E4\uC774\uC2A8", "dyson", "\uC5D0\uC5B4\uB7A9", "airwrap", "\uC288\uD37C\uC18C\uB2C9", "supersonic"],
+      tel: "1588-4253",
+      telNote: "\uD3C9\uC77C 9~18\uC2DC (\uC218\uC2E0\uC790 \uBD80\uB2F4 080-300-4253)",
+      onlineUrl: "https://support.kr.dyson.com/supporthome.aspx",
+      centerQuery: "\uB2E4\uC774\uC2A8 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://www.dyson.co.kr"
+    },
+    {
+      id: "cuchen",
+      name: "\uCFE0\uCCB8",
+      center: "\uCFE0\uCCB8 \uACE0\uAC1D\uC9C0\uC6D0",
+      aliases: ["\uCFE0\uCCB8", "cuchen"],
+      tel: "1577-2797",
+      onlineUrl: "https://www.cuchen.com",
+      visitUrl: "https://www.cuchenmall.co.kr/shop/apply.php",
+      centerQuery: "\uCFE0\uCCB8 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://www.cuchen.com"
+    },
+    {
+      id: "skmagic",
+      name: "SK\uB9E4\uC9C1",
+      center: "SK\uB9E4\uC9C1 \uACE0\uAC1D\uC13C\uD130",
+      aliases: ["sk\uB9E4\uC9C1", "skmagic", "sk magic", "\uC5D0\uC2A4\uCF00\uC774\uB9E4\uC9C1"],
+      tel: "1600-6446",
+      onlineUrl: "https://www.skmagic.com",
+      visitUrl: "https://www.skintellixservice.com",
+      centerQuery: "SK\uB9E4\uC9C1 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://www.skmagic.com"
+    },
+    {
+      id: "xiaomi",
+      name: "\uC0E4\uC624\uBBF8",
+      center: "\uC0E4\uC624\uBBF8 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      aliases: ["\uC0E4\uC624\uBBF8", "xiaomi", "\uBBF8\uC9C0\uC544", "mijia", "redmi", "\uB808\uB4DC\uBBF8"],
+      tel: "070-8015-1154",
+      telNote: "\uD3C9\uC77C 9~18\uC2DC",
+      onlineUrl: "https://www.mi.com/kr/support/",
+      centerFindUrl: "https://www.mi.com/kr/support/service-centre/",
+      centerQuery: "\uC0E4\uC624\uBBF8 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://www.mi.com/kr/support/service-centre/"
+    },
+    {
+      id: "apple",
+      name: "\uC560\uD50C",
+      center: "Apple \uC9C0\uC6D0",
+      aliases: ["\uC560\uD50C", "apple", "\uC544\uC774\uD3F0", "iphone", "\uC5D0\uC5B4\uD31F", "airpods", "\uC544\uC774\uD328\uB4DC", "ipad", "\uB9E5\uBD81", "macbook"],
+      tel: "080-333-4000",
+      onlineUrl: "https://support.apple.com/ko-kr/repair",
+      centerFindUrl: "https://getsupport.apple.com",
+      centerQuery: "\uC560\uD50C \uACF5\uC778 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: true,
+      source: "https://support.apple.com/ko-kr/106932"
+    },
+    {
+      id: "coway",
+      name: "\uCF54\uC6E8\uC774",
+      center: "\uCF54\uC6E8\uC774 \uACE0\uAC1D\uC13C\uD130",
+      aliases: ["\uCF54\uC6E8\uC774", "coway"],
+      onlineUrl: "https://www.coway.com",
+      centerQuery: "\uCF54\uC6E8\uC774 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: false,
+      source: "\uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uCC3E\uC9C0 \uBABB\uD568"
+    },
+    {
+      id: "winia",
+      name: "\uC704\uB2C8\uC544",
+      center: "\uC704\uB2C8\uC544 \uACE0\uAC1D\uC13C\uD130",
+      aliases: ["\uC704\uB2C8\uC544", "winia", "\uB524\uCC44"],
+      onlineUrl: "https://www.winia.com",
+      centerQuery: "\uC704\uB2C8\uC544 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: false,
+      source: "\uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD568"
+    },
+    {
+      id: "philips",
+      name: "\uD544\uB9BD\uC2A4",
+      center: "\uD544\uB9BD\uC2A4 \uACE0\uAC1D\uC9C0\uC6D0",
+      aliases: ["\uD544\uB9BD\uC2A4", "philips"],
+      onlineUrl: "https://www.philips.co.kr/c-s/support/contact",
+      centerQuery: "\uD544\uB9BD\uC2A4 \uC11C\uBE44\uC2A4\uC13C\uD130",
+      verified: false,
+      source: "\uBB38\uC758 \uD398\uC774\uC9C0\uC5D0 \uC804\uD654\uBC88\uD638 \uC5C6\uC74C"
+    }
+  ];
+  var MAKER_BY_ID = new Map(MAKERS.map((m) => [m.id, m]));
+  var makerById = (id) => id === "other" ? void 0 : MAKER_BY_ID.get(id);
+  var BRANDS = [
+    ...["samsung", "lg", "cuckoo", "dyson", "cuchen", "skmagic"].map((id) => ({ id, name: MAKER_BY_ID.get(id).name })),
+    { id: "other", name: "\uB2E4\uB978 \uD68C\uC0AC\xB7\uBAA8\uB984" }
+  ];
+  function matchBrand(text) {
+    const t = (text ?? "").toLowerCase();
+    if (!t.trim()) return "other";
+    for (const m of MAKERS) if (m.aliases.some((a) => t.includes(a))) return m.id;
+    return "other";
+  }
+  function resolveBrand(chip, productName, photoText) {
+    if (chip !== "other") return { brand: chip, from: "chip" };
+    const n = matchBrand(productName);
+    if (n !== "other") return { brand: n, from: "name" };
+    const g = matchBrand(photoText);
+    if (g !== "other") return { brand: g, from: "photo" };
+    return { brand: "other", from: "none" };
+  }
+  var CONSUMER_CENTER = { label: "1372 \uC18C\uBE44\uC790\uC0C1\uB2F4\uC13C\uD130 (\uC0C1\uB2F4\xB7\uD53C\uD574\uAD6C\uC81C)", url: "https://www.ccn.go.kr", tel: "1372" };
+  function makerLinks(brand) {
+    const m = makerById(brand);
+    if (!m) return [];
+    const check = m.verified ? "" : " (\uBC88\uD638 \uD655\uC778 \uD544\uC694)";
+    const out = [{ label: `${m.center} \uC628\uB77C\uC778 \uC811\uC218\xB7\uC548\uB0B4${check}`, url: m.onlineUrl, tel: m.tel }];
+    if (m.visitUrl) out.push({ label: `${m.center} \uCD9C\uC7A5 \uC218\uB9AC \uC811\uC218`, url: m.visitUrl });
+    if (m.centerFindUrl) out.push({ label: `${m.center} \uC13C\uD130 \uCC3E\uAE30\xB7\uBC29\uBB38 \uC608\uC57D`, url: m.centerFindUrl });
+    return out;
+  }
+  function centerMapLink(brand) {
+    const q = makerById(brand)?.centerQuery ?? "\uAC00\uC804 \uC218\uB9AC";
+    return { label: `\uCE74\uCE74\uC624\uB9F5\uC5D0\uC11C "${q}" \uCC3E\uAE30`, url: `https://map.kakao.com/?q=${encodeURIComponent(`\uB0B4 \uC8FC\uBCC0 ${q}`)}` };
+  }
+  var E_WASTE_PICKUP = { label: "\uD3D0\uAC00\uC804 \uBB34\uC0C1 \uBC29\uBB38\uC218\uAC70 \uC608\uC57D (\uD3C9\uC77C 8~18\uC2DC)", url: "https://www.15990903.or.kr", tel: "1599-0903" };
+  var E_WASTE_SOURCE = { label: "\uCD9C\uCC98: \uAC15\uB3D9\uAD6C\uCCAD \uD3D0\uAC00\uC804 \uBB34\uC0C1 \uBC29\uBB38\uC218\uAC70 \uC548\uB0B4", url: "https://gangdong.go.kr/web/newportal/contents/gdp_005_004_010_004_002" };
+  var LARGE_APPLIANCES = /* @__PURE__ */ new Set(["tv", "fridge", "aircon", "washer"]);
+  var isLargeAppliance = (itemId) => LARGE_APPLIANCES.has(itemId);
+  var eunNeun = (word) => {
+    const c = word.charCodeAt(word.length - 1);
+    return c >= 44032 && c <= 55203 && (c - 44032) % 28 !== 0 ? "\uC740" : "\uB294";
+  };
+  function eWasteAnswer(itemId, itemName) {
+    if (isLargeAppliance(itemId)) {
+      return { text: `${itemName}${eunNeun(itemName)} \uBB34\uB8CC\uB85C \uC9D1\uC5D0 \uC640\uC11C \uAC00\uC838\uAC00\uC694.`, action: E_WASTE_PICKUP };
+    }
+    return {
+      text: `${itemName} 1\uAC1C\uB294 \uAC00\uAE4C\uC6B4 \uC8FC\uBBFC\uC13C\uD130 \uD3D0\uAC00\uC804 \uC218\uAC70\uD568\uC5D0 \uB123\uC73C\uC138\uC694.`,
+      action: { label: "\uAC00\uAE4C\uC6B4 \uC8FC\uBBFC\uC13C\uD130 \uCC3E\uAE30", url: `https://map.kakao.com/?q=${encodeURIComponent("\uB0B4 \uC8FC\uBCC0 \uC8FC\uBBFC\uC13C\uD130")}` }
+    };
+  }
+  function eWasteRules(itemId) {
+    return [
+      ...isLargeAppliance(itemId) ? ["\uB192\uC774 1m \uC774\uC0C1 \uD070 \uAC00\uC804(TV\xB7\uB0C9\uC7A5\uACE0\xB7\uC5D0\uC5B4\uCEE8\xB7\uC138\uD0C1\uAE30)\uC740 1\uAC1C\uB9CC \uC788\uC5B4\uB3C4 \uBB34\uB8CC\uB85C \uAC00\uC838\uAC00\uC694."] : ["\uC791\uC740 \uAC00\uC804\uC744 5\uAC1C \uC774\uC0C1 \uBAA8\uC73C\uBA74 \uC9D1\uC73C\uB85C \uC640\uC11C \uBB34\uB8CC\uB85C \uAC00\uC838\uAC00\uC694. \uC2E0\uCCAD: 1599-0903 (\uD3C9\uC77C 8~18\uC2DC)"],
+      "\uBD80\uD488\uC744 \uB72F\uC5C8\uAC70\uB098 \uBD80\uC11C\uC9C4 \uC81C\uD488\uC740 \uC548 \uAC00\uC838\uAC00\uC694. \uAD6C\uCCAD\uC5D0 \uB300\uD615\uD3D0\uAE30\uBB3C\uB85C \uC2E0\uACE0(\uC720\uB8CC)\uD574 \uC8FC\uC138\uC694.",
+      "\uAC00\uAD6C\uB294 \uC548 \uAC00\uC838\uAC00\uC694. \uAD6C\uCCAD\uC5D0 \uB300\uD615\uD3D0\uAE30\uBB3C\uB85C \uC2E0\uACE0\uD574 \uC8FC\uC138\uC694.",
+      "\uB3D9\uB124\uB9C8\uB2E4 \uC870\uAE08 \uB2E4\uB97C \uC218 \uC788\uC5B4\uC694. \uAD6C\uCCAD\uC5D0 \uBB3C\uC5B4\uBCF4\uC138\uC694."
+    ];
+  }
+  var CLOTHING_DONATION = [
+    { label: "\uC544\uB984\uB2E4\uC6B4\uAC00\uAC8C \uBB3C\uD488 \uAE30\uC99D (\uBC29\uBB38\uC218\uAC70 \uAC00\uB2A5)", url: "https://www.beautifulstore.org" },
+    { label: "\uAD7F\uC70C\uC2A4\uD1A0\uC5B4 \uBB3C\uD488 \uAE30\uC99D", url: "https://www.goodwillstore.org" },
+    { label: "\uC637\uCE94 \uD5CC\uC637 \uAE30\uBD80 (\uD0DD\uBC30\xB7\uBC29\uBB38\uC218\uAC70)", url: "https://www.otcan.org" }
+  ];
+  var SHOP_QUERY = {
+    earbuds: "\uC774\uC5B4\uD3F0 \uC218\uB9AC",
+    kettle: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
+    microwave: "\uC804\uC790\uB808\uC778\uC9C0 \uC218\uB9AC",
+    hairdryer: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
+    vacuum: "\uCCAD\uC18C\uAE30 \uC218\uB9AC",
+    smartphone: "\uD734\uB300\uD3F0 \uC218\uB9AC",
+    rice_cooker: "\uBC25\uC1A5 \uC218\uB9AC",
+    fan: "\uC120\uD48D\uAE30 \uC218\uB9AC",
+    airfryer: "\uC18C\uD615\uAC00\uC804 \uC218\uB9AC",
+    heating_pad: "\uC804\uAE30\uC7A5\uD310 \uC218\uB9AC",
+    humidifier: "\uAC00\uC2B5\uAE30 \uC218\uB9AC",
+    other_appliance: "\uAC00\uC804 \uC218\uB9AC",
+    padding: "\uC637 \uC218\uC120",
+    jeans: "\uC637 \uC218\uC120",
+    shirt: "\uC637 \uC218\uC120",
+    sneakers: "\uAD6C\uB450 \uC218\uC120",
+    dress_shoes: "\uAD6C\uB450 \uC218\uC120",
+    bag: "\uAC00\uBC29 \uC218\uC120"
+  };
+  function mapLinks(itemId) {
+    const q = encodeURIComponent(`\uB0B4 \uC8FC\uBCC0 ${SHOP_QUERY[itemId] ?? "\uC218\uB9AC\uC810"}`);
+    return [
+      { label: `\uCE74\uCE74\uC624\uB9F5\uC5D0\uC11C "${SHOP_QUERY[itemId] ?? "\uC218\uB9AC\uC810"}" \uCC3E\uAE30`, url: `https://map.kakao.com/?q=${q}` },
+      { label: `\uB124\uC774\uBC84 \uC9C0\uB3C4\uC5D0\uC11C "${SHOP_QUERY[itemId] ?? "\uC218\uB9AC\uC810"}" \uCC3E\uAE30`, url: `https://map.naver.com/p/search/${q}` }
+    ];
+  }
+  function shoppingLinks(query) {
+    const q = encodeURIComponent(query);
+    return [
+      { label: "\uB124\uC774\uBC84\uC1FC\uD551", url: `https://search.shopping.naver.com/search/all?query=${q}` },
+      { label: "\uCFE0\uD321", url: `https://www.coupang.com/np/search?q=${q}` }
+    ];
+  }
+  function fallbackRoute(category, diy, hasSafety) {
+    if (diy === "easy" && !hasSafety) return "diy";
+    if (category === "clothing") return "local_shop";
+    return "service_center";
+  }
+  function replaceLinks(category) {
+    if (category === "appliance") return [E_WASTE_PICKUP];
+    const q = encodeURIComponent("\uB0B4 \uC8FC\uBCC0 \uC758\uB958\uC218\uAC70\uD568");
+    return [
+      ...CLOTHING_DONATION,
+      { label: `\uCE74\uCE74\uC624\uB9F5\uC5D0\uC11C "\uC758\uB958\uC218\uAC70\uD568" \uCC3E\uAE30`, url: `https://map.kakao.com/?q=${q}` },
+      { label: `\uB124\uC774\uBC84 \uC9C0\uB3C4\uC5D0\uC11C "\uC758\uB958\uC218\uAC70\uD568" \uCC3E\uAE30`, url: `https://map.naver.com/p/search/${q}` }
+    ];
+  }
+  var REPLACE_NOTE = {
+    appliance: "\uC4F0\uB358 \uAC00\uC804\uC740 \uBB34\uB8CC\uB85C \uBC84\uB9B4 \uC218 \uC788\uC5B4\uC694. \uC544\uB798 \uADDC\uCE59\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.",
+    clothing: "\uBC84\uB9AC\uC9C0 \uB9D0\uACE0 \uAE30\uBD80\uD574 \uC8FC\uC138\uC694. \uAE68\uB057\uD558\uBA74 \uB2E4\uC2DC \uC785\uC744 \uBD84\uAED8 \uAC00\uACE0, \uAE30\uBD80\uAE08 \uC601\uC218\uC99D\uB3C4 \uBC1B\uC744 \uC218 \uC788\uC5B4\uC694. \uB9CE\uC774 \uB0A1\uC558\uC73C\uBA74 \uC758\uB958\uC218\uAC70\uD568\uC5D0 \uB123\uC5B4 \uC8FC\uC138\uC694."
+  };
+  function repairLinks(route, brand, itemId, category) {
+    if (route === "service_center" && category === "appliance") {
+      if (makerById(brand)) return [...makerLinks(brand), ...mapLinks(itemId)];
+    }
+    return mapLinks(itemId);
+  }
+
+  // ../app/src/lib/verdict.ts
+  var RULE_VERSION = "v1";
+  var VERDICT_TEXT = {
+    diy: { title: "\uC9C1\uC811 \uACE0\uCCD0 \uBCF4\uC138\uC694", sub: "\uAC04\uB2E8\uD55C \uC190\uC9C8\uB85C \uD574\uACB0\uB420 \uAC00\uB2A5\uC131\uC774 \uB192\uC544\uC694." },
+    repair: { title: "\uACE0\uCE58\uB294 \uAC8C \uC774\uB4DD\uC774\uC5D0\uC694", sub: "\uC218\uB9AC\uBE44\uAC00 \uC0C8 \uC81C\uD488 \uAC00\uACA9\uBCF4\uB2E4 \uD6E8\uC52C \uC801\uC5B4\uC694." },
+    replace: { title: "\uBC14\uAFB8\uB294 \uAC78 \uCD94\uCC9C\uD574\uC694", sub: "\uC0C8 \uC81C\uD488 \uAC12\uC5D0 \uBE44\uD574 \uC218\uB9AC\uBE44 \uBD80\uB2F4\uC774 \uCEE4\uC694." },
+    consider: { title: "\uACE0\uBBFC\uD574 \uBCFC \uB9CC\uD574\uC694", sub: "\uC218\uB9AC\uC640 \uAD50\uCCB4 \uBE44\uC6A9\uC774 \uBE44\uC2B7\uD574\uC694. \uC544\uB798 \uBE44\uAD50\uB97C \uD655\uC778\uD558\uC138\uC694." }
+  };
+  function decide(v) {
+    const newMid = (v.newPriceMin + v.newPriceMax) / 2;
+    if (v.diy === "easy" && v.repairMax <= newMid * 0.2) return "diy";
+    if (v.repairMax >= newMid * 0.6) return "replace";
+    if (v.age === "gt5" && v.repairMax >= newMid * 0.3) return "replace";
+    if (v.repairMax <= newMid * 0.4) return "repair";
+    return "consider";
+  }
+
+  // ../app/src/lib/media.ts
+  var MAX_SIDE = 1024;
+  function canvasFrom(w, h) {
+    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    return c;
+  }
+  var b64 = (dataUrl) => dataUrl.split(",")[1];
+  async function preparePhoto(file) {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = fail;
+      i.src = url;
+    });
+    const c = canvasFrom(img.width, img.height);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return { images: [{ data: b64(c.toDataURL("image/jpeg", 0.85)), type: "image/jpeg", label: "\uC0AC\uC9C4" }], previewUrl: url, kind: "photo" };
+  }
+  function seek(v, t) {
+    return new Promise((ok) => {
+      v.onseeked = () => ok();
+      v.currentTime = t;
+    });
+  }
+  async function prepareVideo(file) {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.src = url;
+    await new Promise((ok, fail) => {
+      v.onloadeddata = () => ok();
+      v.onerror = () => fail(new Error("\uB3D9\uC601\uC0C1\uC744 \uC5F4 \uC218 \uC5C6\uC5B4\uC694."));
+    });
+    const dur = Math.min(v.duration || 0, 30);
+    const images = [];
+    for (const [i, r] of [0.1, 0.35, 0.6, 0.85].entries()) {
+      await seek(v, dur * r);
+      const c = canvasFrom(v.videoWidth, v.videoHeight);
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      images.push({ data: b64(c.toDataURL("image/jpeg", 0.8)), type: "image/jpeg", label: `\uB3D9\uC601\uC0C1 \uC7A5\uBA74 ${i + 1} (${(dur * r).toFixed(1)}\uCD08)` });
+    }
+    let audioSummary;
+    try {
+      const a = await analyzeAudio(await file.arrayBuffer());
+      if (a) {
+        images.push({ data: a.spectrogram, type: "image/png", label: "\uC18C\uB9AC \uC2A4\uD399\uD2B8\uB85C\uADF8\uB7A8 (\uAC00\uB85C: \uC2DC\uAC04, \uC138\uB85C: \uC18C\uB9AC \uB192\uC774 0~8kHz, \uBC1D\uC744\uC218\uB85D \uD070 \uC18C\uB9AC)" });
+        audioSummary = a.summary;
+      }
+    } catch {
+      audioSummary = void 0;
+    }
+    return { images, audioSummary, previewUrl: url, kind: "video" };
+  }
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len;
+      for (let i = 0; i < n; i += len) {
+        for (let k = 0; k < len / 2; k++) {
+          const wr = Math.cos(ang * k), wi = Math.sin(ang * k);
+          const ar = re[i + k + len / 2], ai = im[i + k + len / 2];
+          const xr = ar * wr - ai * wi, xi = ar * wi + ai * wr;
+          re[i + k + len / 2] = re[i + k] - xr;
+          im[i + k + len / 2] = im[i + k] - xi;
+          re[i + k] += xr;
+          im[i + k] += xi;
+        }
+      }
+    }
+  }
+  async function analyzeAudio(buf) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    let audio;
+    try {
+      audio = await ctx.decodeAudioData(buf);
+    } finally {
+      ctx.close();
+    }
+    if (!audio || audio.length === 0) return null;
+    const sr = audio.sampleRate;
+    const len = Math.min(audio.length, sr * 30);
+    const ch = audio.getChannelData(0).subarray(0, len);
+    const N = 1024;
+    const cols = 400;
+    const hop = Math.max(N, Math.floor((len - N) / cols));
+    const maxBin = Math.min(N / 2, Math.floor(8e3 / sr * N));
+    const mags = [];
+    const rmsList = [];
+    const binSum = new Float32Array(maxBin);
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let start = 0; start + N <= len; start += hop) {
+      let rms = 0;
+      for (let i = 0; i < N; i++) {
+        const s = ch[start + i];
+        rms += s * s;
+        re[i] = s * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+        im[i] = 0;
+      }
+      rmsList.push(Math.sqrt(rms / N));
+      fft(re, im);
+      const m = new Float32Array(maxBin);
+      for (let b = 0; b < maxBin; b++) {
+        m[b] = 20 * Math.log10(Math.hypot(re[b], im[b]) + 1e-9);
+        binSum[b] += Math.hypot(re[b], im[b]);
+      }
+      mags.push(m);
+    }
+    if (!mags.length) return null;
+    const H = 256;
+    const c = document.createElement("canvas");
+    c.width = mags.length;
+    c.height = H;
+    const g = c.getContext("2d");
+    const img = g.createImageData(c.width, H);
+    let lo = Infinity, hi = -Infinity;
+    for (const m of mags) for (const v of m) {
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    lo = Math.max(lo, hi - 80);
+    mags.forEach((m, x) => {
+      for (let y = 0; y < H; y++) {
+        const b = Math.floor((H - 1 - y) / H * maxBin);
+        const t = Math.max(0, Math.min(1, (m[b] - lo) / (hi - lo)));
+        const v = Math.round(t * 255);
+        const p = (y * c.width + x) * 4;
+        img.data[p] = v;
+        img.data[p + 1] = v;
+        img.data[p + 2] = v;
+        img.data[p + 3] = 255;
+      }
+    });
+    g.putImageData(img, 0, 0);
+    const db = (r) => 20 * Math.log10(r + 1e-9);
+    const avg = rmsList.reduce((a, b) => a + b, 0) / rmsList.length;
+    const peak = Math.max(...rmsList);
+    let domBin = 1;
+    for (let b = 2; b < maxBin; b++) if (binSum[b] > binSum[domBin]) domBin = b;
+    const domHz = Math.round(domBin * sr / N);
+    const frameSec = hop / sr;
+    const env = rmsList.map((r) => r - avg);
+    const varSum = env.reduce((a, b) => a + b * b, 0) || 1;
+    const corr = [];
+    for (let lag = Math.max(1, Math.round(0.15 / frameSec)); lag <= Math.round(2 / frameSec) && lag < env.length / 2; lag++) {
+      let s = 0;
+      for (let i = 0; i + lag < env.length; i++) s += env[i] * env[i + lag];
+      corr.push([lag, s / varSum]);
+    }
+    const best = corr.reduce((m, [, r]) => Math.max(m, r), 0);
+    const bestLag = corr.find(([, r], i) => r >= best * 0.85 && r >= (corr[i - 1]?.[1] ?? -1) && r >= (corr[i + 1]?.[1] ?? -1))?.[0] ?? 0;
+    const repeating = best > 0.4 ? `\uC57D ${(bestLag * frameSec).toFixed(2)}\uCD08 \uAC04\uACA9\uC73C\uB85C \uBC18\uBCF5\uB418\uB294 \uC18C\uB9AC\uAC00 \uC788\uC74C (\uADDC\uCE59\uC131 ${best.toFixed(2)})` : "\uB69C\uB837\uD558\uAC8C \uBC18\uBCF5\uB418\uB294 \uC18C\uB9AC\uB294 \uC5C6\uC74C";
+    const silent = db(peak) < -50;
+    const summary = silent ? "\uC18C\uB9AC\uAC00 \uAC70\uC758 \uB179\uC74C\uB418\uC9C0 \uC54A\uC558\uC74C" : `\uAE38\uC774 ${(len / sr).toFixed(1)}\uCD08, \uD3C9\uADE0 \uD06C\uAE30 ${db(avg).toFixed(0)} dBFS, \uAC00\uC7A5 \uD070 \uC21C\uAC04 ${db(peak).toFixed(0)} dBFS, \uAC00\uC7A5 \uB450\uB4DC\uB7EC\uC9C4 \uC18C\uB9AC \uB192\uC774 \uC57D ${domHz} Hz, ${repeating}`;
+    return { spectrogram: b64(c.toDataURL("image/png")), summary };
+  }
+
+  // ../app/src/lib/demo.ts
+  function askRoute(category) {
+    return category === "clothing" ? "local_shop" : "service_center";
+  }
+  function demoDiagnose(faults, symptom, audioSummary) {
+    const text = symptom.replace(/\s/g, "");
+    const top = faults.map((f) => {
+      const matched = f.symptoms.filter((s) => s.split(" ").some((w) => w.length >= 2 && text.includes(w.replace(/\s/g, ""))));
+      return { f, hits: matched.length, matched: matched[0] ?? f.symptoms[0] };
+    }).filter((s) => s.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);
+    const item = anyItemById(faults[0].itemId);
+    if (top.length === 0) {
+      return { candidates: [], unsure: true, route: askRoute(item.category), observation: "", productGuess: null, priceGuess: null, label: null, mode: "demo" };
+    }
+    const first = top[0].f;
+    return {
+      candidates: top.map((s, i) => ({
+        faultId: s.f.id,
+        likelihood: i === 0 ? "high" : "medium",
+        reason: `\uC785\uB825\uD55C \uC99D\uC0C1\uC774 \u2018${s.matched}\u2019 \uC99D\uC0C1\uACFC \uBE44\uC2B7\uD574\uC694.`
+      })),
+      unsure: false,
+      route: fallbackRoute(item.category, first.diy, !!first.safety),
+      observation: audioSummary ? `\uB3D9\uC601\uC0C1 \uC18C\uB9AC \uBD84\uC11D: ${audioSummary}` : "",
+      productGuess: null,
+      priceGuess: null,
+      label: null,
+      mode: "demo"
+    };
+  }
+
+  // src/demo.ts
+  function demoDiagnose2(itemId, symptom, audioSummary) {
+    return demoDiagnose(anyFaultsForItem(itemId), symptom, audioSummary);
+  }
+
+  // ../app/src/lib/price.ts
+  function parsePrice(raw) {
+    const s = raw.replace(/[\s,원]/g, "");
+    if (!s) return null;
+    const m = s.match(/^(?:(\d+(?:\.\d+)?)만)?(?:(\d+)천)?(\d+)?$/);
+    if (!m || !m[1] && !m[2] && !m[3]) return null;
+    const won = Math.round((m[1] ? parseFloat(m[1]) * 1e4 : 0) + (m[2] ? parseInt(m[2]) * 1e3 : 0) + (m[3] ? parseInt(m[3]) : 0));
+    return won >= 1e3 && won <= 1e8 ? won : null;
+  }
+  function pickPrice(table, userPrice, aiGuess) {
+    if (userPrice) return { min: userPrice, max: userPrice, source: "user" };
+    if (aiGuess && aiGuess.min > 0 && aiGuess.min <= aiGuess.max && aiGuess.min >= table.newPriceMin / 3 && aiGuess.max <= table.newPriceMax * 3) {
+      return { min: aiGuess.min, max: aiGuess.max, source: "ai" };
+    }
+    return { min: table.newPriceMin, max: table.newPriceMax, source: "table" };
+  }
+  var PRICE_SOURCE_TEXT = {
+    user: "\uC9C1\uC811 \uC801\uC5B4 \uC8FC\uC2E0 \uAC00\uACA9",
+    ai: "\uC81C\uD488 \uC774\uB984\uC73C\uB85C AI\uAC00 \uCD94\uC815\uD55C \uAC00\uACA9",
+    table: "\uAC19\uC740 \uC885\uB958 \uC81C\uD488 \uD3C9\uADE0 (\uC608\uC2DC\uAC12)"
+  };
+
+  // ../app/src/data/repair-shops.ts
+  var PARTNER_SHOPS = [];
+  function partnerLinks(category, itemId, shops = PARTNER_SHOPS) {
+    return shops.filter((s) => s.categories.includes(category) && (!s.itemIds?.length || s.itemIds.includes(itemId))).map((s) => ({ label: `[\uC81C\uD734] ${s.name} (${s.area})`, url: s.url ?? `tel:${s.tel}`, tel: s.tel }));
+  }
+  var HOME_VISIT = [
+    { label: "\uC228\uACE0\uC5D0\uC11C \uCD9C\uC7A5 \uC218\uB9AC \uAE30\uC0AC \uCC3E\uAE30", url: "https://soomgo.com" },
+    { label: "\uB2F9\uADFC '\uB3D9\uB124\uC5C5\uCCB4'\uC5D0\uC11C \uC218\uB9AC \uC5C5\uCCB4 \uCC3E\uAE30", url: "https://www.daangn.com" }
+  ];
+  var HEAVY_ITEMS = /* @__PURE__ */ new Set(["microwave", "vacuum"]);
+
+  // ../app/src/lib/contacts.ts
+  var PURCHASES = [
+    { id: "store", label: "\uB9C8\uD2B8\xB7\uC804\uC790\uC81C\uD488 \uB9E4\uC7A5" },
+    { id: "online", label: "\uC778\uD130\uB137 \uC1FC\uD551\uBAB0" },
+    { id: "overseas", label: "\uD574\uC678 \uC9C1\uAD6C" },
+    { id: "gift", label: "\uC120\uBB3C \uBC1B\uC74C" },
+    { id: "unknown", label: "\uBAA8\uB984" }
+  ];
+  var PURCHASE_NOTE = {
+    store: "\uC0B0 \uB9E4\uC7A5 \uACE0\uAC1D\uC13C\uD130\uC5D0 A/S \uC811\uC218\uB97C \uBD80\uD0C1\uD574 \uBCF4\uC138\uC694. \uC601\uC218\uC99D\uC774\uB098 \uCE74\uB4DC \uBA85\uC138\uC11C\uC5D0 \uB9E4\uC7A5 \uBC88\uD638\uAC00 \uC788\uC5B4\uC694.",
+    online: "\uC1FC\uD551\uBAB0 \uC571\uC758 \uC8FC\uBB38 \uB0B4\uC5ED\uC5D0\uC11C '\uD310\uB9E4\uC790 \uBB38\uC758'\uB098 '\uACE0\uAC1D\uC13C\uD130'\uB85C A/S\uB97C \uBB3C\uC5B4\uBCF4\uC138\uC694. \uD310\uB9E4\uC790\uAC00 \uC81C\uC870\uC0AC \uC5F0\uB77D\uCC98\uB97C \uC54C\uB824 \uC918\uC694.",
+    overseas: "\uD574\uC678 \uC9C1\uAD6C \uC81C\uD488\uC740 \uAD6D\uB0B4 \uC11C\uBE44\uC2A4\uC13C\uD130\uC5D0\uC11C \uC548 \uBC1B\uC544 \uC904 \uB54C\uAC00 \uB9CE\uC544\uC694. \uC0B0 \uC0AC\uC774\uD2B8\uC5D0 \uBA3C\uC800 \uBB3C\uC5B4\uBCF4\uACE0, \uC548 \uB418\uBA74 \uADFC\uCC98 \uC218\uB9AC\uC810\uC5D0 \uB9E1\uAE30\uC138\uC694.",
+    gift: "\uC120\uBB3C\uD574 \uC900 \uBD84\uAED8 \uC5B4\uB514\uC11C \uC0C0\uB294\uC9C0 \uC5EC\uCB64\uBCF4\uC138\uC694. \uC0B0 \uACF3\uC744 \uC54C\uBA74 \uADF8\uACF3 \uACE0\uAC1D\uC13C\uD130\uB85C A/S\uB97C \uBD80\uD0C1\uD560 \uC218 \uC788\uC5B4\uC694."
+  };
+  var SAFETY_KOREA = { label: "\uC81C\uD488\uC548\uC804\uC815\uBCF4\uC13C\uD130\uC5D0\uC11C KC \uC778\uC99D\uBC88\uD638\uB85C \uD68C\uC0AC \uCC3E\uAE30", url: "https://www.safetykorea.kr" };
+  function cleanTel(t) {
+    const s = (t ?? "").replace(/[\s.()]/g, "").replace(/–|—/g, "-");
+    if (/^1[5-9]\d{2}-?\d{4}$/.test(s) || /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(s) || /^080-?\d{3}-?\d{4}$/.test(s)) return s;
+    return null;
+  }
+  function cleanKc(t) {
+    const s = (t ?? "").trim();
+    return /^[A-Za-z0-9][A-Za-z0-9-]{4,29}$/.test(s) ? s : null;
+  }
+  function contactSteps(input) {
+    const steps = [];
+    const m = makerById(input.brand);
+    if (m) {
+      steps.push({
+        id: "maker",
+        title: `\u2460 ${m.center}`,
+        note: m.verified ? m.telNote : "\uC774 \uD68C\uC0AC \uC804\uD654\uBC88\uD638\uB294 \uC544\uC9C1 \uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.",
+        links: makerLinks(input.brand)
+      });
+    }
+    const tel = cleanTel(input.label?.tel);
+    const kc = cleanKc(input.label?.kcNumber);
+    const labelMaker = input.label?.maker?.trim();
+    if (!m) {
+      const links = [];
+      if (tel) links.push({ label: `${labelMaker || "\uB77C\uBCA8\uC5D0 \uC801\uD78C \uD68C\uC0AC"} (\uB77C\uBCA8\uC5D0\uC11C \uC77D\uC740 \uBC88\uD638)`, url: `tel:${tel}`, tel });
+      links.push(SAFETY_KOREA);
+      steps.push({
+        id: "label",
+        title: `${circled(steps.length + 1)} \uB77C\uBCA8\uC5D0 \uC801\uD78C \uC81C\uC870\uC6D0\xB7\uC218\uC785\uC6D0`,
+        note: tel || labelMaker ? `\uC0AC\uC9C4 \uC18D \uB77C\uBCA8\uC5D0\uC11C ${labelMaker ? `"${labelMaker}"` : "\uC5F0\uB77D\uCC98"}\uB97C \uC77D\uC5C8\uC5B4\uC694. \uC798\uBABB \uC77D\uC5C8\uC744 \uC218 \uC788\uC73C\uB2C8 \uC804\uD654 \uAC78\uAE30 \uC804\uC5D0 \uB77C\uBCA8\uACFC \uB9DE\uB294\uC9C0 \uBD10 \uC8FC\uC138\uC694.${kc ? ` KC \uC778\uC99D\uBC88\uD638 ${kc}\uB85C\uB3C4 \uD68C\uC0AC\uB97C \uCC3E\uC744 \uC218 \uC788\uC5B4\uC694.` : ""}` : kc ? `\uB77C\uBCA8\uC5D0\uC11C KC \uC778\uC99D\uBC88\uD638 ${kc}\uB97C \uC77D\uC5C8\uC5B4\uC694. \uC544\uB798 \uC0AC\uC774\uD2B8\uC5D0\uC11C \uC774 \uBC88\uD638\uB85C \uCC3E\uC73C\uBA74 \uB9CC\uB4E0 \uD68C\uC0AC\xB7\uC218\uC785\uD55C \uD68C\uC0AC\uAC00 \uB098\uC640\uC694.` : "\uC81C\uD488 \uB4A4\uB098 \uBC11\uBA74 \uB77C\uBCA8(\uBA85\uD310)\uC5D0 '\uC81C\uC870\uC6D0'\uC774\uB098 '\uC218\uC785\uC6D0'\uACFC \uC804\uD654\uBC88\uD638\uAC00 \uC788\uC5B4\uC694. \uB77C\uBCA8 \uC0AC\uC9C4\uC744 \uC62C\uB824 \uC8FC\uC2DC\uBA74 \uC77D\uC5B4 \uB4DC\uB824\uC694. \uAE00\uC528\uAC00 \uD750\uB9AC\uBA74 KC \uC778\uC99D\uBC88\uD638\uB85C \uD68C\uC0AC\uB97C \uCC3E\uC744 \uC218 \uC788\uC5B4\uC694.",
+        links
+      });
+    }
+    if (input.purchase && input.purchase !== "unknown") {
+      steps.push({ id: "purchase", title: `${circled(steps.length + 1)} \uC0B0 \uACF3\uC5D0 \uBB3C\uC5B4\uBCF4\uAE30`, note: PURCHASE_NOTE[input.purchase], links: [] });
+    }
+    steps.push({
+      id: "nearby",
+      title: `${circled(steps.length + 1)} \uADFC\uCC98 \uC218\uB9AC\uC810`,
+      note: `${m ? "\uC11C\uBE44\uC2A4\uC13C\uD130\uAC00 \uBA40\uAC70\uB098 \uBCF4\uC99D\uC774 \uB05D\uB0AC\uC73C\uBA74 \uB3D9\uB124 \uC218\uB9AC\uC810\uB3C4 \uAD1C\uCC2E\uC544\uC694." : "\uC81C\uC870\uC0AC\uB97C \uCC3E\uAE30 \uC5B4\uB824\uC6B0\uBA74 \uB3D9\uB124 \uAC00\uC804 \uC218\uB9AC\uC810\uC5D0 \uB9E1\uACA8 \uBCF4\uC138\uC694."} \uB4E4\uACE0 \uAC00\uAE30 \uC5B4\uB824\uC6B0\uBA74 \uC9D1\uC73C\uB85C \uC624\uB294 \uCD9C\uC7A5 \uAE30\uC0AC\uB97C \uBD80\uB974\uC138\uC694.`,
+      links: [
+        ...partnerLinks(input.category ?? "appliance", input.itemId, input.partners),
+        ...HEAVY_ITEMS.has(input.itemId) ? HOME_VISIT : [],
+        ...m ? [centerMapLink(input.brand)] : [],
+        ...mapLinks(input.itemId),
+        ...HEAVY_ITEMS.has(input.itemId) ? [] : HOME_VISIT
+      ]
+    });
+    steps.push({
+      id: "last",
+      title: "\uADF8\uB798\uB3C4 \uC548 \uB418\uBA74",
+      note: "\uC5C5\uCCB4\uAC00 \uC5F0\uB77D\uC744 \uC548 \uBC1B\uAC70\uB098 \uC218\uB9AC\uB97C \uAC70\uBD80\uD558\uBA74 1372 \uC18C\uBE44\uC790\uC0C1\uB2F4\uC13C\uD130\uC5D0\uC11C \uC0C1\uB2F4\uD558\uACE0 \uD53C\uD574\uAD6C\uC81C\uB97C \uC2E0\uCCAD\uD560 \uC218 \uC788\uC5B4\uC694.",
+      links: [CONSUMER_CENTER]
+    });
+    return steps;
+  }
+  var circled = (n) => "\u2460\u2461\u2462\u2463\u2464\u2465"[n - 1] ?? `${n}.`;
+
+  // ../app/src/lib/share.ts
+  function buildShareText(s) {
+    const lines = [`[\uACE0\uCE60\uC9C0\uB3C4] ${s.itemName}${s.symptom.trim() ? ` \u2014 ${s.symptom.trim()}` : ""}`, `\u2192 ${s.title}`];
+    if (s.repairRange && s.priceRange) lines.push(`\uC608\uC0C1 \uC218\uB9AC\uBE44 ${s.repairRange} / ${s.priceLabel ?? "\uC0C8 \uC81C\uD488 \uAC00\uACA9"} ${s.priceRange}`);
+    if (s.cause) lines.push(`\uC608\uC0C1 \uC6D0\uC778: ${s.cause}`);
+    if (s.note) lines.push(s.note);
+    if (s.contact) lines.push(`\uC5F0\uB77D\uD560 \uACF3: ${s.contact.name}${s.contact.tel ? ` ${s.contact.tel}` : ""}`);
+    lines.push("(AI \uCD94\uC815\uC774\uB77C \uCC38\uACE0\uC6A9\uC774\uC5D0\uC694)");
+    return lines.join("\n");
+  }
+  async function shareText(text) {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ text });
+        return "share";
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return "cancel";
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      return "copy";
+    } catch {
+      return "fail";
+    }
+  }
+
+  // ../app/src/lib/speech.ts
+  function buildSpeech(parts) {
+    return [parts.title, parts.detail, parts.action && `\uD574\uC57C \uD560 \uC77C. ${parts.action}`, parts.contact && `\uC5F0\uB77D\uCC98. ${parts.contact}`].filter(Boolean).map((t) => clean(t)).join(". ");
+  }
+  function clean(t) {
+    return t.replace(/\d{2,4}(?:-\d{3,4}){1,2}|\b1372\b/g, (m) => m.split("-").map((g) => g.split("").join(" ")).join(", ")).replace(/[()[\]"'·→~]/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function koreanVoice() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+    return window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith("ko")) ?? null;
+  }
+  function speak(text, onEnd) {
+    const voice = koreanVoice();
+    if (!voice) return false;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = "ko-KR";
+    u.rate = 0.85;
+    u.onend = onEnd;
+    u.onerror = onEnd;
+    window.speechSynthesis.speak(u);
+    return true;
+  }
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+  return __toCommonJS(entry_exports);
+})();
