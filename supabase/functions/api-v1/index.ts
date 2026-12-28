@@ -9,6 +9,9 @@ import { handleDiagnose } from "app/lib/v1/diagnose.ts";
 import { takeQuota } from "app/lib/v1/quota.ts";
 import { handleVerdict } from "app/lib/v1/verdict.ts";
 
+// 비밀 값이 들어갔는지 로그에서 확인하게 이름만 남김 (값은 남기지 않음)
+console.log("secrets", Object.keys(Deno.env.toObject()).filter((k) => /^[A-Z_ ]*(PARTNER|KAKAO|GEMINI|GO_KR)[A-Z_ ]*$/i.test(k)).join(","));
+
 const ROUTES: Record<string, { method: string; run: (req: Request) => Promise<ApiResult> }> = {
   diagnose: { method: "POST", run: async (req) => checkKey(req) ?? (await handleDiagnose(req, diagnose, takeQuota)) },
   verdict: { method: "POST", run: handleVerdict },
