@@ -10,6 +10,7 @@ const CORS = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Head
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...CORS, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 
 const DAY = 86_400_000, HOUR = 3_600_000, HOUR_MAX = 300;
+const CALL_MS = 25_000; // 냉장고 목록은 답이 8초 넘게 걸리기도 해요 (12-28 확인)
 const cache = new Map<string, { at: number; body: unknown }>();
 let calls = { from: 0, n: 0 };
 
@@ -32,8 +33,11 @@ Deno.serve(async (req) => {
   try {
     const body = await findModel(kind, model, async (op: string, name: string) => {
       calls.n++;
-      const r = await fetch(listUrl(op, key, name), { signal: AbortSignal.timeout(8000) });
+      const from = Date.now();
+      const r = await fetch(listUrl(op, key, name), { signal: AbortSignal.timeout(CALL_MS) });
       const t = await r.text();
+      // 원인 확인용: 걸린 시간과 답의 앞부분 (공개된 제품 정보뿐. 찾은 모델명과 키는 지움)
+      console.log(JSON.stringify({ at: "energy_call", op, ms: Date.now() - from, status: r.status, size: t.length, head: t.replaceAll(key, "[키]").replaceAll(name, "[모델]").replace(/\s+/g, " ").slice(0, 700) }));
       // 키가 틀리면 JSON이 아니라 글이나 XML로 답해요. 주소에는 키가 있으니 로그에 남기지 않아요
       try { return JSON.parse(t); } catch { throw new Error(`HTTP ${r.status} ${t.replace(/\s+/g, " ").slice(0, 160)}`); }
     });

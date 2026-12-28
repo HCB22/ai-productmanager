@@ -26,7 +26,7 @@ function compare(mine, next) {
 async function find(kind, model) {
   const C = window.FOT_CONFIG || {};
   if (!C.SUPABASE_URL || !C.SUPABASE_KEY) throw new Error("no_server");
-  const r = await fetch(`${C.SUPABASE_URL}/functions/v1/energy-info`, { method: "POST", headers: { apikey: C.SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ kind, model }), signal: AbortSignal.timeout(20000) });
+  const r = await fetch(`${C.SUPABASE_URL}/functions/v1/energy-info`, { method: "POST", headers: { apikey: C.SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ kind, model }), signal: AbortSignal.timeout(35000) });
   const b = await r.json().catch(() => null);
   if (!r.ok || !Array.isArray(b?.items)) throw new Error(b?.error || "server");
   return b;
