@@ -1,15 +1,10 @@
 // 전기 사용량 조회 규칙 (Deno 함수와 node 시험이 같이 씀). 한국에너지공단 "에너지소비효율 등급 제품 정보" API
 // https://www.data.go.kr/data/15100647/openapi.do (2026-12-28 항목 확인)
 export const BASE = "https://apis.data.go.kr/B553530/eep";
-// 값은 품목마다 재는 단위가 달라요: 냉장고는 한 달(kWh), 세탁기는 한 번 빨 때(Wh)
+// 세탁기(EEP_01·06_LIST)는 공단 사이트에 있는 모델도 0건으로 답해서(12-28 확인) 쓰지 않아요. 화면이 공단 파일(washers.json)에서 찾아요
 export const KINDS = {
   fridge: [{ op: "EEP_20_LIST", type: "냉장고", use: "MONTH_CONS_PWR", unit: "kWh_month", size: "CAPA", sizeUnit: "L" }],
   kimchi: [{ op: "EEP_13_LIST", type: "김치냉장고", use: "MONTH_CONS_PWR", unit: "kWh_month", size: "KIMCHI_AVAIL_CAPA", sizeUnit: "L" }],
-  // 12-28 확인: 세탁기 목록은 공단 사이트에 있는 모델도 0건으로 답해요(고장으로 보임). 그래서 화면은 아직 부르지 않고 공단 검색 화면으로 이어 줘요
-  washer: [
-    { op: "EEP_01_LIST", type: "일반 세탁기", use: "CONS_PWR", unit: "Wh_wash", size: "STANDARD_CAPA", sizeUnit: "kg" },
-    { op: "EEP_06_LIST", type: "드럼 세탁기", use: "CONS_PWR", unit: "Wh_wash", size: "STANDARD_CAPA", sizeUnit: "kg" },
-  ],
 };
 
 // 모델명만 받아요: 영문·숫자·기호만, 영문과 숫자가 모두 있어야 함 (전화번호·이름·주소가 밖으로 나가지 않게)

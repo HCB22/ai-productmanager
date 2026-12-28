@@ -198,9 +198,9 @@ function wxHtml(slot) {
 const wxSlot = (slot) => `<div data-wx="${slot}"${slot === "top" ? ` role="status"` : ""}>${wxHtml(slot)}</div>`;
 const wxKindOf = (item, top, danger) => (danger || S.past ? "" : W.hintKind({ category: item.category, itemId: item.id, faultId: top.id, symptom: S.symptom }));
 
-// 전기 사용량(참고): 냉장고·김치냉장고의 결과 화면에만 (세탁기는 공단 사이트 링크). 누를 때만 모델명을 보내고, 늦게 와도 [data-energy] 자리만 바꿔 그려요
+// 전기 사용량(참고): 냉장고·김치냉장고·세탁기의 결과 화면에만. 누를 때만 찾고(세탁기는 이 기기 안에서), 늦게 와도 [data-energy] 자리만 바꿔 그려요
 const E = window.FXEnergy;
-const EN_NAME = { fridge: "냉장고", kimchi: "김치냉장고" };
+const EN_NAME = { fridge: "냉장고", kimchi: "김치냉장고", washer: "세탁기" };
 const enPaint = () => document.querySelectorAll("[data-energy]").forEach((n) => { n.innerHTML = enHtml(); });
 const enBox = (model) => ({ model, status: "none", items: [], pick: null, note: "" });
 const enBad = (text) => (text.trim() ? "모델명은 영문과 숫자가 섞인 글자예요. 라벨에 적힌 대로 적어 주세요." : "모델명을 적어 주세요.");
@@ -211,14 +211,14 @@ async function enFind(who) {
   const turn = (box.turn = {});  // 그사이 다시 찾았으면 늦게 온 답은 버려요
   box.status = "loading"; enPaint();
   let patch;
-  try { const r = await E.find(en.kind, model); patch = { status: "done", items: r.items, pick: r.exact ? r.items[0] : null, note: r.items.length ? "" : "등록된 제품에서 찾지 못했어요. 오래된 제품은 없을 수 있어요. 모델명을 다시 확인해 주세요." }; }
+  try { const r = await E.find(en.kind, model); patch = { status: "done", items: r.items, pick: r.exact ? r.items[0] : null, note: r.items.length ? "" : `등록된 제품에서 찾지 못했어요. ${en.kind === "washer" ? "2017년 전이나 2026년 4월 뒤에 나온" : "오래된"} 제품은 없을 수 있어요. 모델명을 다시 확인해 주세요.` }; }
   catch (_) { patch = { status: "done", note: "지금은 전기 사용량을 불러오지 못했어요. 잠시 후 다시 눌러 주세요." }; }
   if (box.turn === turn) { Object.assign(box, patch); if (S.energy === en) enPaint(); }
 }
 function enPart(who, label, button) {
   const b = S.energy[who], x = b.pick;
   return `<label class="field">${label}<input data-model="${who}" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" value="${esc(b.model)}" placeholder="라벨에 적힌 영문과 숫자"></label>
-    <button class="btn btn-secondary big" data-enfind="${who}" ${b.status === "loading" ? "disabled" : ""}>${b.status === "loading" ? "찾고 있어요… (20초쯤)" : button}</button>
+    <button class="btn btn-secondary big" data-enfind="${who}" ${b.status === "loading" ? "disabled" : ""}>${b.status === "loading" ? `찾고 있어요…${S.energy.kind === "washer" ? "" : " (20초쯤)"}` : button}</button>
     ${b.note ? `<p role="alert">${esc(b.note)}</p>` : ""}
     ${!x && b.items.length ? `<p>똑같은 모델인지 확인이 필요해요. 이 중에 있으면 눌러 주세요.</p><div class="chips">${b.items.map((i, n) => `<button class="chip" data-enpick="${who}:${n}">${esc(i.model)} · ${esc(i.type)}</button>`).join("")}</div>` : ""}
     ${x ? `<p class="answer">${E.useText(x)}</p><p>${esc(x.model)} · ${esc(x.type)}${x.size ? ` ${E.show(x.size)}${esc(x.sizeUnit)}` : ""}${x.grade ? ` · 등록된 등급 ${x.grade}등급` : ""}</p>` : ""}`;
@@ -229,14 +229,12 @@ function enHtml() {
     ${my.pick ? `<h3>새로 살 제품과 비교 (선택)</h3>${enPart("next", "새 제품의 모델명", "비교하기")}` : ""}
     ${c ? `<p class="answer">${esc(c.text)}</p>${c.size ? `<p>${esc(c.size)}</p>` : ""}` : ""}
     ${my.pick ? `<p class="small">새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 등급 기준은 그동안 바뀌어 와서, 등급보다 전기 사용량으로 비교하는 게 정확해요.</p>` : ""}
-    <p class="small">누르면 모델명만 보내서 찾고 저장하지 않아요. 출처: <a href="https://www.data.go.kr/data/15100647/openapi.do" target="_blank" rel="noopener noreferrer">한국에너지공단 효율등급 제품 정보</a></p>`;
+    ${S.energy.kind === "washer" ? `<p class="small">모델명은 밖으로 보내지 않고 이 기기 안에서 찾아요. 출처: <a href="https://www.data.go.kr/data/15083315/fileData.do" target="_blank" rel="noopener noreferrer">한국에너지공단 제품정보(2026년 4월)</a>의 이산화탄소 배출량으로 계산</p>`
+    : `<p class="small">누르면 모델명만 보내서 찾고 저장하지 않아요. 출처: <a href="https://www.data.go.kr/data/15100647/openapi.do" target="_blank" rel="noopener noreferrer">한국에너지공단 효율등급 제품 정보</a></p>`}`;
 }
 function enSection(guess) {
   const kind = E.kindOf(S.otherName);
   if (!kind) return "";
-  // 공단 API의 세탁기 목록이 비어 있어서(12-28 확인) 세탁기는 공단 검색 화면으로 이어 줘요
-  if (kind === "washer") return `<section class="section energy"><h2>세탁기 전기 사용량 (참고)</h2><p>한국에너지공단 사이트에서 모델명으로 찾을 수 있어요. 새로 살 제품도 찾아서 "1회 세탁 소비전력량"을 비교해 보세요. 작을수록 전기를 덜 써요.</p>
-    ${[["299", "드럼 세탁기 찾아보기"], ["298", "일반(통돌이) 세탁기 찾아보기"]].map(([n, t]) => `<a class="btn btn-secondary big" href="https://eep.energy.or.kr/certification/certi_list_${n}.aspx" target="_blank" rel="noopener noreferrer">${t}</a>`).join("")}</section>`;
   if (S.energy?.kind !== kind) S.energy = { kind, my: enBox(E.modelIn(S.productName) || E.modelIn(guess)), next: enBox("") };
   return `<section class="section energy"><h2>${EN_NAME[kind]} 전기 사용량 (참고)</h2><p>고칠지 바꿀지 고민될 때 참고하세요.</p><div data-energy role="status">${enHtml()}</div></section>`;
 }

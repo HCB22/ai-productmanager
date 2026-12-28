@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, ".."), BASE = "https://hcb22.github.io/ai-productmanager/";
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json" };
 const STORE = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false } };
 const item = (model, use, grade, size = 800) => ({ type: "냉장고", model, company: "시험", grade, use, unit: "kWh_month", size, sizeUnit: "L" });
 let browser;
@@ -61,11 +61,13 @@ test("못 찾음·오류·잘못 적은 모델명을 알려 줘요", async (t) =
   await page.fill("[data-model=my]", "OLD-100"); await page.click("[data-enfind=my]"); await box.getByText("찾지 못했어요").waitFor();
   await page.click("[data-enfind=my]"); await box.getByText("불러오지 못했어요").waitFor();
 });
-test("세탁기는 서버에 묻지 않고 공단 검색 화면으로 이어 줘요", async (t) => {
-  const { asked, box } = await result(t, { name: "드럼세탁기", model: "F13CTAP" });
-  assert.deepEqual(await box.locator("a").evaluateAll((a) => a.map((x) => x.href.slice(-8))), ["299.aspx", "298.aspx"]);
-  assert.equal(await box.locator("[data-enfind]").count(), 0);
+test("세탁기는 서버에 보내지 않고 이 기기 안에서 찾아 비교해요", async (t) => {
+  const { page, asked, box } = await result(t, { name: "드럼세탁기", model: "FX25EJZDE" });
+  await page.click("[data-enfind=my]"); await box.getByText("한 번 빨 때 약 638Wh").waitFor();
+  await page.fill("[data-model=next]", "FA25EJPB"); await page.click("[data-enfind=next]");
+  await box.getByText("새 제품이 한 번 빨 때 약 240Wh 덜 써요.").waitFor();
   assert.equal(asked.length, 0);
+  if (process.env.SHOT_WASHER) await box.screenshot({ path: process.env.SHOT_WASHER });
 });
 test("다른 가전과 위험한 증상에는 나오지 않아요", async (t) => {
   assert.equal(await (await result(t, { name: "믹서기" })).box.count(), 0);
