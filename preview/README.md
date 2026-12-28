@@ -70,7 +70,7 @@
 - 화면 규칙 `diagnose/energy.js`, 서버 `supabase/functions/energy-info`. 점검: `node --test tests/energy.test.cjs tests/energy-ui.test.cjs`
 - 키는 Supabase > Edge Functions > Secrets의 `DATA_GO_KR_KEY`에만 넣어요. **코드·config.js에 넣지 마세요.** 배포할 때 `verify_jwt`는 꺼요(로그인 없이 쓰는 기능, 모델명 모양·출처·횟수를 함수가 확인).
 - 냉장고는 한 달(kWh), 세탁기는 한 번 빨 때(Wh) 기준이에요. 드럼과 일반 세탁기는 재는 방법이 달라 서로 비교하지 않아요.
-- 등급 기준은 해마다 바뀌어서 등급이 아니라 전기 사용량으로 비교해요. 오래된 제품은 등록돼 있지 않을 수 있어요.
+- 등급 기준은 그동안 바뀌어 와서 등급이 아니라 전기 사용량으로 비교해요. 오래된 제품은 등록돼 있지 않을 수 있어요.
 
 ## 다크모드
 홈페이지·진단 화면·처리방침이 휴대폰·컴퓨터의 라이트/다크 설정(`prefers-color-scheme`)을 자동으로 따라가요. 따로 누르는 버튼은 없어요.

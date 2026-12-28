@@ -228,7 +228,7 @@ function enHtml() {
   return `${enPart("my", "지금 쓰는 제품의 모델명", "전기 사용량 찾기")}
     ${my.pick ? `<h3>새로 살 제품과 비교 (선택)</h3>${enPart("next", "새 제품의 모델명", "비교하기")}` : ""}
     ${c ? `<p class="answer">${esc(c.text)}</p>${c.size ? `<p>${esc(c.size)}</p>` : ""}` : ""}
-    ${my.pick ? `<p class="small">새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 등급 기준은 해마다 바뀌어서, 등급보다 전기 사용량으로 비교하는 게 정확해요.</p>` : ""}
+    ${my.pick ? `<p class="small">새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 등급 기준은 그동안 바뀌어 와서, 등급보다 전기 사용량으로 비교하는 게 정확해요.</p>` : ""}
     <p class="small">누르면 모델명만 보내서 찾고 저장하지 않아요. 출처: <a href="https://www.data.go.kr/data/15100647/openapi.do" target="_blank" rel="noopener noreferrer">한국에너지공단 효율등급 제품 정보</a></p>`;
 }
 function enSection(guess) {
