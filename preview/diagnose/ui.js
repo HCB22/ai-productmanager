@@ -85,27 +85,28 @@ function searchPlaces(q, pos) {
     }, opt);
   }));
 }
-// 위치 이용 동의 (위치 이용약관 v1): 처음 "내 위치에서 찾기"를 누를 때 여쭤보고, 동의한 사실만 이 기기에 적어 둬요.
+// 위치 이용 동의 (위치 이용약관 v2: 날씨 추가): 처음 위치를 쓰는 버튼을 누를 때 여쭤보고, 동의한 사실만 이 기기에 적어 둬요.
 // 동의하지 않은 것은 적어 두지 않아요(다시 누르면 다시 여쭤봄). 동의 전에는 브라우저에 위치를 요청하지 않아요.
-const LOC_KEY = "fot-loc", LOC_VERSION = "v1";  // location-terms.html 버전과 같게
+const LOC_KEY = "fot-loc", LOC_VERSION = "v2";  // location-terms.html 버전과 같게
 const locOk = () => { try { const c = JSON.parse(localStorage.getItem(LOC_KEY) || "null"); return c?.v === LOC_VERSION && c.ok === true; } catch (_) { return false; } };
 const keepLoc = (ok) => { try { if (ok) localStorage.setItem(LOC_KEY, JSON.stringify({ v: LOC_VERSION, ok, at: new Date().toISOString() })); else localStorage.removeItem(LOC_KEY); } catch (_) {} };
 const locTerms = () => `<ul class="list">
       <li><b>쓰는 것:</b> 이 기기의 현재 위치</li>
-      <li><b>쓰는 까닭:</b> 가까운 서비스센터·수리점을 거리순으로 찾기</li>
-      <li><b>받는 곳:</b> 카카오맵(주식회사 카카오). 검색할 때 위치를 보내요.</li>
-      <li><b>보관:</b> 고칠지도는 위치를 저장하지 않아요. 검색에만 쓰고 버려요.</li>
-      <li>동의하지 않아도 동네 이름으로 찾을 수 있어요. 동의는 처음 화면에서 언제든 끌 수 있어요.</li>
+      <li><b>쓰는 까닭:</b> 가까운 서비스센터·수리점 찾기, 우리 동네 날씨로 가기 좋은 날 알려 주기</li>
+      <li><b>받는 곳:</b> 수리점을 찾을 때 카카오맵(주식회사 카카오), 날씨를 볼 때 Open-Meteo(스위스 회사). Open-Meteo에는 약 10km 단위로 뭉갠 위치만 보내요.</li>
+      <li><b>쓰는 때:</b> 수리점은 찾기를 누를 때, 날씨는 고칠지도를 열어 볼 때</li>
+      <li><b>보관:</b> 고칠지도는 위치를 저장하지 않아요. 쓰고 나서 버려요. Open-Meteo는 접속 기록(IP, 뭉갠 위치)을 최대 90일 두었다가 지워요.</li>
+      <li>동의하지 않아도 동네 이름으로 찾고, 지역을 골라 날씨를 볼 수 있어요. 동의는 처음 화면에서 언제든 끌 수 있어요.</li>
       <li>만 14세 미만은 위치 대신 동네 이름으로 찾아 주세요.</li>
     </ul>`;
 const locMore = `<p class="small"><a href="location-terms.html" target="_blank" rel="noopener">위치 이용약관 자세히 보기</a></p>`;
 // 처음 화면에서 여는 위치 이용 설정
 function locView() {
   const on = locOk();
-  return `<section class="section consent"><button class="back" data-go="home">← 처음으로</button><h1>내 위치를 써도 될까요?</h1>
+  return `<section class="section consent"><button class="back" data-go="locBack">← 이전</button><h1>내 위치를 써도 될까요?</h1>
     <p>지금 설정: <b>${on ? "동의함" : "동의 안 함"}</b></p>${locTerms()}
     ${on ? `<button class="btn btn-primary big" data-go="locOff">위치 이용 동의 끄기</button>` : `<button class="btn btn-primary big" data-go="locOn">만 14세 이상이고, 동의해요</button>`}
-    <button class="btn btn-secondary big" data-go="home">그대로 두기</button>${locMore}</section>`;
+    <button class="btn btn-secondary big" data-go="locBack">그대로 두기</button>${locMore}</section>`;
 }
 function findNear(q) {
   if (!locOk()) { set({ near: { status: "ask", q, places: [] } }); document.getElementById("locAsk")?.focus(); return; }
@@ -114,14 +115,17 @@ function findNear(q) {
   const fail = () => set({ near: { status: "error", q, places: [] } });
   if (!("geolocation" in navigator)) { set({ near: { status: "denied", q, places: [] } }); return; }
   navigator.geolocation.getCurrentPosition(
-    (p) => searchPlaces(q, { lat: p.coords.latitude, lng: p.coords.longitude }).then(done, fail),
+    (p) => {
+      searchPlaces(q, { lat: p.coords.latitude, lng: p.coords.longitude }).then(done, fail);
+      if (!loadRegion() && WX.status === "none") wxLoad(p.coords.latitude, p.coords.longitude, "우리 동네");  // 방금 받은 위치로 날씨도 (위치를 두 번 묻지 않아요)
+    },
     () => set({ near: { status: "denied", q, places: [] } }),
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
 }
-function nearView(q, fallback) {
+function nearView(q, fallback, danger) {
   const n = S.near?.q === q ? S.near : { status: "idle" };
   const links = fallback.map((l) => `<a class="btn btn-secondary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join("");
-  if (!KAKAO_KEY) return `<section class="section near"><h2>가까운 곳 찾기</h2>${links}</section>`;
+  if (!KAKAO_KEY) return `<section class="section near"><h2>가까운 곳 찾기</h2>${danger ? "" : wxSlot("near")}${links}</section>`;
   let body = "";
   if (n.status === "idle") body = `<button class="btn btn-primary big" data-near="${esc(q)}">📍 내 위치에서 가까운 곳 찾기</button><button class="btn btn-secondary big" data-byname="${esc(q)}">동네 이름으로 찾기</button><p class="small">위치는 동의하실 때만, 검색에만 쓰고 저장하지 않아요.</p>`;
   else if (n.status === "ask") body = `<div class="consent"><h3 id="locAsk" tabindex="-1">내 위치를 써도 될까요?</h3>${locTerms()}
@@ -135,8 +139,64 @@ function nearView(q, fallback) {
       <div class="pl-b">${p.phone ? `<a class="btn btn-primary" href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a>` : `<span class="small">전화번호가 없어요</span>`}
       <a class="btn btn-secondary" href="https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${esc(p.y)},${esc(p.x)}" target="_blank" rel="noopener noreferrer">길찾기</a></div></li>`).join("")}</ol>
       <p class="small">검색어: ${esc(q)} · 카카오맵 검색 결과예요. 가기 전에 전화로 확인해 주세요.</p>`;
-  return `<section class="section near"><h2>가까운 곳 찾기</h2>${body}</section>`;
+  return `<section class="section near"><h2>가까운 곳 찾기</h2>${danger ? "" : wxSlot("near")}${body}</section>`;
 }
+
+// 날씨: 판단 규칙은 weather.js, 여기는 화면과 위치. 좌표는 저장하지 않고, 직접 고른 시·도만 이 기기에 적어 둬요.
+// 날씨가 늦게 와도 입력 중인 글이나 펼친 칸이 닫히지 않게 [data-wx] 자리만 바꿔 그려요.
+const W = window.FXWeather, REGION_KEY = "fot-region", WX_OLD = 30 * 60e3;
+const WX = { status: "none", place: "", data: null, at: 0, id: 0, note: "", tried: false };
+const loadRegion = () => { try { const r = localStorage.getItem(REGION_KEY); return r && Object.hasOwn(W.REGIONS, r) ? r : ""; } catch (_) { return ""; } };
+const keepRegion = (r) => { try { if (r) localStorage.setItem(REGION_KEY, r); else localStorage.removeItem(REGION_KEY); } catch (_) {} };
+const wxPaint = () => document.querySelectorAll("[data-wx]").forEach((n) => { n.innerHTML = wxHtml(n.dataset.wx); });
+const wxSet = (patch) => { Object.assign(WX, patch); wxPaint(); };
+const wxReset = (note = "") => wxSet({ id: WX.id + 1, status: "none", data: null, note, tried: true });
+function wxLoad(lat, lng, place) {
+  const id = WX.id + 1;  // 그사이 지역을 바꿨으면 늦게 온 답은 버려요
+  wxSet({ id, status: "loading", place, note: "", tried: true });
+  W.load(lat, lng).then((data) => { if (WX.id === id) wxSet({ status: "ready", data, at: Date.now() }); }, () => { if (WX.id === id) wxSet({ status: "error", data: null }); });
+}
+function wxGps() {
+  if (!("geolocation" in navigator)) return wxReset("위치를 쓸 수 없어요. 지역을 골라 주세요.");
+  const id = WX.id + 1;
+  wxSet({ id, status: "loading", place: "우리 동네", note: "", tried: true });
+  navigator.geolocation.getCurrentPosition(
+    (p) => { if (WX.id === id) wxLoad(p.coords.latitude, p.coords.longitude, "우리 동네"); },
+    () => { if (WX.id === id) wxReset("위치를 쓸 수 없어요. 지역을 골라 주세요."); },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 1800000 });
+}
+// 지역을 골라 뒀으면 그 지역, 아니면 위치 이용에 동의했을 때만 현재 위치
+function wxStart() {
+  const r = loadRegion();
+  if (r) { const [name, lat, lng] = W.REGIONS[r]; wxLoad(lat, lng, name); } else if (locOk()) wxGps(); else wxReset();
+}
+// 화면을 열 때 자동으로. 브라우저가 위치 허락을 다시 물어야 하면 갑자기 묻지 않고 버튼을 보여 줘요
+function wxAuto() {
+  if (WX.status === "ready" ? Date.now() - WX.at < WX_OLD : WX.tried) return;
+  WX.tried = true;
+  if (loadRegion()) return wxStart();
+  if (!locOk() || !navigator.permissions?.query) return;
+  const id = WX.id;
+  navigator.permissions.query({ name: "geolocation" }).then((p) => { if (WX.id === id && p.state === "granted" && locOk() && !loadRegion()) wxGps(); }, () => {});
+}
+const wxPick = () => `${WX.note ? `<p role="alert">${esc(WX.note)}</p>` : ""}<button class="btn btn-secondary big" data-go="wxGps">📍 내 위치 날씨 보기</button>
+    <label class="field">또는 지역 고르기<select id="region"><option value="">시·도를 골라 주세요</option>${Object.entries(W.REGIONS).map(([id, [name]]) => `<option value="${id}">${name}</option>`).join("")}</select></label>`;
+const wxFrom = () => `<p class="small">${esc(WX.place)} 날씨 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) 예보를 바탕으로 정리 · <button class="linkish" data-go="wxChange">지역 바꾸기</button></p>`;
+function wxHtml(slot) {
+  const ready = WX.status === "ready", p = ready ? W.plan(WX.data) : null;
+  if (slot === "top") return ready ? `<div class="wx"><p class="wx-head">${p.icon} ${esc(p.head)}</p><p class="answer">${esc(p.advice)}</p><p>${esc(p.sub)}</p>${wxFrom()}</div>`
+    : WX.status === "loading" ? `<div class="wx"><p>날씨를 보고 있어요…</p></div>`
+    : WX.status === "error" ? `<div class="wx"><p>지금은 날씨를 불러오지 못했어요. 진단은 그대로 쓸 수 있어요.</p><button class="linkish" data-go="wxRetry">다시 불러오기</button> · <button class="linkish" data-go="wxChange">지역 바꾸기</button></div>` : "";
+  if (slot === "ask") return WX.status === "none" ? `<div class="wx"><h2>수리점 가기 좋은 날</h2><p>날씨를 보고 언제 가면 좋은지 알려 드려요.</p>${wxPick()}</div>` : "";
+  if (slot === "near") return ready && !p.goToday ? `<div class="wx"><p class="wx-head">${p.icon} ${esc(p.head)}</p><p><b>${esc(p.advice)}</b> ${esc(p.sub)}</p></div>` : "";
+  // 결과 화면: 날씨 때문일 수 있는 증상에만. 결론은 바꾸지 않아요
+  if (!S.wxKind) return "";
+  if (WX.status === "none") return `<div class="wx"><p class="wx-head">🌡️ 날씨 때문일 수도 있어요</p><p>오늘 날씨도 함께 확인해 볼까요?</p>${wxPick()}</div>`;
+  const text = ready ? W.hint(S.wxKind, WX.data) : "";
+  return text ? `<div class="wx"><p class="wx-head">🌡️ 날씨도 확인해 보세요</p><p>${esc(text)}</p>${wxFrom()}</div>` : "";
+}
+const wxSlot = (slot) => `<div data-wx="${slot}"${slot === "top" ? ` role="status"` : ""}>${wxHtml(slot)}</div>`;
+const wxKindOf = (item, top, danger) => (danger || S.past ? "" : W.hintKind({ category: item.category, itemId: item.id, faultId: top.id, symptom: S.symptom }));
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -144,7 +204,7 @@ const S = { step: "home", category: "", itemId: "", otherName: "", brand: "other
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
+const fresh = { past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
 
 // 그 외 가전: 목록에 없는 제품. 이름을 직접 적고, 값·결론 없이 원인 짐작과 물어볼 곳만 알려 줘요.
 const isOther = () => S.itemId === OTHER_ITEM.id;
@@ -245,11 +305,13 @@ function homeView() {
       ${nick ? `<p class="hello"><b>${esc(nick)}</b>님, 반가워요.</p>` : ""}
       <p>고장 난 물건을 사진으로 찍어 보여 주세요. 고칠지 바꿀지 알려 드리고, 맡길 곳까지 이어 드려요.</p>
       <button class="btn btn-primary big" data-go="s1">${nick ? "진단 시작하기" : "비회원으로 시작하기"}</button>
+      ${wxSlot("top")}
       <p class="small">${nick ? "" : "회원가입·로그인 없이 바로 써요. 이름·전화번호는 받지 않아요. "}세 단계면 끝나요. 가전제품과 옷·가방·신발을 진단할 수 있어요.</p></section>
+    ${wxSlot("ask")}
     ${S.clearFail ? `<p class="warn" role="alert">이 기기의 기록은 지웠지만 서버 기록은 아직 지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><button class="btn btn-secondary" data-go="clearHist">서버 기록 다시 지우기</button>` : S.cloudFail ? `<p class="warn" role="status">서버에 저장된 기록을 지금 불러오지 못했어요. 이 기기에 남은 기록만 보여 드려요.</p>` : ""}
     ${h.length ? `<section class="section hist"><h2>지난 진단 다시 보기</h2><ul class="hist-list">${h.map((x, i) => `<li><button class="hist-btn" data-hist="${i}"><span class="hist-d">${esc(x.date)}${S.cloudOk && !x.id ? " · 이 기기에만 있음" : ""}</span><strong>${esc(x.otherName || (itemById(x.itemId)?.name ?? ""))}</strong><span>${esc(x.title)}</span>${x.cause ? `<span class="small">추정 원인: ${esc(x.cause)}</span>` : ""}</button></li>`).join("")}</ul>
       <button class="btn btn-secondary" data-go="clearHist">기록 지우기</button><p class="small">${S.cloudOk ? `기록은 서버에 저장돼 이 기기에서만 다시 볼 수 있고, 1년이 지나면 자동으로 지워져요.${h.some((x) => !x.id) ? " ‘이 기기에만 있음’이라고 적힌 기록은 서버에 없어요." : ""}` : S.cloudFail ? "" : "기록은 이 기기에만 남아요."} 사진과 위치는 저장하지 않아요.</p></section>` : ""}
-    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 진단 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""}${KAKAO_KEY ? ` · <button class="linkish" data-go="locSet">위치 이용 (${locOk() ? "동의함" : "동의 안 함"})</button>` : ""}</p>`;
+    <p class="small"><a href="privacy.html">개인정보 처리방침</a>${nick ? ` · <button class="linkish" data-go="nick">닉네임 바꾸기</button>` : ""} · <button class="linkish" data-go="consent">기록 저장 설정 (${loadConsent()?.save ? "서버에 저장" : loadConsent() ? "이 기기에만" : "아직 안 정함"})</button>${aiReady() ? ` · <button class="linkish" data-go="aiSet">AI 진단 (${loadAi()?.on ? "켬" : loadAi() ? "끔" : "아직 안 정함"})</button>` : ""} · <button class="linkish" data-go="locSet">위치 이용 (${locOk() ? "동의함" : "동의 안 함"})</button></p>`;
 }
 
 function s1View() {
@@ -384,6 +446,7 @@ function otherView() {
   const todo = serviceTodo(steps, OTHER_ITEM.id);
   const danger = isDanger("appliance", S.symptom);
   const checks = top.diy === "easy" && !danger ? [] : firstChecks({ category: "appliance", itemId: OTHER_ITEM.id, symptom: S.symptom, fault: top });
+  S.wxKind = wxKindOf(OTHER_ITEM, top, danger);
   S.wrongValue = wrongValue(who, r);
   if (top.diy === "easy" && !danger) todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
   S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
@@ -397,6 +460,7 @@ function otherView() {
       ${aiLine(r)}
       <p class="small">목록에 없는 제품이라 고치는 값과 새로 사는 값은 알려 드리지 않아요.</p>
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
+    ${wxSlot("hint")}
     ${checkSection(danger ? "먼저 이것부터 하세요" : "맡기기 전에 먼저 확인해 보세요", checks)}
     <section class="section todo"><h2>${danger ? "그다음 할 일" : checks.length ? "그래도 그대로면" : "지금 할 일"}</h2><p class="answer">${esc(todo.text)}</p>${bigLink(todo.action)}
       <button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>
@@ -404,7 +468,7 @@ function otherView() {
     <section class="section"><h2>이렇게 물어보세요</h2><ul class="list">
       <li>고치는 값과 출장비가 모두 얼마예요?</li><li>무료로 고칠 수 있는 기간(보증 기간)이 남았나요?</li></ul>
       <p>고치는 값이 새 제품 값의 <b>${S.age === "gt5" ? "30%" : "60%"}</b>를 넘으면 바꾸는 게 나을 수 있어요.${S.age === "gt5" ? " (5년 넘게 쓴 제품 기준)" : ""}</p></section>
-    ${nearView((who.from !== "none" && makerById(who.brand)?.centerQuery) || "가전 수리", mapLinks(OTHER_ITEM.id))}
+    ${nearView((who.from !== "none" && makerById(who.brand)?.centerQuery) || "가전 수리", mapLinks(OTHER_ITEM.id), danger)}
     ${shareSection()}
     <details class="section"><summary>다른 방법 보기</summary>${serviceMore(steps)}</details>
     <details class="section"><summary>자세히 보기 (원인)</summary>
@@ -423,6 +487,7 @@ function resultView() {
   if (isOther()) return otherView();
   const { r, item, top, price, v, who, steps, checks: allChecks, danger } = compute();
   const replacing = v === "replace";
+  S.wxKind = wxKindOf(item, top, danger);
   let todo, more;
   if (replacing && item.category === "clothing") {
     todo = { text: REPLACE_NOTE.clothing, action: replaceLinks("clothing")[0] };
@@ -469,13 +534,14 @@ function resultView() {
       ${aiLine(r)}
       ${replacing ? "" : compare}
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
+    ${wxSlot("hint")}
     ${checkSection(danger ? "먼저 이것부터 하세요" : replacing ? "간단한 확인" : "맡기기 전에 먼저 확인해 보세요", checks)}
     <section class="section todo"><h2>${replacing ? (danger ? "그다음 할 일" : "그래도 그대로면") : danger ? "그다음 할 일" : checks.length ? "그래도 그대로면" : "지금 할 일"}</h2>
       ${replacing ? `<p class="answer">${VERDICT_TEXT[v].title}</p><p>${VERDICT_TEXT[v].sub}</p>${compare}` : ""}
       <p class="answer">${esc(todo.text)}</p>${diy ? `<ol class="list">${allChecks.map((c) => `<li>${esc(c)}</li>`).join("")}</ol><p class="small">직접 하기 어려우면 아래 ‘다른 방법 보기’에서 가까운 ${item.category === "clothing" ? "수선집" : "수리점"}을 찾아보세요.</p>` : ""}${todo.action ? bigLink(todo.action) : ""}
       ${phoneView ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
-    ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id)) : ""}
+    ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id), danger) : ""}
     ${shareSection()}
     <details class="section"><summary>다른 방법 보기</summary>${more}</details>
     <details class="section"><summary>자세히 보기 (원인·제품)</summary>
@@ -611,6 +677,7 @@ function render() {
   main.innerHTML = S.step === "home" ? homeView() : S.step === "nick" ? nickView() : S.step === "consent" ? consentView() : S.step === "aiAsk" ? aiAskView() : S.step === "loc" ? locView() : S.step === "s1" ? s1View() : S.step === "s2" ? s2View() : S.step === "s3" ? s3View()
     : S.step === "loading" ? loadingView()
     : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
+  if (S.step === "home" || S.step === "result") wxAuto();
 }
 
 function openCall() {
@@ -728,6 +795,7 @@ async function runDiagnose(save, basic) {
   S.symptom = S.symptom.trim();
   S.reported = "";
   S.saveFail = false;
+  if (save) S.past = false;
   const my = runId, gone = () => my !== runId;
   const fail = (errKind) => { stopRun(); set({ step: "error", errKind, tries: (S.tries || 0) + 1, result: null }); };
   const useAi = save && !basic && canAskAi() && aiReady() && !!loadAi()?.on;
@@ -827,8 +895,16 @@ main.addEventListener("click", (e) => {
     set({ step: S.afterNick || "home", nickDraft: null });
   }
   else if (d.go === "consent") set({ step: "consent", afterConsent: "home" });
-  else if (d.go === "locSet") set({ step: "loc" });
-  else if (d.go === "locOn" || d.go === "locOff") { keepLoc(d.go === "locOn"); set({ step: "home" }); }
+  else if (d.go === "locSet") set({ step: "loc", afterLoc: "home" });
+  else if (d.go === "locOn" || d.go === "locOff") {
+    keepLoc(d.go === "locOn");
+    if (d.go === "locOn") { if (WX.status !== "ready") wxStart(); } else if (!loadRegion()) wxReset();
+    set({ step: S.afterLoc || "home" });
+  }
+  else if (d.go === "locBack") set({ step: S.afterLoc || "home" });
+  else if (d.go === "wxGps") { if (locOk()) wxStart(); else set({ step: "loc", afterLoc: S.step }); }
+  else if (d.go === "wxRetry") wxStart();
+  else if (d.go === "wxChange") { keepRegion(""); wxReset(); document.getElementById("region")?.focus(); }
   else if (d.locyes) { keepLoc(true); findNear(d.locyes); }
   else if (d.byname) { set({ near: { status: "denied", q: d.byname, places: [], byName: true } }); document.getElementById("dong")?.focus(); }
   else if (d.go === "aiSet") set({ step: "aiAsk", afterAi: "home" });
@@ -858,7 +934,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "retry") set({ step: "s3", result: null, voted: "" });
   else if (d.go === "retake") set({ step: "s2", result: null, media: null, voted: "" });
   else if (d.go === "clearHist") { saveHist([]); S.cloudHist = []; S.clearFail = false; render(); if (cloudOn()) CLOUD.clear().then(refreshCloud, () => { S.clearFail = true; if (S.step === "home") render(); }); }
-  else if (d.hist) { const x = histView()[+d.hist]; if (x) { Object.assign(S, fresh, x, { diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
+  else if (d.hist) { const x = histView()[+d.hist]; if (x) { Object.assign(S, fresh, x, { past: true, diagId: x.id || "", voted: x.voted || "" }); if (!S.category) S.category = itemById(S.itemId)?.category ?? "appliance"; runDiagnose(false); } }
   else if (d.cat) set({ category: d.cat, itemId: "", otherName: "", brand: "other", symptom: "" });
   else if (d.item) { set({ itemId: d.item, ...(d.item === S.itemId ? {} : { symptom: "" }) }); if (isOther()) document.getElementById("otherName")?.focus(); }
   else if (d.brand) set({ brand: d.brand });
@@ -914,6 +990,7 @@ main.addEventListener("input", (e) => {
   }
 });
 main.addEventListener("change", (e) => {
+  if (e.target.id === "region") { if (e.target.value) { keepRegion(e.target.value); wxStart(); } return; }
   const f = e.target.files?.[0];
   if (!f) return;
   if (e.target.id === "file" || e.target.id === "videoFile") onFile(f, "media");
