@@ -24,6 +24,8 @@ jobs:
           LIVE: "1"
       - name: Exception handling
         run: node --test tests/exceptions.test.cjs
+      - name: Weather
+        run: node --test tests/weather.test.cjs tests/weather-ui.test.cjs
       - name: Build app
         run: npm ci && npm run build
         working-directory: app

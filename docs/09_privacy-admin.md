@@ -50,12 +50,15 @@
 | Supabase | DB·익명 인증 | 1장의 처리 정보 | 대한민국(서울 리전) | [Privacy](https://supabase.com/privacy) · [DPA](https://supabase.com/legal/dpa) |
 | Cloudflare (Turnstile) | 봇 가입 차단 | 브라우저 신호 | 해외 | [Turnstile Privacy](https://www.cloudflare.com/turnstile-privacy-policy/) |
 | Kakao (지도 SDK) | 가까운 수리점 검색 | 위치(12-23부터 [위치 이용약관](../preview/diagnose/location-terms.html)에 동의한 사람만)·동네 이름(누를 때만, 고칠지도 저장 안 함) | 대한민국 | [카카오 개인정보처리방침](https://www.kakao.com/policy/privacy) |
+| OpenMeteo GmbH (Open-Meteo) | 날씨 예보로 가기 좋은 날 안내 (12-28~) | 소수 첫째 자리로 뭉갠 위치(위치 이용약관 v2에 동의한 사람만) 또는 고른 시·도의 대표 좌표, 접속 IP. 고칠지도 저장 안 함 | 스위스 (국외 이전) | [Open-Meteo Terms](https://open-meteo.com/en/terms) · 비상업용 무료(하루 1만 회 미만), 기록 최대 90일 |
 | GitHub Pages | 시험판 호스팅 | 접속 IP 등 | 미국 | [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
 | Google LLC (Gemini API 무료 등급) | **시험판 AI 진단, 1순위** (별도 동의한 사람만, 12-22~) | 줄인 사진·동영상 장면·라벨 사진, 증상(연락처 가림), 물건 종류, 제품 이름 | 미국 (국외 이전) | [Gemini API 약관](https://ai.google.dev/gemini-api/terms) · [Google Privacy](https://policies.google.com/privacy) · 무료 등급은 학습·사람 검토에 쓰일 수 있음 |
 | OpenRouter (중계) → Google Gemma 4 / NVIDIA Nemotron 3.5 VL (무료 모델) | **시험판 AI 진단, 예비** (Gemini가 막힐 때만, 12-21~) | 줄인 사진·동영상 장면·라벨 사진, 증상, 물건 종류, 제품 이름 | 미국 (국외 이전) | [OpenRouter Privacy](https://openrouter.ai/privacy) · 무료 모델은 제공사가 기록·학습에 쓸 수 있음 |
 | Google LLC (Gemini API 유료 등급) | 정식 서비스 후보: 사진·증상 AI 분석 (app/ 코드가 Gemini를 씀, 12-22) | 줄인 사진, 증상 | 미국 (국외 이전) | [Gemini API 약관](https://ai.google.dev/gemini-api/terms) · 유료 등급은 입력을 학습에 쓰지 않음 |
 
 시험판 AI 진단(Gemini, 예비 OpenRouter)은 처리방침 v7 6장에 국외 이전 항목을 적고, 사진·증상 설명을 보내기 전 별도 동의 화면을 둠([docs/11](11_ai-openrouter.md)). 정식 서비스에서 Gemini 유료 등급이나 다른 회사 모델로 바꾸면 처리방침의 받는 곳·보관 항목과 동의 문구 버전(AI_VERSION)을 올려 다시 동의받기.
+
+**위치 v2 (12-28)**: 날씨 안내 목적과 받는 곳(Open-Meteo)을 더해 동의를 다시 받음. 정식 공개 전 위치·국외 이전 동의 문구를 전문가에게 확인하기 ⬜
 
 **위치 (12-23)**: 위치를 쓰기 전에 고칠지도가 직접 동의를 받고, 동의 사실은 이 기기(`fot-loc`)에만 둠. 위치는 기기에서 카카오로 바로 가고 고칠지도 서버를 거치지 않음.
 - ⬜ 정식 출시 전 확인할 것: 위치를 저장하지 않는 지금 방식에 위치정보법이 어떻게 적용되는지, 위치기반서비스 사업자 신고가 필요한지 관할 기관에 문의. 아직 확인하지 않았음

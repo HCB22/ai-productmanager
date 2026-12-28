@@ -57,7 +57,7 @@ async function open(file, opt = {}) {
 }
 
 const session = { access: "test-access", refresh: "test-refresh", exp: 4102444800, uid: "00000000-0000-4000-8000-000000000000" };
-const ready = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false }, "fot-loc": { v: "v1", ok: true } };
+const ready = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false }, "fot-loc": { v: "v2", ok: true } };
 
 // 공격 글자가 태그로 살아나지 않고 글자 그대로만 보여야 해요 (CSP가 막아 주기 전에, 화면 코드 자체가 막는지)
 async function assertInert(page) {
