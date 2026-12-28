@@ -5,6 +5,7 @@ export const BASE = "https://apis.data.go.kr/B553530/eep";
 export const KINDS = {
   fridge: [{ op: "EEP_20_LIST", type: "냉장고", use: "MONTH_CONS_PWR", unit: "kWh_month", size: "CAPA", sizeUnit: "L" }],
   kimchi: [{ op: "EEP_13_LIST", type: "김치냉장고", use: "MONTH_CONS_PWR", unit: "kWh_month", size: "KIMCHI_AVAIL_CAPA", sizeUnit: "L" }],
+  // 12-28 확인: 세탁기 목록은 공단 사이트에 있는 모델도 0건으로 답해요(고장으로 보임). 그래서 화면은 아직 부르지 않고 공단 검색 화면으로 이어 줘요
   washer: [
     { op: "EEP_01_LIST", type: "일반 세탁기", use: "CONS_PWR", unit: "Wh_wash", size: "STANDARD_CAPA", sizeUnit: "kg" },
     { op: "EEP_06_LIST", type: "드럼 세탁기", use: "CONS_PWR", unit: "Wh_wash", size: "STANDARD_CAPA", sizeUnit: "kg" },

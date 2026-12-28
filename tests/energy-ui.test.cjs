@@ -61,6 +61,12 @@ test("못 찾음·오류·잘못 적은 모델명을 알려 줘요", async (t) =
   await page.fill("[data-model=my]", "OLD-100"); await page.click("[data-enfind=my]"); await box.getByText("찾지 못했어요").waitFor();
   await page.click("[data-enfind=my]"); await box.getByText("불러오지 못했어요").waitFor();
 });
+test("세탁기는 서버에 묻지 않고 공단 검색 화면으로 이어 줘요", async (t) => {
+  const { asked, box } = await result(t, { name: "드럼세탁기", model: "F13CTAP" });
+  assert.deepEqual(await box.locator("a").evaluateAll((a) => a.map((x) => x.href.slice(-8))), ["299.aspx", "298.aspx"]);
+  assert.equal(await box.locator("[data-enfind]").count(), 0);
+  assert.equal(asked.length, 0);
+});
 test("다른 가전과 위험한 증상에는 나오지 않아요", async (t) => {
   assert.equal(await (await result(t, { name: "믹서기" })).box.count(), 0);
   assert.equal(await (await result(t, { symptom: "탄 냄새" })).box.count(), 0);

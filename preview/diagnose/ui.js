@@ -198,9 +198,9 @@ function wxHtml(slot) {
 const wxSlot = (slot) => `<div data-wx="${slot}"${slot === "top" ? ` role="status"` : ""}>${wxHtml(slot)}</div>`;
 const wxKindOf = (item, top, danger) => (danger || S.past ? "" : W.hintKind({ category: item.category, itemId: item.id, faultId: top.id, symptom: S.symptom }));
 
-// 전기 사용량(참고): 냉장고·세탁기의 결과 화면에만. 누를 때만 모델명을 보내고, 늦게 와도 [data-energy] 자리만 바꿔 그려요
+// 전기 사용량(참고): 냉장고·김치냉장고의 결과 화면에만 (세탁기는 공단 사이트 링크). 누를 때만 모델명을 보내고, 늦게 와도 [data-energy] 자리만 바꿔 그려요
 const E = window.FXEnergy;
-const EN_NAME = { fridge: "냉장고", kimchi: "김치냉장고", washer: "세탁기" };
+const EN_NAME = { fridge: "냉장고", kimchi: "김치냉장고" };
 const enPaint = () => document.querySelectorAll("[data-energy]").forEach((n) => { n.innerHTML = enHtml(); });
 const enBox = (model) => ({ model, status: "none", items: [], pick: null, note: "" });
 const enBad = (text) => (text.trim() ? "모델명은 영문과 숫자가 섞인 글자예요. 라벨에 적힌 대로 적어 주세요." : "모델명을 적어 주세요.");
@@ -218,7 +218,7 @@ async function enFind(who) {
 function enPart(who, label, button) {
   const b = S.energy[who], x = b.pick;
   return `<label class="field">${label}<input data-model="${who}" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" value="${esc(b.model)}" placeholder="라벨에 적힌 영문과 숫자"></label>
-    <button class="btn btn-secondary big" data-enfind="${who}" ${b.status === "loading" ? "disabled" : ""}>${b.status === "loading" ? "찾고 있어요…" : button}</button>
+    <button class="btn btn-secondary big" data-enfind="${who}" ${b.status === "loading" ? "disabled" : ""}>${b.status === "loading" ? "찾고 있어요… (20초쯤)" : button}</button>
     ${b.note ? `<p role="alert">${esc(b.note)}</p>` : ""}
     ${!x && b.items.length ? `<p>똑같은 모델인지 확인이 필요해요. 이 중에 있으면 눌러 주세요.</p><div class="chips">${b.items.map((i, n) => `<button class="chip" data-enpick="${who}:${n}">${esc(i.model)} · ${esc(i.type)}</button>`).join("")}</div>` : ""}
     ${x ? `<p class="answer">${E.useText(x)}</p><p>${esc(x.model)} · ${esc(x.type)}${x.size ? ` ${E.show(x.size)}${esc(x.sizeUnit)}` : ""}${x.grade ? ` · 등록된 등급 ${x.grade}등급` : ""}</p>` : ""}`;
@@ -234,6 +234,9 @@ function enHtml() {
 function enSection(guess) {
   const kind = E.kindOf(S.otherName);
   if (!kind) return "";
+  // 공단 API의 세탁기 목록이 비어 있어서(12-28 확인) 세탁기는 공단 검색 화면으로 이어 줘요
+  if (kind === "washer") return `<section class="section energy"><h2>세탁기 전기 사용량 (참고)</h2><p>한국에너지공단 사이트에서 모델명으로 찾을 수 있어요. 새로 살 제품도 찾아서 "1회 세탁 소비전력량"을 비교해 보세요. 작을수록 전기를 덜 써요.</p>
+    ${[["299", "드럼 세탁기 찾아보기"], ["298", "일반(통돌이) 세탁기 찾아보기"]].map(([n, t]) => `<a class="btn btn-secondary big" href="https://eep.energy.or.kr/certification/certi_list_${n}.aspx" target="_blank" rel="noopener noreferrer">${t}</a>`).join("")}</section>`;
   if (S.energy?.kind !== kind) S.energy = { kind, my: enBox(E.modelIn(S.productName) || E.modelIn(guess)), next: enBox("") };
   return `<section class="section energy"><h2>${EN_NAME[kind]} 전기 사용량 (참고)</h2><p>고칠지 바꿀지 고민될 때 참고하세요.</p><div data-energy role="status">${enHtml()}</div></section>`;
 }
