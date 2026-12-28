@@ -1,8 +1,9 @@
+import process from "node:process";
 import { z } from "zod";
-import { faultById, faultsForItem, itemById, type FaultType } from "../data/faults";
-import { fallbackRoute, type RepairRoute } from "../data/repair-links";
-import { cleanKc, cleanTel, type ProductLabel } from "./contacts";
-import { askRoute, demoDiagnose } from "./demo";
+import { faultById, faultsForItem, itemById, type FaultType } from "../data/faults.ts";
+import { fallbackRoute, type RepairRoute } from "../data/repair-links.ts";
+import { cleanKc, cleanTel, type ProductLabel } from "./contacts.ts";
+import { askRoute, demoDiagnose } from "./demo.ts";
 
 export { askRoute, demoDiagnose };
 
