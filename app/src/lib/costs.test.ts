@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { UNPRICED_ITEMS, anyFaultsForItem, anyItemById, faultById, itemById, priceTable, repairCost } from "../data/faults.ts";
+import { brandsFor, eWasteAnswer } from "../data/repair-links.ts";
+import { pickPrice } from "./price.ts";
+import { decide } from "./verdict.ts";
+import { firstChecks } from "./checks.ts";
+
+const max = (id: string, brand = "other") => repairCost(faultById(id)!, brand as "other").max;
+const verdict = (id: string, brand = "other") => {
+  const f = faultById(id)!, p = pickPrice(priceTable(itemById(f.itemId)!, brand as "other"));
+  return decide({ diy: f.diy, repairMax: max(id, brand), newPriceMin: p.min, newPriceMax: p.max, age: "1to3" });
+};
+
+// 2026-12-23·28에 공식 사이트에서 확인한 가장 비싼 값
+test("공식 가격보다 싸게 적혀 있던 수리비 9개가 공식 최고가까지 담음", () => {
+  const apple = { "phone-screen": 751000, "phone-battery": 195000, "earbuds-one-side": 150000, "earbuds-case": 150000 };
+  for (const [id, won] of Object.entries(apple)) assert.equal(max(id, "apple"), won, id);
+  const all = { "vacuum-brush": 152000, "vacuum-filter": 33300, "rice-pot": 115000, "bag-strap": 60000, "bag-zipper": 40000 };
+  for (const [id, won] of Object.entries(all)) assert.equal(max(id), won, id);
+});
+test("공식 값을 쓴 수리비에는 출처가 있음", () => {
+  for (const [id, b] of [["phone-screen", "apple"], ["earbuds-case", "apple"], ["vacuum-brush", "other"], ["vacuum-filter", "other"], ["rice-pot", "other"], ["bag-strap", "other"], ["bag-zipper", "other"]]) assert.ok(repairCost(faultById(id)!, b as "apple").source, id);
+  assert.equal(repairCost(faultById("phone-screen")!, "samsung").source, undefined);
+});
+test("애플 수리비는 애플 새 제품 가격과 비교해서, 비싼 수리비만 보고 바꾸라고 하지 않음", () => {
+  for (const id of ["phone-screen", "earbuds-one-side", "earbuds-case"]) assert.equal(verdict(id, "apple"), "consider", id);
+  assert.equal(verdict("phone-battery", "apple"), "repair");
+  assert.equal(verdict("vacuum-filter"), "diy");
+});
+test("애플은 휴대폰·이어폰에서만 고를 수 있음", () => {
+  const has = (id: string) => brandsFor(id).some((b) => b.id === "apple");
+  assert.deepEqual([has("smartphone"), has("earbuds"), has("kettle")], [true, true, false]);
+  assert.equal(brandsFor("smartphone").at(-1)!.id, "other");
+});
+test("세탁기와 냉장고는 고장 목록이 있지만 값은 지어내지 않음", () => {
+  assert.deepEqual(UNPRICED_ITEMS.map((i) => i.id), ["washer", "fridge"]);
+  for (const { id } of UNPRICED_ITEMS) {
+    assert.ok(anyItemById(id));
+    assert.equal(itemById(id), undefined);
+    assert.ok(anyFaultsForItem(id).length >= 5);
+    for (const f of anyFaultsForItem(id)) assert.ok(!("repairMax" in f), f.id);
+    assert.equal(eWasteAnswer(id, "세탁기").action.tel, "1599-0903");
+  }
+});
+test("세탁기·냉장고: 전원이 안 켜지면 콘센트부터, 물이 새면 다시 꽂아 보라고 하지 않음", () => {
+  const outlet = (itemId: string, fault: string, symptom: string) => firstChecks({ category: "appliance", itemId, symptom, fault: anyFaultsForItem(itemId).find((f) => f.id === fault) }).some((x) => x.includes("다른 콘센트"));
+  assert.equal(outlet("washer", "washer-power", "전원이 안 켜져요"), true);
+  assert.equal(outlet("fridge", "fridge-power", "전원이 안 켜져요"), true);
+  assert.equal(outlet("washer", "washer-leak", "안 켜져요"), false);
+});

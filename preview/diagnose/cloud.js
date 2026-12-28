@@ -194,6 +194,13 @@
       await ensureAiConsent(s);
       return call("/functions/v1/ai-diagnose", { method: "POST", body: JSON.stringify(payload), timeout: 50000, signal }, s.access);
     },
+    // 오늘 남은 AI 진단 횟수. 아직 익명 계정이 없으면(동의 직후 처음) 계정을 만들지 않고 null. 서버가 모르면 throw
+    async aiLeft() {
+      if (!load()) return null;
+      const s = await session();
+      const n = await call("/rest/v1/rpc/ai_quota_left", { method: "POST", body: "{}" }, s.access);
+      return Number.isInteger(n) && n >= 0 ? n : null;
+    },
     // AI 분석 동의 철회: 서버 동의 기록에 철회 시각을 남겨요(시각은 DB가 정함). 계정이 없으면 할 일 없음.
     async aiWithdraw() {
       const s = load();

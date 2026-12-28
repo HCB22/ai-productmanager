@@ -28,4 +28,4 @@ export const HOME_VISIT: Link[] = [
   { label: "숨고에서 출장 수리 기사 찾기", url: "https://soomgo.com" },
   { label: "당근 '동네업체'에서 수리 업체 찾기", url: "https://www.daangn.com" },
 ];
-export const HEAVY_ITEMS = new Set(["microwave", "vacuum"]);
+export const HEAVY_ITEMS = new Set(["microwave", "vacuum", "washer", "fridge"]);

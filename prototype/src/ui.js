@@ -1,6 +1,6 @@
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { buildSpeech, koreanVoice, speak, stopSpeaking, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, BRANDS, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, PRICE_SOURCE_TEXT } = window.FX;
+const { buildSpeech, koreanVoice, speak, stopSpeaking, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, repairCost, priceTable, brandsFor, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -49,7 +49,7 @@ function render() {
         <div class="grid">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true">${ITEM_ICON[i.id] ?? ""} </span>${i.name}</button>`).join(" ")}</div>
       </div>
       ${S.category === "appliance" ? `<div class="section"><div class="step">2. 어느 회사 제품인가요?</div>
-        <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join(" ")}</div></div>` : ""}
+        <div class="chips">${brandsFor(S.itemId).map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join(" ")}</div></div>` : ""}
       <div class="section"><div class="step">${n(3)}. 사진이나 동영상을 올려 주세요</div>
         <p class="small">${S.category === "clothing" ? "옷·신발·가방은 망가진 곳이 잘 보이게 사진 한 장이면 충분해요." : "이상한 소리가 나면 소리가 들리게 동영상(30초 이내)으로 찍어 주세요."}</p>
         <button class="drop" data-pick="1" ${S.preparing ? "disabled" : ""}>${S.preparing ? "동영상을 살펴보는 중이에요…" : m ? "다른 사진·동영상으로 바꾸기" : "사진·동영상 찍기 또는 고르기"}</button>
@@ -79,9 +79,10 @@ function render() {
     main.innerHTML = `<p class="spinner">${S.media?.kind === "video" ? "동영상 장면과 소리를 살펴보고 있어요…" : "살펴보고 있어요…"}</p>`;
   } else {
     const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
-    const price = pickPrice(item, parsePrice(S.priceText), r.priceGuess);
-    const v = decide({ diy: top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
     const who = resolveBrand(S.brand, S.productName, r.productGuess ?? "");
+    const cost = repairCost(top, who.brand);
+    const price = pickPrice(priceTable(item, who.brand), parsePrice(S.priceText), r.priceGuess);
+    const v = decide({ diy: top.diy, repairMax: cost.max, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
     const steps = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: r.label, purchase: S.purchase });
     const replacing = v === "replace";
     let todo, more;
@@ -116,8 +117,8 @@ function render() {
       <section class="verdict">
         <div class="label">${item.name} 진단 결과</div>
         <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
-        <div class="compare"><div class="cell">고치는 값: <strong>${range(top.repairMin, top.repairMax)}</strong></div>
-        <div class="cell">${price.source === "user" ? "산 값" : "새로 사는 값"}: <strong>${range(price.min, price.max)}</strong></div></div>
+        <div class="compare"><div class="cell">고치는 값: <strong>${range(cost.min, cost.max)}</strong></div>
+        <div class="cell">${newPriceLabel(price.source)}: <strong>${range(price.min, price.max)}</strong></div></div>
         ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
       <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? big(todo.action) : ""}
         ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
@@ -127,7 +128,7 @@ function render() {
         ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
         <ul class="list">${r.candidates.map((c) => { const f = faultById(c.faultId);
           return `<li><div><strong>${f.name}</strong> · ${LIKELY[c.likelihood]} · ${DIY[f.diy]}</div><div>${esc(c.reason)}</div><div>확인 방법: ${f.check}</div>${f.safety ? `<div class="warn">⚠️ ${f.safety}</div>` : ""}</li>`; }).join("")}</ul>
-        <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${COST_SOURCE}, ${COST_DATE}</p>
+        <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${cost.source ?? `${COST_SOURCE}, ${COST_DATE}`}</p>
         <p class="small">AI 추정이라 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요. 이 HTML 프로토타입은 서버 없이 증상 글자와 소리 수치로만 추정해요.</p>
         <button class="btn btn-secondary" data-go="retry">제품 이름·가격 고쳐서 다시 진단</button></details>
       <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}" ${S.voted ? "disabled" : ""}>${x}</button>`).join(" ")}</div>
@@ -153,7 +154,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "restart") { stopSpeaking(); set({ speaking: false, noVoice: false }); reset("input"); }
   else if (d.go === "retry") set({ step: "input", result: null, voted: "" });
   else if (d.cat) set({ category: d.cat, itemId: "", symptom: "" });
-  else if (d.item) set({ itemId: d.item });
+  else if (d.item) set({ itemId: d.item, ...(brandsFor(d.item).some((b) => b.id === S.brand) ? {} : { brand: "other" }) });
   else if (d.brand) set({ brand: d.brand });
   else if (d.buy) set({ purchase: d.buy });
   else if (d.go === "wrong") set({ reported: true });

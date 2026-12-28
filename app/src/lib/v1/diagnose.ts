@@ -2,7 +2,8 @@
 // 사진과 증상은 저장하지 않아요. AI가 사진을 못 봤으면 증상 규칙으로 대신 답하지 않고 실패로 알려요.
 import process from "node:process";
 import { z } from "zod";
-import { COST_DATE, COST_SOURCE, faultById, itemById, ITEMS } from "../../data/faults.ts";
+import { COST_DATE, COST_SOURCE, faultById, itemById, ITEMS, priceTable, repairCost } from "../../data/faults.ts";
+import { matchBrand } from "../../data/repair-links.ts";
 import { AI_NOTICE } from "../ai-notice.ts";
 import { isDanger } from "../checks.ts";
 import type { diagnose, DiagnoseResult } from "../diagnose.ts";
@@ -38,7 +39,8 @@ export async function handleDiagnose(req: Request, run: typeof diagnose, take: T
     return fail(502, "AI_FAILED", "AI가 답하지 못했어요. 잠시 후 다시 시도해 주세요.");
   }
   const danger = isDanger(item.category, symptom);
-  const price = pickPrice(item, null, d.priceGuess);
+  const brand = matchBrand(d.productGuess); // 사진에서 알아본 회사의 공식 수리비가 있으면 그 값으로
+  const price = pickPrice(priceTable(item, brand), null, d.priceGuess);
   return {
     status: 200,
     body: {
@@ -46,12 +48,12 @@ export async function handleDiagnose(req: Request, run: typeof diagnose, take: T
       unsure: d.unsure,
       observation: d.observation,
       candidates: d.candidates.map((c) => {
-        const f = faultById(c.faultId)!;
+        const f = faultById(c.faultId)!, cost = repairCost(f, brand);
         return {
           faultId: f.id, name: f.name, likelihood: c.likelihood, reason: c.reason, check: f.check,
           safety: f.safety ?? null,
           diy: danger ? "pro" : f.diy, // 탄 냄새·불꽃이면 어떤 원인이든 직접 고치기로 이어지지 않게
-          repairMin: f.repairMin, repairMax: f.repairMax,
+          repairMin: cost.min, repairMax: cost.max,
         };
       }),
       // 알아보지 못했으면 가격을 붙이지 않아요
