@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePrice, pickPrice } from "./price.ts";
+import { PRICE_SOURCE_TEXT, newPriceLabel, parsePrice, pickPrice } from "./price.ts";
 import { decide } from "./verdict.ts";
 
 test("가격 읽기", () => {
@@ -23,4 +23,10 @@ test("3만원 운동화에 수선비 2만원이면 바꾸기", () => {
 test("같은 수선비라도 20만원 운동화면 고치기", () => {
   const p = pickPrice(table, 200000);
   assert.equal(decide({ diy: "normal", repairMax: 20000, newPriceMin: p.min, newPriceMax: p.max, age: "1to3" }), "repair");
+});
+test("표에서 가져온 새 제품 가격은 예시라고 밝힘", () => {
+  assert.equal(newPriceLabel("table"), "새로 사는 값 (예시 가격)");
+  assert.equal(newPriceLabel("ai"), "새로 사는 값 (AI 추정)");
+  assert.equal(newPriceLabel("user"), "산 값");
+  assert.match(PRICE_SOURCE_TEXT.table, /예시 가격/);
 });

@@ -29,5 +29,8 @@ export function pickPrice(
 export const PRICE_SOURCE_TEXT: Record<PriceSource, string> = {
   user: "직접 적어 주신 가격",
   ai: "제품 이름으로 AI가 추정한 가격",
-  table: "같은 종류 제품 평균 (예시값)",
+  table: "예시 가격 (공식 가격이 아니에요. 아는 가격을 적으면 그 가격으로 비교해요)",
 };
+
+// 결과 화면에서 새 제품 가격 앞에 붙이는 이름. 확인된 가격처럼 보이지 않게 어디서 온 값인지 함께 적음
+export const newPriceLabel = (source: PriceSource) => ({ user: "산 값", ai: "새로 사는 값 (AI 추정)", table: "새로 사는 값 (예시 가격)" })[source];

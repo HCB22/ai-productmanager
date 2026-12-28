@@ -488,3 +488,81 @@ test("13. 첫 AI 모델이 막히거나 엉뚱한 답을 하면 다음 모델에
     assert.deepEqual([r.status, r.json.model, r.json.candidates[0].faultId, r.refunds.length], [200, "google/m2", "kettle-switch", 0]);
   }
 });
+
+// ───────── 12-28: 가격 바로잡기, 세탁기·냉장고, 남은 AI 횟수, 멀쩡한 물건 제목 ─────────
+test("11. 애플을 고르면 애플 공식 수리비를, 회사를 모르면 아이폰 값을 따로 알려 줘요", async (t) => {
+  const run = async (brand) => {
+    const { page } = await open(t, undefined, stored());
+    await toSymptom(page, { item: "smartphone", brand });
+    await page.click("[data-hint='화면이 깨졌어요']"); await page.click("#run"); await page.waitForSelector(".compare");
+    return page.locator(".verdict").innerText();
+  };
+  const apple = await run("apple"), none = await run();
+  assert.match(apple, /25\.3만원 ~ 75\.1만원/); assert.match(apple, /고민해 볼 만해요/); assert.match(apple, /새로 사는 값 \(예시 가격\)/);
+  assert.match(none, /15만원 ~ 40만원/); assert.match(none, /아이폰이라면 고치는 값이 25\.3만원 ~ 75\.1만원/);
+});
+test("11. 애플은 휴대폰·이어폰에서만 보이고, 다른 물건으로 바꾸면 풀려요", async (t) => {
+  const { page } = await open(t);
+  await page.click("[data-go='s1']"); await page.click("[data-cat='appliance']"); await page.click("[data-item='smartphone']"); await page.click("[data-brand='apple']");
+  await page.click("[data-item='kettle']");
+  assert.equal(await page.locator("[data-brand='apple']").count(), 0);
+  assert.equal(await page.locator("[data-brand='other']").getAttribute("aria-pressed"), "true");
+});
+test("11. 가족에게 보내는 글에도 예시 가격이라고 적혀요", async (t) => {
+  const { page } = await open(t, undefined, stored(), { permissions: ["clipboard-read", "clipboard-write"] });
+  await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
+  await toSymptom(page); await page.click(POWER); await page.click("#run"); await page.waitForSelector(".compare");
+  await page.click("[data-go='share']"); await page.getByText("복사했어요").waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /새로 사는 값 \(예시 가격\)/);
+});
+test("12. 세탁기·냉장고를 바로 고르고, 값 없이 할 일과 전기 사용량을 보여 줘요", async (t) => {
+  const { page, count } = await open(t);
+  await toSymptom(page, { item: "washer", brand: "lg" });
+  await page.click("[data-hint='물이 안 빠져요']"); await page.click("#run"); await page.waitForSelector(".verdict");
+  const v = await page.locator(".verdict").innerText();
+  assert.match(v, /세탁기 진단 결과/); assert.match(v, /배수 필터/); assert.doesNotMatch(v, /만원|청소해 보세요/);
+  await page.getByRole("heading", { name: "세탁기 전기 사용량 (참고)" }).waitFor();
+  assert.equal(count("POST", "diagnoses"), 0);
+  await page.click("#brand"); assert.match(await page.locator(".hist-btn").innerText(), /세탁기/);
+});
+test("12. 냉장고는 김치냉장고로 바꿔 전기 사용량을 찾을 수 있어요", async (t) => {
+  const { page, calls } = await open(t, (c) => (c.path === "energy-info" ? { json: { exact: false, items: [] } } : null));
+  await toSymptom(page, { item: "fridge" });
+  await page.click("[data-hint='소리가 커요']"); await page.click("#run"); await page.waitForSelector(".energy");
+  await page.click("[data-enkind='kimchi']"); await page.fill("[data-model=my]", "DOH222DF1"); await page.click("[data-enfind=my]");
+  await page.getByText("찾지 못했어요").waitFor();
+  assert.deepEqual(calls.filter((c) => c.path === "energy-info").map((c) => c.body), [{ kind: "kimchi", model: "DOH222DF1" }]);
+});
+const leftText = (page) => page.locator("[data-aileft]");
+test("13. 진단하기 전에 남은 AI 횟수를 보여 주고, 쓰고 나면 다시 물어봐요", async (t) => {
+  let left = 3;
+  const { page } = await open(t, (c) => (c.path === "ai_quota_left" ? { json: left } : c.path === "ai-diagnose" ? (left--, { json: AI_OK }) : null), stored(true));
+  await toSymptom(page); await leftText(page).getByText("오늘 3번 더 쓸 수 있어요").waitFor();
+  await page.fill("#symptom", "전원이 안 켜져요"); await page.click("#run"); await page.waitForSelector(".compare");
+  await page.locator("summary", { hasText: "자세히 보기" }).click(); await page.click("[data-go='retry']");
+  await leftText(page).getByText("오늘 2번 더 쓸 수 있어요").waitFor();
+});
+test("13. 다 썼거나 횟수를 모를 때도 틀린 숫자를 보여 주지 않아요", async (t) => {
+  const zero = await open(t, (c) => (c.path === "ai_quota_left" ? { json: 0 } : null), stored(true));
+  await toSymptom(zero.page); await leftText(zero.page).getByText("오늘은 AI 진단을 더 쓸 수 없어요").waitFor();
+  const bad = await open(t, (c) => (c.path === "ai_quota_left" ? { status: 404, json: {} } : null), stored(true));
+  await toSymptom(bad.page); await bad.page.waitForTimeout(300);
+  assert.equal(await leftText(bad.page).innerText(), "AI 진단은 하루 5번까지 쓸 수 있어요.");
+  const off = await open(t, undefined, stored(false));
+  await toSymptom(off.page); assert.equal(await leftText(off.page).count(), 0); assert.equal(off.count("POST", "ai_quota_left"), 0);
+});
+test("14. 물건은 보이는데 고장이 안 보이면 그렇게 말하고, 못 알아본 경우와 구분해요", async (t) => {
+  const title = async (unsureWhy) => {
+    const { page } = await open(t, (c) => (c.path === "ai-diagnose" ? { json: { ...AI_OK, candidates: [], unsure: true, unsureWhy } } : null), stored(true));
+    await toSymptom(page, { photo: true }); await page.click("#run"); await page.waitForSelector(".verdict h1");
+    return page.locator(".verdict h1").innerText();
+  };
+  assert.equal(await title("looks_ok"), "사진에서는 고장이 안 보여요");
+  assert.equal(await title(null), "어디가 고장 났는지 알아보지 못했어요");
+});
+test("14. 서버는 사진이 있을 때만 '멀쩡해 보임'을 전해요", async () => {
+  const fine = { ...AI_OK, candidates: [], unsure: true, unsureWhy: "looks_ok" };
+  const photo = await callFunction(answer(fine)), text = await callFunction(answer(fine), { input: { itemId: "washer", symptom: "이상해요" } });
+  assert.deepEqual([photo.json.unsure, photo.json.unsureWhy], [true, "looks_ok"]);
+  assert.deepEqual([text.status, text.json.unsureWhy], [200, null]);  // 세탁기도 서버가 받아요
+});

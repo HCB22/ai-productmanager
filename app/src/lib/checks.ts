@@ -13,11 +13,11 @@ export const STOP_NOW = "바로 전원을 끄고 코드를 뽑으세요. 고칠 
 // 콘센트에 꽂아 쓰지 않는 가전
 const CORDLESS = new Set(["earbuds", "vacuum", "smartphone"]);
 // 전기가 안 들어올 때와 증상이 같은 고장
-const POWER_FAULTS = new Set(["kettle-switch", "microwave-door", "hairdryer-cord", "rice-heater", "fan-motor", "airfryer-power", "heat-controller", "humid-power", "other-power"]);
+const POWER_FAULTS = new Set(["kettle-switch", "microwave-door", "hairdryer-cord", "rice-heater", "fan-motor", "airfryer-power", "heat-controller", "humid-power", "washer-power", "fridge-power", "other-power"]);
 // 충전이 안 되거나 금방 꺼질 때와 증상이 같은 고장
 const CHARGE_FAULTS = new Set(["earbuds-case", "phone-port", "vacuum-battery", "other-battery"]);
 // 물이 새거나 전선·열선이 상했으면 다른 콘센트에 꽂아 보는 것도 위험해요
-const NEVER_PLUG = new Set(["kettle-leak", "heat-wire", "other-leak", "other-burning"]);
+const NEVER_PLUG = new Set(["kettle-leak", "heat-wire", "washer-leak", "fridge-drain", "other-leak", "other-burning"]);
 
 const squeeze = (s: string) => s.replace(/\s/g, "");
 const DANGER = /탄내|탄냄새|타는냄새|타는듯|탔|연기|불꽃|스파크|불이(났|붙)|감전|찌릿|부풀/;

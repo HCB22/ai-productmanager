@@ -1,6 +1,8 @@
 // 고장 유형 DB (MVP 시드 데이터)
-// ⚠️ 수리비·새 제품 가격은 팀 검수 전 "예시 범위"입니다. Day 5에 출처를 조사해 교체하세요.
+// ⚠️ 수리비·새 제품 가격은 "예시 범위"입니다. 공식 가격으로 확인한 수리비에만 costSource(출처)를 적어요.
 // AI는 이 목록 안에서만 원인을 고릅니다 (DB에 없는 원인·가격을 지어내지 않음).
+
+import type { Brand } from "./repair-links.ts";
 
 export type Category = "appliance" | "clothing";
 export type DiyLevel = "easy" | "normal" | "pro";
@@ -11,6 +13,7 @@ export interface Item {
   name: string;
   newPriceMin: number;
   newPriceMax: number;
+  brandPrice?: Partial<Record<Brand, { newPriceMin: number; newPriceMax: number }>>; // 회사마다 가격대가 크게 다를 때
 }
 
 // 고장 원인 (값 없음). 값까지 아는 고장은 아래 FaultType
@@ -28,18 +31,20 @@ export interface FaultCause {
 export interface FaultType extends FaultCause {
   repairMin: number;
   repairMax: number;
+  costSource?: string; // 공식 가격으로 확인했을 때만
+  brandCost?: Partial<Record<Brand, { name: string; min: number; max: number; source: string }>>; // 회사 공식 수리비가 따로 있을 때 (name: 화면에 부르는 이름)
 }
 
 export const COST_SOURCE = "팀 조사 예시값 (검수 전)";
 export const COST_DATE = "2026-12-16";
 
 export const ITEMS: Item[] = [
-  { id: "earbuds", category: "appliance", name: "무선 이어폰", newPriceMin: 50000, newPriceMax: 250000 },
+  { id: "earbuds", category: "appliance", name: "무선 이어폰", newPriceMin: 50000, newPriceMax: 250000, brandPrice: { apple: { newPriceMin: 199000, newPriceMax: 369000 } } }, // AirPods 5 ~ AirPods Pro 3 (apple.com/kr, 2026-12-28 확인)
   { id: "kettle", category: "appliance", name: "전기포트", newPriceMin: 20000, newPriceMax: 60000 },
   { id: "microwave", category: "appliance", name: "전자레인지", newPriceMin: 90000, newPriceMax: 250000 },
   { id: "hairdryer", category: "appliance", name: "드라이기", newPriceMin: 20000, newPriceMax: 150000 },
   { id: "vacuum", category: "appliance", name: "무선 청소기", newPriceMin: 150000, newPriceMax: 700000 },
-  { id: "smartphone", category: "appliance", name: "휴대폰", newPriceMin: 200000, newPriceMax: 1500000 },
+  { id: "smartphone", category: "appliance", name: "휴대폰", newPriceMin: 200000, newPriceMax: 1500000, brandPrice: { apple: { newPriceMin: 1150000, newPriceMax: 1990000 } } },
   { id: "rice_cooker", category: "appliance", name: "전기밥솥", newPriceMin: 60000, newPriceMax: 400000 },
   { id: "fan", category: "appliance", name: "선풍기", newPriceMin: 30000, newPriceMax: 150000 },
   { id: "airfryer", category: "appliance", name: "에어프라이어", newPriceMin: 40000, newPriceMax: 250000 },
@@ -53,13 +58,18 @@ export const ITEMS: Item[] = [
   { id: "bag", category: "clothing", name: "가방", newPriceMin: 40000, newPriceMax: 300000 },
 ];
 
+// 애플 수리 대행 업체 큐에이드의 공개 가격표 https://m.q-aid.co.kr/appleService/price (부가세 포함, 2026-12-28 확인)
+const QAID_IPHONE = "큐에이드 애플 수리 가격표 (2026-12-01 기준)";
+const QAID_AIRPODS = "큐에이드 애플 수리 가격표 (2025-09-22 기준)";
 const ELEC = "전기 제품 내부 분해는 감전·화재 위험이 있어요. 전문가에게 맡기세요.";
 
 export const FAULTS: FaultType[] = [
   // 무선 이어폰
-  { id: "earbuds-one-side", itemId: "earbuds", name: "한쪽 유닛 배터리·스피커 고장", symptoms: ["한쪽만 안 들림", "한쪽 소리 작음"], check: "케이스에 넣고 초기화(페어링 재설정)해도 같은지 확인", diy: "pro", repairMin: 30000, repairMax: 90000 },
+  { id: "earbuds-one-side", itemId: "earbuds", name: "한쪽 유닛 배터리·스피커 고장", symptoms: ["한쪽만 안 들림", "한쪽 소리 작음"], check: "케이스에 넣고 초기화(페어링 재설정)해도 같은지 확인", diy: "pro", repairMin: 30000, repairMax: 90000,
+    brandCost: { apple: { name: "에어팟", min: 90000, max: 150000, source: QAID_AIRPODS } } },
   { id: "earbuds-mesh", itemId: "earbuds", name: "스피커망 이물질 막힘", symptoms: ["소리 작음", "먹먹함"], check: "스피커망에 귀지·먼지가 보이는지 확인", diy: "easy", repairMin: 0, repairMax: 10000, supplies: ["이어폰 청소 키트", "부드러운 솔", "알코올 솜"] },
-  { id: "earbuds-case", itemId: "earbuds", name: "충전 케이스 접점 불량", symptoms: ["충전 안 됨", "케이스 불 안 들어옴"], check: "케이스 안쪽 금속 접점을 마른 면봉으로 닦아 보기", diy: "easy", repairMin: 0, repairMax: 60000, supplies: ["면봉", "무수 알코올"] },
+  { id: "earbuds-case", itemId: "earbuds", name: "충전 케이스 접점 불량", symptoms: ["충전 안 됨", "케이스 불 안 들어옴"], check: "케이스 안쪽 금속 접점을 마른 면봉으로 닦아 보기", diy: "easy", repairMin: 0, repairMax: 60000, supplies: ["면봉", "무수 알코올"],
+    brandCost: { apple: { name: "에어팟", min: 0, max: 150000, source: QAID_AIRPODS } } },
   // 전기포트
   { id: "kettle-switch", itemId: "kettle", name: "전원 스위치 고장", symptoms: ["스위치 안 눌림", "전원 안 켜짐"], check: "다른 콘센트에 꽂아도 같은지 확인", diy: "pro", repairMin: 10000, repairMax: 25000, safety: ELEC },
   { id: "kettle-scale", itemId: "kettle", name: "물때(석회) 쌓임", symptoms: ["소음", "늦게 끓음", "하얀 가루"], check: "내부 바닥에 하얀 물때가 있는지 확인 (구연산 세척)", diy: "easy", repairMin: 0, repairMax: 3000, supplies: ["구연산"] },
@@ -74,15 +84,17 @@ export const FAULTS: FaultType[] = [
   { id: "hairdryer-heater", itemId: "hairdryer", name: "히터 열선 고장", symptoms: ["찬바람만 나옴"], check: "온도 버튼을 바꿔도 찬바람인지 확인", diy: "pro", repairMin: 20000, repairMax: 40000, safety: ELEC },
   // 무선 청소기
   { id: "vacuum-battery", itemId: "vacuum", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "사용 시간 짧음"], check: "완충 후 사용 시간이 처음보다 절반 이하인지 확인", diy: "easy", repairMin: 50000, repairMax: 150000, supplies: ["무선청소기 호환 배터리"] },
-  { id: "vacuum-brush", itemId: "vacuum", name: "브러시 머리카락 엉킴", symptoms: ["브러시 안 돎", "흡입 약함"], check: "헤드를 분리해 브러시에 머리카락이 감겼는지 확인", diy: "easy", repairMin: 0, repairMax: 40000, supplies: ["가위", "청소기 브러시 교체용"] },
-  { id: "vacuum-filter", itemId: "vacuum", name: "필터 막힘", symptoms: ["흡입 약함", "소음 큼", "이상한 소리"], check: "먼지통 필터를 빼서 물세척 후 완전히 말리기", diy: "easy", repairMin: 0, repairMax: 25000, supplies: ["무선청소기 필터 교체용"] },
+  { id: "vacuum-brush", itemId: "vacuum", name: "브러시 머리카락 엉킴", symptoms: ["브러시 안 돎", "흡입 약함"], check: "헤드를 분리해 브러시에 머리카락이 감겼는지 확인", diy: "easy", repairMin: 0, repairMax: 152000, costSource: "흡입구를 통째로 바꿀 때 LG전자 공식 판매가 (2026-12-23 확인)", supplies: ["가위", "청소기 브러시 교체용"] },
+  { id: "vacuum-filter", itemId: "vacuum", name: "필터 막힘", symptoms: ["흡입 약함", "소음 큼", "이상한 소리"], check: "먼지통 필터를 빼서 물세척 후 완전히 말리기", diy: "easy", repairMin: 0, repairMax: 33300, costSource: "LG전자 공식 필터 판매가 (2026-12-23 확인)", supplies: ["무선청소기 필터 교체용"] },
   // 휴대폰
-  { id: "phone-screen", itemId: "smartphone", name: "화면(액정) 깨짐", symptoms: ["화면 깨짐", "금 감", "터치 안 됨"], check: "화면에 금이 갔거나 터치가 안 되는 곳이 있는지 확인", diy: "pro", repairMin: 150000, repairMax: 400000 },
-  { id: "phone-battery", itemId: "smartphone", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "배터리 빨리 닳음", "뜨거워짐"], check: "설정의 배터리 메뉴에서 배터리 상태(성능)가 80% 아래인지 확인", diy: "pro", repairMin: 50000, repairMax: 130000, safety: "배터리가 부풀었으면 바로 쓰지 말고 서비스센터에 가져가세요. 누르거나 뜯지 마세요." },
+  { id: "phone-screen", itemId: "smartphone", name: "화면(액정) 깨짐", symptoms: ["화면 깨짐", "금 감", "터치 안 됨"], check: "화면에 금이 갔거나 터치가 안 되는 곳이 있는지 확인", diy: "pro", repairMin: 150000, repairMax: 400000,
+    brandCost: { apple: { name: "아이폰", min: 253000, max: 751000, source: QAID_IPHONE } } },
+  { id: "phone-battery", itemId: "smartphone", name: "배터리 수명 저하", symptoms: ["금방 꺼짐", "배터리 빨리 닳음", "뜨거워짐"], check: "설정의 배터리 메뉴에서 배터리 상태(성능)가 80% 아래인지 확인", diy: "pro", repairMin: 50000, repairMax: 130000, safety: "배터리가 부풀었으면 바로 쓰지 말고 서비스센터에 가져가세요. 누르거나 뜯지 마세요.",
+    brandCost: { apple: { name: "아이폰", min: 106000, max: 195000, source: QAID_IPHONE } } },
   { id: "phone-port", itemId: "smartphone", name: "충전 단자 먼지 막힘", symptoms: ["충전 안 됨", "선 흔들면 충전됨"], check: "충전 구멍 안에 먼지가 있는지 불빛으로 비춰 보기 (핀·쇠붙이로 쑤시지 마세요)", diy: "easy", repairMin: 0, repairMax: 50000, supplies: ["휴대폰 충전단자 청소 솔"] },
   // 전기밥솥
   { id: "rice-gasket", itemId: "rice_cooker", name: "뚜껑 고무패킹 낡음", symptoms: ["김 샘", "뚜껑에서 김 나옴", "밥 설익음"], check: "뚜껑 안쪽 고무패킹이 딱딱하거나 찢어졌는지 확인", diy: "easy", repairMin: 5000, repairMax: 20000, supplies: ["밥솥 고무패킹"] },
-  { id: "rice-pot", itemId: "rice_cooker", name: "내솥 코팅 벗겨짐", symptoms: ["밥 눌어붙음", "코팅 벗겨짐"], check: "내솥 바닥에 코팅이 벗겨진 곳이 있는지 확인", diy: "easy", repairMin: 30000, repairMax: 80000, supplies: ["밥솥 내솥"] },
+  { id: "rice-pot", itemId: "rice_cooker", name: "내솥 코팅 벗겨짐", symptoms: ["밥 눌어붙음", "코팅 벗겨짐"], check: "내솥 바닥에 코팅이 벗겨진 곳이 있는지 확인", diy: "easy", repairMin: 30000, repairMax: 115000, costSource: "가장 비싼 값은 쿠쿠 공식 내솥 판매가 (2026-12-23 확인)", supplies: ["밥솥 내솥"] },
   { id: "rice-heater", itemId: "rice_cooker", name: "가열 부품·센서 고장", symptoms: ["밥 안 됨", "전원 안 켜짐", "에러 표시"], check: "화면에 에러 번호가 뜨면 적어 두기 (서비스센터에 알려 주세요)", diy: "pro", repairMin: 30000, repairMax: 100000, safety: ELEC },
   // 선풍기
   { id: "fan-motor", itemId: "fan", name: "모터 축 뻑뻑함·모터 고장", symptoms: ["날개 느림", "안 돌아감", "탄 냄새"], check: "전원을 뽑고 날개를 손으로 돌려 뻑뻑한지 확인 (탄 냄새가 나면 바로 사용 중지)", diy: "pro", repairMin: 15000, repairMax: 40000, safety: ELEC },
@@ -123,8 +135,33 @@ export const FAULTS: FaultType[] = [
   { id: "shoes-sole", itemId: "dress_shoes", name: "밑창 떨어짐·구멍", symptoms: ["밑창 벌어짐", "밑창 구멍", "물 샘"], check: "밑창이 떨어진 건지, 구멍이 난 건지 확인", diy: "pro", repairMin: 20000, repairMax: 60000 },
   { id: "shoes-scuff", itemId: "dress_shoes", name: "가죽 긁힘·색 빠짐", symptoms: ["긁힘", "색 바램", "가죽 갈라짐"], check: "긁힌 곳이 겉만 상했는지, 가죽이 갈라졌는지 확인", diy: "easy", repairMin: 0, repairMax: 20000, supplies: ["구두약", "가죽 크림"] },
   // 가방
-  { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 10000, repairMax: 30000, supplies: ["가죽 수선 바늘 실 세트", "가방 끈 교체용"] },
-  { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 25000, supplies: ["지퍼 슬라이더 교체 키트", "롱노즈 펜치"] },
+  { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 10000, repairMax: 60000, costSource: "금강제화 공식 수선비 (2026-12-23 확인)", supplies: ["가죽 수선 바늘 실 세트", "가방 끈 교체용"] },
+  { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 8000, repairMax: 40000, costSource: "가장 비싼 값은 금강제화 공식 수선비 (2026-12-23 확인)", supplies: ["지퍼 슬라이더 교체 키트", "롱노즈 펜치"] },
+];
+
+// 세탁기·냉장고: 삼성·LG 모두 고장별 수리비를 공개하지 않아서("점검 후 안내") 값을 두지 않음 → "그 외"처럼 고치기/바꾸기 결론도 계산하지 않음
+export const UNPRICED_ITEMS: Pick<Item, "id" | "category" | "name">[] = [
+  { id: "washer", category: "appliance", name: "세탁기" },
+  { id: "fridge", category: "appliance", name: "냉장고" },
+];
+const HEAVY = "무거워서 혼자 옮기면 다칠 수 있어요. 옮기지 말고 기사를 부르세요.";
+export const UNPRICED_FAULTS: FaultCause[] = [
+  // 세탁기
+  { id: "washer-drain", itemId: "washer", name: "배수 필터·호스 막힘", symptoms: ["물 안 빠짐", "탈수 안 됨"], check: "전원을 끄고, 배수 호스가 꺾였는지, 배수 필터에 찌꺼기가 끼었는지 확인", diy: "easy" },
+  { id: "washer-inlet", itemId: "washer", name: "물 들어오는 길 막힘", symptoms: ["물 안 나옴", "물 안 받아짐"], check: "수도꼭지가 열려 있는지, 물 들어오는 호스가 꺾이거나 얼었는지 확인", diy: "easy" },
+  { id: "washer-balance", itemId: "washer", name: "빨래 쏠림·수평 안 맞음", symptoms: ["심하게 흔들림", "탈수할 때 쿵쿵 소리"], check: "빨래를 고르게 펴고, 세탁기가 기울거나 흔들리지 않는지 확인", diy: "easy" },
+  { id: "washer-dirty", itemId: "washer", name: "세탁조 때·곰팡이", symptoms: ["냄새", "빨래에 찌꺼기"], check: "세탁조 청소 세제로 통세척을 한 번 돌려 보기", diy: "easy" },
+  { id: "washer-leak", itemId: "washer", name: "호스·문 패킹에서 물 샘", symptoms: ["물 샘", "바닥 젖음"], check: "수도꼭지를 잠그고, 어디가 젖었는지 눈으로만 확인", diy: "pro", safety: "젖은 바닥에서 코드를 만지면 감전될 수 있어요. 물기를 피하고 쓰지 마세요." },
+  { id: "washer-door", itemId: "washer", name: "문 잠금장치 고장", symptoms: ["문 안 열림", "문 안 잠김"], check: "문 틈에 옷이 끼었는지, 통에 물이 남아 있는지 확인", diy: "pro", safety: "억지로 열면 다치거나 물이 쏟아질 수 있어요." },
+  { id: "washer-motor", itemId: "washer", name: "모터·벨트 고장", symptoms: ["통 안 돌아감", "윙 소리만 남"], check: "빨래를 줄여도 통이 안 돌아가는지 확인", diy: "pro", safety: ELEC },
+  { id: "washer-power", itemId: "washer", name: "전원·조작부 고장", symptoms: ["전원 안 켜짐", "버튼 안 눌림"], check: "다른 콘센트에 꽂아도 같은지 확인", diy: "pro", safety: ELEC },
+  // 냉장고
+  { id: "fridge-cooling", itemId: "fridge", name: "차갑게 하는 장치(컴프레서·냉매) 고장", symptoms: ["안 시원함", "음식 녹음"], check: "온도 설정이 맞는지, 뒤쪽과 옆쪽이 벽에 너무 붙지 않았는지 확인", diy: "pro", safety: HEAVY },
+  { id: "fridge-fan", itemId: "fridge", name: "찬 바람 도는 길 막힘·팬 고장", symptoms: ["냉동은 되는데 냉장 안 됨"], check: "안쪽 찬 바람 나오는 구멍을 음식이 막고 있는지 확인", diy: "pro", safety: ELEC },
+  { id: "fridge-gasket", itemId: "fridge", name: "문 고무패킹 낡음", symptoms: ["문 잘 안 닫힘", "성에 많이 낌"], check: "문 고무패킹이 더럽거나 찢어졌는지, 문에 종이를 끼웠을 때 쉽게 빠지는지 확인", diy: "normal" },
+  { id: "fridge-drain", itemId: "fridge", name: "물 빠지는 구멍 막힘", symptoms: ["안에 물 고임", "바닥에 물 샘"], check: "안쪽 맨 아래에 물이나 얼음이 고였는지 확인", diy: "pro", safety: "젖은 바닥에서 코드를 만지면 감전될 수 있어요. 바닥 물부터 닦아 주세요." },
+  { id: "fridge-noise", itemId: "fridge", name: "수평 안 맞음·벽에 닿아 떨림", symptoms: ["소음", "덜덜거림"], check: "냉장고가 벽이나 옆 물건에 닿았는지, 바닥에서 흔들리는지 확인", diy: "easy" },
+  { id: "fridge-power", itemId: "fridge", name: "전원·전선 쪽 고장", symptoms: ["전원 안 켜짐", "안쪽 불 안 들어옴"], check: "다른 콘센트에 꽂아도 같은지 확인", diy: "pro", safety: ELEC },
 ];
 
 // "그 외": 목록에 없는 가전. 제품마다 값이 달라 수리비·새 제품 가격을 두지 않음 → 결론(고치기/바꾸기)도 계산하지 않음.
@@ -145,7 +182,18 @@ export const itemById = (id: string) => ITEMS.find((i) => i.id === id);
 export const faultById = (id: string) => FAULTS.find((f) => f.id === id);
 export const faultsForItem = (itemId: string) => FAULTS.filter((f) => f.itemId === itemId);
 
-// "그 외"까지 포함해 찾기 (값이 필요 없는 곳에서만 사용)
-export const anyItemById = (id: string) => (id === OTHER_ITEM.id ? OTHER_ITEM : itemById(id));
-export const anyFaultById = (id: string): FaultCause | undefined => faultById(id) ?? OTHER_FAULTS.find((f) => f.id === id);
-export const anyFaultsForItem = (itemId: string): FaultCause[] => (itemId === OTHER_ITEM.id ? OTHER_FAULTS : faultsForItem(itemId));
+// 회사에 맞는 수리비. 회사 공식 값이 있으면 그것을, 없으면 기본 범위를 씀
+export function repairCost(f: FaultType, brand: Brand): { min: number; max: number; source?: string } {
+  const b = f.brandCost?.[brand];
+  return b ? { min: b.min, max: b.max, source: b.source } : { min: f.repairMin, max: f.repairMax, source: f.costSource };
+}
+// 회사에 맞는 새 제품 가격표 (lib/price.ts pickPrice에 넣음). 아이폰 수리비를 싼 휴대폰 값과 비교하지 않게
+export const priceTable = (item: Item, brand: Brand) => item.brandPrice?.[brand] ?? item;
+
+// 값이 없는 물건(세탁기·냉장고·"그 외")까지 포함해 찾기 (값이 필요 없는 곳에서만 사용)
+const NO_PRICE_ITEMS = [...UNPRICED_ITEMS, OTHER_ITEM];
+const NO_PRICE_FAULTS = [...UNPRICED_FAULTS, ...OTHER_FAULTS];
+export const hasNoPrice = (itemId: string) => NO_PRICE_ITEMS.some((i) => i.id === itemId);
+export const anyItemById = (id: string) => NO_PRICE_ITEMS.find((i) => i.id === id) ?? itemById(id);
+export const anyFaultById = (id: string): FaultCause | undefined => faultById(id) ?? NO_PRICE_FAULTS.find((f) => f.id === id);
+export const anyFaultsForItem = (itemId: string): FaultCause[] => (hasNoPrice(itemId) ? NO_PRICE_FAULTS.filter((f) => f.itemId === itemId) : faultsForItem(itemId));

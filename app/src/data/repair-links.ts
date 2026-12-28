@@ -70,6 +70,10 @@ export const BRANDS: { id: Brand; name: string }[] = [
   { id: "other", name: "다른 회사·모름" },
 ];
 
+// 애플은 휴대폰·이어폰에서만 보여 줌 (수리비가 크게 달라서 직접 고를 수 있어야 함)
+export const brandsFor = (itemId: string): typeof BRANDS =>
+  itemId === "smartphone" || itemId === "earbuds" ? [...BRANDS.slice(0, -1), { id: "apple", name: MAKER_BY_ID.get("apple")!.name }, BRANDS.at(-1)!] : BRANDS;
+
 // 글(제품 이름, AI가 사진에서 읽은 제품) 속 회사 이름 찾기
 export function matchBrand(text: string | undefined | null): Brand {
   const t = (text ?? "").toLowerCase();
@@ -111,7 +115,7 @@ export const E_WASTE_PICKUP = { label: "폐가전 무상 방문수거 예약 (�
 
 // 폐가전 무상 방문수거 규칙 (출처: 강동구청 안내, 2026-12-17 확인. 지역마다 다를 수 있음)
 export const E_WASTE_SOURCE = { label: "출처: 강동구청 폐가전 무상 방문수거 안내", url: "https://gangdong.go.kr/web/newportal/contents/gdp_005_004_010_004_002" };
-// 높이 1m 이상 대형 가전. 지금 MVP 품목(이어폰·전기포트·전자레인지·드라이기·무선 청소기)은 모두 소형
+// 높이 1m 이상 대형 가전. 목록의 나머지 가전은 모두 소형
 const LARGE_APPLIANCES = new Set<string>(["tv", "fridge", "aircon", "washer"]);
 export const isLargeAppliance = (itemId: string) => LARGE_APPLIANCES.has(itemId);
 
@@ -163,6 +167,8 @@ export const SHOP_QUERY: Record<string, string> = {
   airfryer: "소형가전 수리",
   heating_pad: "전기장판 수리",
   humidifier: "가습기 수리",
+  washer: "세탁기 수리",
+  fridge: "냉장고 수리",
   other_appliance: "가전 수리",
   padding: "옷 수선",
   jeans: "옷 수선",

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, type Category } from "@/data/faults";
-import { BRANDS, E_WASTE_SOURCE, REPLACE_NOTE, eWasteAnswer, eWasteRules, makerById, mapLinks, replaceLinks, repairLinks, resolveBrand, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
+import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, priceTable, repairCost, type Category } from "@/data/faults";
+import { E_WASTE_SOURCE, REPLACE_NOTE, eWasteAnswer, eWasteRules, makerById, mapLinks, replaceLinks, repairLinks, brandsFor, resolveBrand, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
 import { PURCHASES, contactSteps, type ContactStep, type Purchase } from "@/lib/contacts";
 import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
 import { buildShareText, shareText } from "@/lib/share";
@@ -13,7 +13,7 @@ import { SYMPTOM_CHIPS } from "@/data/symptom-words";
 import { decide, routeForVerdict, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
 import { preparePhoto, prepareVideo, type Prepared } from "@/lib/media";
 import type { DiagnoseResult } from "@/lib/diagnose";
-import { parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "@/lib/price";
+import { newPriceLabel, parsePrice, pickPrice, PRICE_SOURCE_TEXT } from "@/lib/price";
 
 type Step = "home" | "input" | "loading" | "result" | "error";
 
@@ -278,11 +278,14 @@ export default function Home() {
   };
 
   const item = itemById(itemId);
+  // 회사: 고른 칩 > 적은 제품 이름 > 라벨의 제조원 > AI가 사진에서 알아본 제품
+  const who = resolveBrand(brand, productName, [result?.label?.maker, result?.productGuess].filter(Boolean).join(" "));
   const top = result?.candidates[0] ? faultById(result.candidates[0].faultId) : undefined;
   const danger = !!item && isDanger(item.category, symptom); // 탄 냄새·불꽃이면 직접 고치라고 하지 않음
-  const price = item ? pickPrice(item, userPrice, result?.priceGuess) : null;
+  const price = item ? pickPrice(priceTable(item, who.brand), userPrice, result?.priceGuess) : null;
+  const cost = top ? repairCost(top, who.brand) : null;
   const verdict: Verdict | null =
-    item && top && price ? decide({ diy: danger ? "pro" : top.diy, repairMax: top.repairMax, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
+    item && top && cost && price ? decide({ diy: danger ? "pro" : top.diy, repairMax: cost.max, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
   const track = (label: string) => send("next_action", { itemId, verdict: verdict ?? "unsure", value: label });
 
   // 소유 형태는 결론 규칙보다 먼저 (월세 옵션 → 집주인, 렌탈 → 렌탈 회사 AS·직접 고치기 숨김)
@@ -293,8 +296,6 @@ export default function Home() {
   const checks = item && result && own === "own" ? firstChecks({ category: item.category, itemId: item.id, symptom, fault: top }) : [];
   const shownVerdict: Verdict | null = verdict === "diy" && own === "rental_sub" ? "repair" : verdict;
 
-  // 회사: 고른 칩 > 적은 제품 이름 > 라벨의 제조원 > AI가 사진에서 알아본 제품
-  const who = resolveBrand(brand, productName, [result?.label?.maker, result?.productGuess].filter(Boolean).join(" "));
   const steps = item ? contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: result?.label, purchase }) : [];
 
   const replacing = verdict === "replace" && own === "own";
@@ -337,8 +338,8 @@ export default function Home() {
       itemName: item.name,
       symptom,
       title: notice?.title ?? (shownVerdict ? VERDICT_TEXT[shownVerdict].title : "사진을 다시 찍어 주세요"),
-      repairRange: top ? range(top.repairMin, top.repairMax) : undefined,
-      priceLabel: price?.source === "user" ? "산 가격" : "새 제품 가격",
+      repairRange: cost ? range(cost.min, cost.max) : undefined,
+      priceLabel: price ? newPriceLabel(price.source) : undefined,
       priceRange: top && price ? range(price.min, price.max) : undefined,
       cause: top?.name,
       note: checks.length ? `먼저 확인할 것: ${checks.join(" ")}` : undefined,
@@ -384,7 +385,7 @@ export default function Home() {
               </div>
               <div className="grid">
                 {ITEMS.filter((i) => i.category === category).map((i) => (
-                  <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => { if (i.id !== itemId) setSymptom(""); setItemId(i.id); }}><span aria-hidden="true">{ITEM_ICON[i.id]} </span>{i.name}</button>
+                  <button key={i.id} className="chip" aria-pressed={itemId === i.id} onClick={() => { if (i.id !== itemId) setSymptom(""); if (!brandsFor(i.id).some((b) => b.id === brand)) setBrand("other"); setItemId(i.id); }}><span aria-hidden="true">{ITEM_ICON[i.id]} </span>{i.name}</button>
                 ))}
               </div>
             </div>
@@ -393,7 +394,7 @@ export default function Home() {
               <div className="section">
                 <div className="step">2. 어느 회사 제품인가요?</div>
                 <div className="chips">
-                  {BRANDS.map((b) => (
+                  {brandsFor(itemId).map((b) => (
                     <button key={b.id} className="chip" aria-pressed={brand === b.id} onClick={() => setBrand(b.id)}>{b.name}</button>
                   ))}
                 </div>
@@ -531,9 +532,10 @@ export default function Home() {
                 <p>짐작한 원인: <strong>{top.name}</strong> ({LIKELY[result.candidates[0].likelihood]})</p>
                 {result.mode === "ai" && <p><strong>🤖 {AI_NOTICE}</strong></p>}
                 <div className="compare">
-                  <div className="cell">고치는 값: <strong>{range(top.repairMin, top.repairMax)}</strong></div>
-                  <div className="cell">{price!.source === "user" ? "산 값" : "새로 사는 값"}: <strong>{range(price!.min, price!.max)}</strong></div>
+                  <div className="cell">고치는 값: <strong>{range(cost!.min, cost!.max)}</strong></div>
+                  <div className="cell">{newPriceLabel(price!.source)}: <strong>{range(price!.min, price!.max)}</strong></div>
                 </div>
+                {who.from === "none" && Object.values(top.brandCost ?? {}).map((b) => <p key={b.name} className="small">{b.name}이라면 고치는 값이 {range(b.min, b.max)}이에요.</p>)}
                 {top.safety && <p className="warn">⚠️ {top.safety}</p>}
               </section>
             ) : (
@@ -639,7 +641,7 @@ export default function Home() {
                   })}
                 </ul>
               )}
-              {price && top && <p className="small">값 근거: {PRICE_SOURCE_TEXT[price.source]} · 고치는 값: {COST_SOURCE}, {COST_DATE}</p>}
+              {price && top && <p className="small">값 근거: {PRICE_SOURCE_TEXT[price.source]} · 고치는 값: {cost?.source ?? `${COST_SOURCE}, ${COST_DATE}`}</p>}
               <p className="small">
                 {result.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.
                 {result.mode === "demo" && " 지금은 데모 모드라 증상 글자로만 추정했어요."}

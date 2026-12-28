@@ -64,8 +64,20 @@
 - 결론이 없어서 서버(`diagnoses.verdict` 필수)에는 저장하지 않고 이 기기의 "지난 진단"에만 남겨요. 👍/👎도 받지 않아요.
 - `app/`(Next.js)과 `prototype/`에는 아직 없어요.
 
+## 세탁기·냉장고
+- 목록에서 바로 골라요. 고장 목록은 `app/src/data/faults.ts`의 `UNPRICED_ITEMS`·`UNPRICED_FAULTS`.
+- 삼성·LG가 고장별 수리비를 공개하지 않아서 "그 외"처럼 **값과 고치기/바꾸기 결론을 보여 주지 않고**, 이 기기에만 저장해요. 공식 수리비를 구하면 `ITEMS`·`FAULTS`로 옮기면 돼요.
+
+## 가격
+- 공식 가격으로 확인한 수리비에는 `costSource`(출처)를 적고, 결과의 "자세히 보기"에 나와요. 나머지는 예시 범위예요.
+- 애플은 수리비가 훨씬 비싸서 따로 둬요(`brandCost`). 새 제품 가격도 애플 값(`brandPrice`)과 비교해요. 휴대폰·이어폰에서만 "애플"을 고를 수 있어요.
+- 표에서 가져온 새 제품 가격에는 "예시 가격"이라고 붙여요.
+
+## 고친 뒤 다시 만들기
+`app/src`의 데이터·규칙이나 `preview/diagnose/*.js`를 고치면 `node tools/build-preview.mjs`. 고장 목록을 바꿨으면 `supabase/functions/ai-diagnose/build.sh`도 실행하고 함수를 다시 배포해요.
+
 ## 전기 사용량 (참고): 냉장고·세탁기
-- "그 외"에서 냉장고·김치냉장고·세탁기를 적으면 결과 화면에서 모델명으로 등록된 전기 사용량을 찾고, 새로 살 제품과 비교해요. **결론은 바꾸지 않아요.** 위험한 증상에는 보이지 않아요.
+- 냉장고·세탁기를 고르거나 "그 외"에 적으면 결과 화면에서 모델명으로 등록된 전기 사용량을 찾고, 새로 살 제품과 비교해요. **결론은 바꾸지 않아요.** 위험한 증상에는 보이지 않아요.
 - 자료: 한국에너지공단 [에너지소비효율 등급 제품 정보](https://www.data.go.kr/data/15100647/openapi.do) (무료, 개발용 10,000건).
 - 화면 규칙 `diagnose/energy.js`, 서버 `supabase/functions/energy-info`. 점검: `node --test tests/energy.test.cjs tests/energy-ui.test.cjs`
 - 키는 Supabase > Edge Functions > Secrets의 `DATA_GO_KR_KEY`에만 넣어요. **코드·config.js에 넣지 마세요.** 배포할 때 `verify_jwt`는 꺼요(로그인 없이 쓰는 기능, 모델명 모양·출처·횟수를 함수가 확인).
