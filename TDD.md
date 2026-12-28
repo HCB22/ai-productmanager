@@ -110,6 +110,7 @@ flowchart LR
 |---|---|---|:---:|
 | `POST /api/diagnose` | AI 원인 추정 + 수리처 종류 + 제품·라벨 읽기 | 품목, 증상, 사진(또는 장면 4컷·소리 그림), 브랜드, 연식, 소유 형태 → 원인 후보 ≤3, route, productGuess, label | ✅ |
 | `GET /api/centers` | 내 위치 근처 서비스센터·수리점 검색 | 위도·경도, 브랜드 → 장소 3~5곳 (키 없으면 지도 링크) | ✅ |
+| `POST /api/v1/diagnose`, `POST /api/v1/verdict`, `GET /api/v1/centers` | 다른 팀에 여는 API. 진단과 판정을 나눔 ([docs/13](docs/13_api-v1.md)) | 사진 → 원인 후보 / 금액·기간·난이도 → 판정 / 동네 이름 또는 좌표 → 수리점 ≤5곳 | ✅ 코드 / ⬜ 배포 |
 | `POST /api/feedback` | 👍/👎, 행동 클릭, 공유, 번호 틀림 신고 | kind, itemId, verdict, value → ok | ✅ |
 | Supabase REST | 내 진단 기록 저장·조회·삭제, 피드백 | 익명 토큰 + 진단 결과 텍스트 | ✅ 시험판 |
 
@@ -403,7 +404,7 @@ flowchart LR
 |---|---|---|:---:|
 | 시험판 | `preview/` | main에 머지하면 GitHub Pages가 자동 배포 (https://hcb22.github.io/ai-productmanager/preview/) | ✅ |
 | 정식 앱 | `app/` | Vercel에 저장소 연결, Root Directory = `app`, main 머지 시 자동 배포. PR마다 미리보기 주소 | ⬜ |
-| 환경변수 (Vercel) | `GEMINI_API_KEY`, `KAKAO_REST_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, 공개용 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_KEY` | Vercel 프로젝트 설정 | ⬜ |
+| 환경변수 (Vercel) | `GEMINI_API_KEY`, `KAKAO_REST_API_KEY`, `PARTNER_API_KEY`(다른 팀용 API), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, 공개용 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_KEY` | Vercel 프로젝트 설정 | ⬜ |
 | DB | Supabase gochiljido (서울, 무료) | `supabase/schema.sql`을 SQL 편집기 또는 마이그레이션으로 적용 | ✅ |
 | 모바일 앱 | `mobile/` Capacitor | 배포 주소를 감싸 Android·iOS 빌드. MVP 이후 | ⬜ |
 

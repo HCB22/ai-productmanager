@@ -23,6 +23,7 @@ npm test                     # 결론 규칙 + 수리처 링크 + 소유 형태�
 | `src/lib/ownership.ts` | 소유 형태(내 물건 / 월세 옵션 / 렌탈·구독, 가전만). 결론보다 먼저: 월세 옵션 → 집주인에게 먼저 + 문자 예시, 렌탈 → 렌탈 회사 AS, 직접 고치기 숨김 (PRD v0.3) |
 | `src/lib/share.ts` | 자녀·가족에게 결과 보내기: 결론·비용·원인·연락처를 글로 만들어 휴대폰 공유 창(카톡·문자), 안 되면 복사. 사진은 보내지 않음 (PRD v0.3 F8) |
 | `src/lib/log.ts` | 이벤트 로그. Supabase `events` 테이블(type text, data jsonb, created_at)에 저장, 없으면 콘솔 |
+| `src/app/api/v1/`, `src/lib/v1/` | 다른 팀에 여는 API 3개: 진단(원인 후보만) / 판정 / 수리점 검색. 명세는 [docs/13](../docs/13_api-v1.md) |
 | `src/app/page.tsx` | 화면 (홈 → 입력 → 결과) |
 
 ## 동영상은 어떻게 분석하나요?
