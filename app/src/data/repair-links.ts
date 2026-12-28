@@ -151,7 +151,7 @@ export const CLOTHING_DONATION: Link[] = [
   { label: "옷캔 헌옷 기부 (택배·방문수거)", url: "https://www.otcan.org" },
 ];
 
-const SHOP_QUERY: Record<string, string> = {
+export const SHOP_QUERY: Record<string, string> = {
   earbuds: "이어폰 수리",
   kettle: "소형가전 수리",
   microwave: "전자레인지 수리",
