@@ -110,7 +110,7 @@ flowchart LR
 |---|---|---|:---:|
 | `POST /api/diagnose` | AI 원인 추정 + 수리처 종류 + 제품·라벨 읽기 | 품목, 증상, 사진(또는 장면 4컷·소리 그림), 브랜드, 연식, 소유 형태 → 원인 후보 ≤3, route, productGuess, label | ✅ |
 | `GET /api/centers` | 내 위치 근처 서비스센터·수리점 검색 | 위도·경도, 브랜드 → 장소 3~5곳 (키 없으면 지도 링크) | ✅ |
-| `POST /api/v1/diagnose`, `POST /api/v1/verdict`, `GET /api/v1/centers` | 다른 팀에 여는 API. 진단과 판정을 나눔 ([docs/13](docs/13_api-v1.md)) | 사진 → 원인 후보 / 금액·기간·난이도 → 판정 / 동네 이름 또는 좌표 → 수리점 ≤5곳 | ✅ 코드 / ⬜ 배포 |
+| 다른 팀용 API v1: `diagnose`, `verdict`, `centers` | 다른 팀에 여는 API. 진단과 판정을 나눔 ([docs/13](docs/13_api-v1.md)) | 사진 → 원인 후보 / 금액·기간·난이도 → 판정 / 동네 이름 또는 좌표 → 수리점 ≤5곳 | ✅ Supabase Edge Function `api-v1` |
 | `POST /api/feedback` | 👍/👎, 행동 클릭, 공유, 번호 틀림 신고 | kind, itemId, verdict, value → ok | ✅ |
 | Supabase REST | 내 진단 기록 저장·조회·삭제, 피드백 | 익명 토큰 + 진단 결과 텍스트 | ✅ 시험판 |
 

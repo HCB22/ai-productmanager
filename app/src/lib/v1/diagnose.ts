@@ -1,5 +1,6 @@
 // POST /api/v1/diagnose: 사진 → 원인 후보만. 고칠지 바꿀지는 정하지 않아요(→ /api/v1/verdict).
 // 사진과 증상은 저장하지 않아요. AI가 사진을 못 봤으면 증상 규칙으로 대신 답하지 않고 실패로 알려요.
+import process from "node:process";
 import { z } from "zod";
 import { COST_DATE, COST_SOURCE, faultById, itemById, ITEMS } from "../../data/faults.ts";
 import { AI_NOTICE } from "../ai-notice.ts";
@@ -8,6 +9,7 @@ import type { diagnose, DiagnoseResult } from "../diagnose.ts";
 import { maskContact } from "../mask.ts";
 import { pickPrice } from "../price.ts";
 import { fail, invalid, readJson, type ApiResult } from "./common.ts";
+import { overLimit, type TakeQuota } from "./quota.ts";
 
 export const MAX_DIAGNOSE_BYTES = 4_000_000; // Vercel 함수가 받는 최대 크기(4.5MB)보다 작게
 
@@ -20,12 +22,13 @@ const Body = z.strictObject({
   symptom: z.string().trim().max(200).optional(),
 });
 
-export async function handleDiagnose(req: Request, run: typeof diagnose, hasAi = !!process.env.GEMINI_API_KEY): Promise<ApiResult> {
+export async function handleDiagnose(req: Request, run: typeof diagnose, take: TakeQuota, hasAi = !!process.env.GEMINI_API_KEY): Promise<ApiResult> {
   const r = await readJson(req, MAX_DIAGNOSE_BYTES);
   if (r.fail) return r.fail;
   const p = Body.safeParse(r.json);
   if (!p.success) return invalid(p.error.issues);
   if (!hasAi) return fail(503, "NOT_CONFIGURED", "사진 진단이 아직 준비되지 않았어요.");
+  if (!(await take("diagnose"))) return overLimit();
   const { itemId, images, symptom = "" } = p.data, item = itemById(itemId)!;
   let d: DiagnoseResult;
   try {

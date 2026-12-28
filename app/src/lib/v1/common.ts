@@ -1,5 +1,6 @@
 // 다른 팀에 여는 API(/api/v1/*)가 함께 쓰는 것: 실패 응답 모양, JSON 읽기, 접근 키 확인
 import { createHash, timingSafeEqual } from "node:crypto";
+import process from "node:process";
 import type { z } from "zod";
 
 export interface ApiResult { status: number; body: Record<string, unknown> }
