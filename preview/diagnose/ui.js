@@ -198,13 +198,54 @@ function wxHtml(slot) {
 const wxSlot = (slot) => `<div data-wx="${slot}"${slot === "top" ? ` role="status"` : ""}>${wxHtml(slot)}</div>`;
 const wxKindOf = (item, top, danger) => (danger || S.past ? "" : W.hintKind({ category: item.category, itemId: item.id, faultId: top.id, symptom: S.symptom }));
 
+// 전기 사용량(참고): 냉장고·김치냉장고·세탁기의 결과 화면에만. 누를 때만 찾고(세탁기는 이 기기 안에서), 늦게 와도 [data-energy] 자리만 바꿔 그려요
+const E = window.FXEnergy;
+const EN_NAME = { fridge: "냉장고", kimchi: "김치냉장고", washer: "세탁기" };
+const enPaint = () => document.querySelectorAll("[data-energy]").forEach((n) => { n.innerHTML = enHtml(); });
+const enBox = (model) => ({ model, status: "none", items: [], pick: null, note: "" });
+const enBad = (text) => (text.trim() ? "모델명은 영문과 숫자가 섞인 글자예요. 라벨에 적힌 대로 적어 주세요." : "모델명을 적어 주세요.");
+async function enFind(who) {
+  const en = S.energy, box = en[who], model = E.modelIn(box.model);
+  Object.assign(box, { items: [], pick: null, note: "" });
+  if (!model) { box.status = "none"; box.note = enBad(box.model); return enPaint(); }
+  const turn = (box.turn = {});  // 그사이 다시 찾았으면 늦게 온 답은 버려요
+  box.status = "loading"; enPaint();
+  let patch;
+  try { const r = await E.find(en.kind, model); patch = { status: "done", items: r.items, pick: r.exact ? r.items[0] : null, note: r.items.length ? "" : `등록된 제품에서 찾지 못했어요. ${en.kind === "washer" ? "2017년 전이나 2026년 4월 뒤에 나온" : "오래된"} 제품은 없을 수 있어요. 모델명을 다시 확인해 주세요.` }; }
+  catch (_) { patch = { status: "done", note: "지금은 전기 사용량을 불러오지 못했어요. 잠시 후 다시 눌러 주세요." }; }
+  if (box.turn === turn) { Object.assign(box, patch); if (S.energy === en) enPaint(); }
+}
+function enPart(who, label, button) {
+  const b = S.energy[who], x = b.pick;
+  return `<label class="field">${label}<input data-model="${who}" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" value="${esc(b.model)}" placeholder="라벨에 적힌 영문과 숫자"></label>
+    <button class="btn btn-secondary big" data-enfind="${who}" ${b.status === "loading" ? "disabled" : ""}>${b.status === "loading" ? `찾고 있어요…${S.energy.kind === "washer" ? "" : " (20초쯤)"}` : button}</button>
+    ${b.note ? `<p role="alert">${esc(b.note)}</p>` : ""}
+    ${!x && b.items.length ? `<p>똑같은 모델인지 확인이 필요해요. 이 중에 있으면 눌러 주세요.</p><div class="chips">${b.items.map((i, n) => `<button class="chip" data-enpick="${who}:${n}">${esc(i.model)} · ${esc(i.type)}</button>`).join("")}</div>` : ""}
+    ${x ? `<p class="answer">${E.useText(x)}</p><p>${esc(x.model)} · ${esc(x.type)}${x.size ? ` ${E.show(x.size)}${esc(x.sizeUnit)}` : ""}${x.grade ? ` · 등록된 등급 ${x.grade}등급` : ""}</p>` : ""}`;
+}
+function enHtml() {
+  const { my, next } = S.energy, c = my.pick && next.pick ? E.compare(my.pick, next.pick) : null;
+  return `${enPart("my", "지금 쓰는 제품의 모델명", "전기 사용량 찾기")}
+    ${my.pick ? `<h3>새로 살 제품과 비교 (선택)</h3>${enPart("next", "새 제품의 모델명", "비교하기")}` : ""}
+    ${c ? `<p class="answer">${esc(c.text)}</p>${c.size ? `<p>${esc(c.size)}</p>` : ""}` : ""}
+    ${my.pick ? `<p class="small">새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 등급 기준은 그동안 바뀌어 와서, 등급보다 전기 사용량으로 비교하는 게 정확해요.</p>` : ""}
+    ${S.energy.kind === "washer" ? `<p class="small">모델명은 밖으로 보내지 않고 이 기기 안에서 찾아요. 출처: <a href="https://www.data.go.kr/data/15083315/fileData.do" target="_blank" rel="noopener noreferrer">한국에너지공단 제품정보(2026년 4월)</a>의 이산화탄소 배출량으로 계산</p>`
+    : `<p class="small">누르면 모델명만 보내서 찾고 저장하지 않아요. 출처: <a href="https://www.data.go.kr/data/15100647/openapi.do" target="_blank" rel="noopener noreferrer">한국에너지공단 효율등급 제품 정보</a></p>`}`;
+}
+function enSection(guess) {
+  const kind = E.kindOf(S.otherName);
+  if (!kind) return "";
+  if (S.energy?.kind !== kind) S.energy = { kind, my: enBox(E.modelIn(S.productName) || E.modelIn(guess)), next: enBox("") };
+  return `<section class="section energy"><h2>${EN_NAME[kind]} 전기 사용량 (참고)</h2><p>고칠지 바꿀지 고민될 때 참고하세요.</p><div data-energy role="status">${enHtml()}</div></section>`;
+}
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 const S = { step: "home", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, preparing: false, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, voted: "", error: "", reported: false, listening: false, micOff: !SR, shareMsg: "", shareFallback: "" };
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
+const fresh = { energy: null, past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
 
 // 그 외 가전: 목록에 없는 제품. 이름을 직접 적고, 값·결론 없이 원인 짐작과 물어볼 곳만 알려 줘요.
 const isOther = () => S.itemId === OTHER_ITEM.id;
@@ -320,7 +361,7 @@ function s1View() {
   const app = S.category === "appliance";
   return `${progress(1, app ? "어떤 가전제품인가요?" : "어떤 물건인가요?")}
     <div class="grid items">${ITEMS.filter((i) => i.category === S.category).map((i) => `<button class="chip" data-item="${i.id}" aria-pressed="${S.itemId === i.id}"><span aria-hidden="true" class="ico">${ITEM_ICON[i.id] ?? ""}</span>${i.name}</button>`).join("")}${app ? `<button class="chip" data-item="${OTHER_ITEM.id}" aria-pressed="${isOther()}"><span aria-hidden="true" class="ico">${ITEM_ICON[OTHER_ITEM.id]}</span>그 외 (목록에 없어요)</button>` : ""}</div>
-    ${isOther() ? `<label class="field other-name">어떤 제품인가요?<input id="otherName" type="text" maxlength="30" autocomplete="off" value="${esc(S.otherName)}" placeholder="예: 공기청정기, 믹서기, 제습기"></label>` : ""}
+    ${isOther() ? `<label class="field other-name">어떤 제품인가요?<input id="otherName" type="text" maxlength="30" autocomplete="off" value="${esc(S.otherName)}" placeholder="예: 냉장고, 세탁기, 공기청정기"></label>` : ""}
     ${app ? `<div class="section"><div class="step">어느 회사 제품인가요?</div>
       <div class="chips">${BRANDS.map((b) => `<button class="chip" data-brand="${b.id}" aria-pressed="${S.brand === b.id}">${b.name}</button>`).join("")}</div></div>` : ""}
     <p class="hint" id="s1Hint" role="status" ${s1Ready() ? "hidden" : ""}>${s1Hint()}</p>
@@ -468,6 +509,7 @@ function otherView() {
     <section class="section"><h2>이렇게 물어보세요</h2><ul class="list">
       <li>고치는 값과 출장비가 모두 얼마예요?</li><li>무료로 고칠 수 있는 기간(보증 기간)이 남았나요?</li></ul>
       <p>고치는 값이 새 제품 값의 <b>${S.age === "gt5" ? "30%" : "60%"}</b>를 넘으면 바꾸는 게 나을 수 있어요.${S.age === "gt5" ? " (5년 넘게 쓴 제품 기준)" : ""}</p></section>
+    ${danger ? "" : enSection(r.productGuess)}
     ${nearView((who.from !== "none" && makerById(who.brand)?.centerQuery) || "가전 수리", mapLinks(OTHER_ITEM.id), danger)}
     ${shareSection()}
     <details class="section"><summary>다른 방법 보기</summary>${serviceMore(steps)}</details>
@@ -941,6 +983,8 @@ main.addEventListener("click", (e) => {
   else if (d.buy) set({ purchase: d.buy });
   else if (d.go === "wrong") reportWrong();
   else if (d.go === "callView") openCall();
+  else if (d.enfind) enFind(d.enfind);
+  else if (d.enpick) { const [who, n] = d.enpick.split(":"), b = S.energy[who]; b.pick = b.items[+n] ?? null; enPaint(); }
   else if (d.near) findNear(d.near);
   else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); searchPlaces(`${v} ${d.dong}`, null).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }
   else if (d.go === "mic") toggleMic();
@@ -967,6 +1011,7 @@ main.addEventListener("click", (e) => {
   else if (b.id === "run") runDiagnose(true);
 });
 main.addEventListener("input", (e) => {
+  if (e.target.dataset.model) { S.energy[e.target.dataset.model].model = e.target.value; return; }
   if (e.target.id === "productName") S.productName = e.target.value;
   if (e.target.id === "otherName") {
     S.otherName = e.target.value;

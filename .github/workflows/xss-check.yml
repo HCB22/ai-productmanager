@@ -26,6 +26,8 @@ jobs:
         run: node --test tests/exceptions.test.cjs
       - name: Weather
         run: node --test tests/weather.test.cjs tests/weather-ui.test.cjs
+      - name: Energy use
+        run: node --test tests/energy.test.cjs tests/energy-ui.test.cjs
       - name: Build app
         run: npm ci && npm run build
         working-directory: app

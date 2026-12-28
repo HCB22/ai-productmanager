@@ -64,6 +64,17 @@
 - 결론이 없어서 서버(`diagnoses.verdict` 필수)에는 저장하지 않고 이 기기의 "지난 진단"에만 남겨요. 👍/👎도 받지 않아요.
 - `app/`(Next.js)과 `prototype/`에는 아직 없어요.
 
+## 전기 사용량 (참고): 냉장고·세탁기
+- "그 외"에서 냉장고·김치냉장고·세탁기를 적으면 결과 화면에서 모델명으로 등록된 전기 사용량을 찾고, 새로 살 제품과 비교해요. **결론은 바꾸지 않아요.** 위험한 증상에는 보이지 않아요.
+- 자료: 한국에너지공단 [에너지소비효율 등급 제품 정보](https://www.data.go.kr/data/15100647/openapi.do) (무료, 개발용 10,000건).
+- 화면 규칙 `diagnose/energy.js`, 서버 `supabase/functions/energy-info`. 점검: `node --test tests/energy.test.cjs tests/energy-ui.test.cjs`
+- 키는 Supabase > Edge Functions > Secrets의 `DATA_GO_KR_KEY`에만 넣어요. **코드·config.js에 넣지 마세요.** 배포할 때 `verify_jwt`는 꺼요(로그인 없이 쓰는 기능, 모델명 모양·출처·횟수를 함수가 확인).
+- **세탁기는 API 대신 공단 파일에서 찾아요.** API의 세탁기 목록은 공단 사이트에 있는 모델도 0건으로 답해요(12-28 확인). `diagnose/washers.json`은 [연 1회 파일](https://www.data.go.kr/data/15083315/fileData.do)로 만들어요. 새 파일이 나오면 `node tools/build-washers.mjs`로 다시 만들고, 화면 글의 자료 날짜도 바꿔요. 계산 방법은 그 파일 맨 위에 적었어요.
+- 드럼과 일반 세탁기는 재는 방법이 달라 서로 비교하지 않아요.
+- 냉장고 목록은 답이 15초쯤 걸려요. 1초에 여러 번 부르면 막혀요(429).
+- 배포한 함수는 GitHub의 정해 둔 커밋을 불러와요. 고친 뒤에는 커밋 번호를 바꿔 다시 배포해요.
+- 등급 기준은 그동안 바뀌어 와서 등급이 아니라 전기 사용량으로 비교해요. 오래된 제품은 등록돼 있지 않을 수 있어요.
+
 ## 다크모드
 홈페이지·진단 화면·처리방침이 휴대폰·컴퓨터의 라이트/다크 설정(`prefers-color-scheme`)을 자동으로 따라가요. 따로 누르는 버튼은 없어요.
 
