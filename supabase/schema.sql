@@ -565,11 +565,11 @@ comment on table public.collect_sources is '수집할 곳 목록. enabled=false�
 insert into public.collect_sources (id, name, enabled, every_hours) values
   ('page_samsung', '삼성전자서비스 요금 안내', true, 24),
   ('page_lg', 'LG전자 요금 안내', true, 24),
-  ('page_cuckoo', '쿠쿠 요금 안내', true, 24),
+  ('page_cuckoo', '쿠쿠 요금 안내', false, 24),  -- 서버 접속을 막음(403)
   ('page_cuchen', '쿠첸 요금 안내', true, 24),
   ('page_skmagic', 'SK매직 요금 안내', true, 24),
   ('page_winia', '위니아 요금 안내 (큐에이드)', true, 24),
-  ('page_uniqlo', '유니클로 옷 수선 요금', true, 24),
+  ('page_uniqlo', '유니클로 옷 수선 요금', false, 24),  -- 서버 접속을 막음(403)
   ('page_laundry', '런드리24 옷 수선 요금', true, 24),
   ('page_samsonite', '쌤소나이트 가방 수리 요금', true, 24),
   ('page_apple', '애플 수리비 표 (큐에이드)', false, 24);  -- 서버에서 열리는지 확인한 뒤 켜기
