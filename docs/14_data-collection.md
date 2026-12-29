@@ -14,6 +14,7 @@
 |---|---|---|---|
 | 요금표가 바뀌었는지 | [삼성전자서비스](https://www.samsungsvc.co.kr/info/fee?tab=service), [LG전자](https://www.lge.co.kr/support/rates-warranty-guide) | 관리 화면에 "요금이 바뀌었어요". 사람이 보고 `app/src/data`를 고쳐요 | 켬 |
 | 다른 회사 요금표가 바뀌었는지 | [쿠쿠](https://www.cuckoo.co.kr/customer/serviceGuide), [쿠첸](https://m.cuchenmall.co.kr/content/content.php?cont=as-step_00), [SK매직](https://www.skintellixservice.com/web/visit/charge/visitCharge.do), [위니아(큐에이드)](https://www.q-aid.co.kr/service/charge/1) | 위와 같음. 출장비는 `repair-links.ts`의 `visitFee`를 고쳐요 | 켬 |
+| 옷·가방 수선 요금표가 바뀌었는지 | [유니클로](https://www.uniqlo.com/kr/ko/special-feature/sustainability/re-uniqlo-studio), [런드리24](https://docs.channel.io/71f561d4/ko/articles/%ED%92%88%EB%AA%A9%EB%B3%84-%EC%88%98%EC%84%A0-%EA%B0%80%EA%B2%A9%ED%91%9C-4e3fb540), [쌤소나이트](https://www.samsonite.co.kr/faq?tag=as-progress) | 위와 같음. 옷·가방 수선비는 `faults.ts`를 고쳐요 | 켬 |
 | 애플 수리비 표가 바뀌었는지 | [큐에이드](https://m.q-aid.co.kr/appleService/price) | 위와 같음 | **꺼 둠**: PC에서는 첫 화면으로 넘어가서, 서버에서 열리는지 확인해야 해요 |
 | 실제 고장 원인과 낸 돈 | 고친 사용자 | 진단 화면의 수리비, 진단이 맞은 비율 | 켬 |
 | 새 제품 가격 | [통계청(국가데이터처) 온라인 수집 가격 정보](https://www.data.go.kr/data/15080757/openapi.do) | 예시 가격 대신 실제 파는 가격 | 활용신청 뒤 가전 품목이 있는지 확인하고 만들어요 |
@@ -21,7 +22,9 @@
 - **요금표는 값을 베끼지 않아요.** 큐에이드 [약관](https://m.q-aid.co.kr/etc/agreement)에는 허락 없는 복사를 막는 내용이 있어요. 금액들을 하나의 지문(SHA-256)으로 바꿔 어제와 같은지만 봐요.
 - Cron은 매시간 돌지만 같은 곳은 성공한 뒤 하루에 한 번만 열어요(`every_hours`). 실패하면 다음 시간에 다시 해요.
 - **자동으로 열지 않는 회사**: 코웨이는 요금 안내가 있지만 robots.txt가 목록에 없는 프로그램을 막아서 사람이 봐요([요금 안내](https://www.coway.com/cs/fare_guarantee)). 필립스는 언제 만든 것인지 모르는 [PDF](https://www.philips.co.kr/c-dam/b2c/suj/kr/support-home/Warranty.pdf)뿐이에요. 다이슨과 샤오미는 공개된 수리 요금을 찾지 못했어요(12-29).
-- 회사들의 안내에는 출장비만 있고 고장별 수리비는 없어요. 고장별 수리비는 ②가 쌓여야 정확해져요.
+- **수선 요금도 사람이 보는 곳**: [세탁특공대](https://www.getwashswat.com/price_repair)는 옷·신발·가방 수선비가 가장 자세하지만, 약관이 회사가 제공하지 않은 방법으로 접근하는 것을 막아요. 신발은 자동으로 확인해도 되는 공개 요금표를 찾지 못했어요.
+- **수선비 대조 (12-29)**: 옷·신발·가방 수선비를 세탁특공대·유니클로·런드리24·쌤소나이트 요금과 비교했고, 모두 우리 범위와 맞아서 값은 바꾸지 않았어요.
+- 가전 회사들의 안내에는 출장비만 있고 고장별 수리비는 없어요. 고장별 수리비는 ②가 쌓여야 정확해져요.
 
 ## 2. 낸 돈을 수리비에 쓰는 규칙
 1. 지난 진단을 열면 "도움이 됐나요?" 안에 "수리하셨나요?"가 접혀 있어요. 서버 저장에 동의한 기록에만 보여요.

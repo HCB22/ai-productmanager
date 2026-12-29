@@ -44,6 +44,10 @@ export const PAGES = {
   page_cuchen: { url: "https://m.cuchenmall.co.kr/content/content.php?cont=as-step_00", least: 1, word: "출장비" },
   page_skmagic: { url: "https://www.skintellixservice.com/web/visit/charge/visitCharge.do", least: 20, word: "출장비" },
   page_winia: { url: "https://www.q-aid.co.kr/service/charge/1", least: 3, word: "출장비" },
+  // 옷·가방 수선
+  page_uniqlo: { url: "https://www.uniqlo.com/kr/ko/special-feature/sustainability/re-uniqlo-studio", least: 5, word: "수선" },
+  page_laundry: { url: "https://docs.channel.io/71f561d4/ko/articles/%ED%92%88%EB%AA%A9%EB%B3%84-%EC%88%98%EC%84%A0-%EA%B0%80%EA%B2%A9%ED%91%9C-4e3fb540", least: 12, word: "재박음질" },
+  page_samsonite: { url: "https://www.samsonite.co.kr/faq?tag=as-progress", least: 15, word: "수리 금액" },
   page_apple: { url: "https://m.q-aid.co.kr/appleService/price", least: 100 },
 };
 export async function pageRow(html, { url, least, word = "" }) {
