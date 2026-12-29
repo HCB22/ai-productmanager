@@ -1,6 +1,6 @@
 {
   "imports": {
     "zod": "npm:zod@4.6.7",
-    "app/": "https://raw.githubusercontent.com/HCB22/ai-productmanager/f8997ec4943842935dcab7e67ff6c637bc1fb9a4/app/src/"
+    "app/": "https://raw.githubusercontent.com/HCB22/ai-productmanager/42e664c90bfc6c5cc4d9cb73d6ea53209052bc90/app/src/"
   }
 }
