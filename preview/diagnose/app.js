@@ -37,7 +37,6 @@ var FX = (() => {
     SYMPTOM_CHIPS: () => SYMPTOM_CHIPS,
     UNPRICED_ITEMS: () => UNPRICED_ITEMS,
     VERDICT_TEXT: () => VERDICT_TEXT,
-    VISIT_FEE: () => VISIT_FEE,
     anyFaultById: () => anyFaultById,
     anyItemById: () => anyItemById,
     brandsFor: () => brandsFor,
@@ -74,6 +73,7 @@ var FX = (() => {
     shoppingLinks: () => shoppingLinks,
     speak: () => speak,
     stopSpeaking: () => stopSpeaking,
+    visitFeeText: () => visitFeeText,
     withPaid: () => withPaid
   });
 
@@ -117,6 +117,7 @@ var FX = (() => {
       onlineUrl: "https://www.cuckoo.co.kr",
       visitUrl: "https://www.cuckoo.co.kr/mycuckoo/bizTripAsWrite",
       centerFindUrl: "https://www.cuckoo.co.kr/customer/customerServiceCenterFind",
+      visitFee: "\uCFE0\uCFE0 \uCD9C\uC7A5\uBE44\uB294 2.7\uB9CC\uC6D0\uC774\uACE0, \uC5EC\uB984(6~8\uC6D4)\uC5D0\uB294 3\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "\uCFE0\uCFE0 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: true,
       source: "https://www.cuckoo.co.kr"
@@ -141,6 +142,7 @@ var FX = (() => {
       tel: "1577-2797",
       onlineUrl: "https://www.cuchen.com",
       visitUrl: "https://www.cuchenmall.co.kr/shop/apply.php",
+      visitFee: "\uCFE0\uCCB8 \uCD9C\uC7A5\uBE44\uB294 2.3\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "\uCFE0\uCCB8 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: true,
       source: "https://www.cuchen.com"
@@ -153,6 +155,7 @@ var FX = (() => {
       tel: "1600-6446",
       onlineUrl: "https://www.skmagic.com",
       visitUrl: "https://www.skintellixservice.com",
+      visitFee: "SK\uB9E4\uC9C1 \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uC774\uACE0, \uC800\uB141\uACFC \uD734\uC77C\uC5D0\uB294 3.2\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "SK\uB9E4\uC9C1 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: true,
       source: "https://www.skmagic.com"
@@ -188,6 +191,7 @@ var FX = (() => {
       center: "\uCF54\uC6E8\uC774 \uACE0\uAC1D\uC13C\uD130",
       aliases: ["\uCF54\uC6E8\uC774", "coway"],
       onlineUrl: "https://www.coway.com",
+      visitFee: "\uCF54\uC6E8\uC774 \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uC774\uACE0, \uD734\uC77C\uC5D0\uB294 3.3\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "\uCF54\uC6E8\uC774 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: false,
       source: "\uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uCC3E\uC9C0 \uBABB\uD568"
@@ -198,6 +202,7 @@ var FX = (() => {
       center: "\uC704\uB2C8\uC544 \uACE0\uAC1D\uC13C\uD130",
       aliases: ["\uC704\uB2C8\uC544", "winia", "\uB524\uCC44"],
       onlineUrl: "https://www.winia.com",
+      visitFee: "\uC704\uB2C8\uC544 \uC218\uB9AC\uB97C \uB9E1\uB294 \uD050\uC5D0\uC774\uB4DC\uC758 \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uBD80\uD130\uC774\uACE0, \uC800\uB141\xB7\uD734\uC77C\uACFC \uC5EC\uB984\uC5D0\uB294 \uB354 \uBE44\uC2F8\uC694.",
       centerQuery: "\uC704\uB2C8\uC544 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: false,
       source: "\uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD568"
@@ -214,6 +219,10 @@ var FX = (() => {
     }
   ];
   var MAKER_BY_ID = new Map(MAKERS.map((m) => [m.id, m]));
+  var visitFeeText = (id) => {
+    const fee = makerById(id)?.visitFee;
+    return fee ? `\uCD9C\uC7A5\uBE44\uAC00 \uB530\uB85C \uBD99\uC744 \uC218 \uC788\uC5B4\uC694. ${fee}` : VISIT_FEE;
+  };
   var makerById = (id) => id === "other" ? void 0 : MAKER_BY_ID.get(id);
   var BRANDS = [
     ...["samsung", "lg", "cuckoo", "dyson", "cuchen", "skmagic"].map((id) => ({ id, name: MAKER_BY_ID.get(id).name })),

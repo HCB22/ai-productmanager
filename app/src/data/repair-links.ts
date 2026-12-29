@@ -1,6 +1,6 @@
 // 수리처 연결 목록 (AI가 주소·번호를 만들지 않도록 고정 목록만 사용)
 // ⚠️ 링크·전화번호는 2026-12-16 기준 팀 확인 필요
-import type { Category } from "./faults.ts";
+import { VISIT_FEE, type Category } from "./faults.ts";
 
 // 제조사 A/S 표. 번호·링크는 각 회사 공식 홈페이지에서 2026-12-17에 확인함.
 // verified: false 인 항목은 공식 페이지에서 번호를 직접 확인하지 못해 화면에 "확인 필요"로 표시함.
@@ -21,6 +21,7 @@ export interface Maker {
   visitUrl?: string; // 출장(방문) 수리 접수
   centerFindUrl?: string; // 센터 찾기·방문 예약
   centerQuery: string; // 가까운 센터 검색어 (카카오 장소 검색)
+  visitFee?: string; // 출장비 (공식 요금 안내에서 2026-12-29에 확인). 삼성·LG는 VISIT_FEE 문장에 있음
   verified: boolean;
   source: string; // 확인한 공식 페이지
 }
@@ -37,15 +38,18 @@ export const MAKERS: Maker[] = [
   { id: "cuckoo", name: "쿠쿠", center: "쿠쿠 고객센터", aliases: ["쿠쿠", "cuckoo"],
     tel: "1588-8899", telNote: "구매 제품 (렌탈 제품은 1577-0010)", onlineUrl: "https://www.cuckoo.co.kr",
     visitUrl: "https://www.cuckoo.co.kr/mycuckoo/bizTripAsWrite", centerFindUrl: "https://www.cuckoo.co.kr/customer/customerServiceCenterFind",
+    visitFee: "쿠쿠 출장비는 2.7만원이고, 여름(6~8월)에는 3만원이에요.",
     centerQuery: "쿠쿠 서비스센터", verified: true, source: "https://www.cuckoo.co.kr" },
   { id: "dyson", name: "다이슨", center: "다이슨 고객지원", aliases: ["다이슨", "dyson", "에어랩", "airwrap", "슈퍼소닉", "supersonic"],
     tel: "1588-4253", telNote: "평일 9~18시 (수신자 부담 080-300-4253)", onlineUrl: "https://support.kr.dyson.com/supporthome.aspx",
     centerQuery: "다이슨 서비스센터", verified: true, source: "https://www.dyson.co.kr" },
   { id: "cuchen", name: "쿠첸", center: "쿠첸 고객지원", aliases: ["쿠첸", "cuchen"],
     tel: "1577-2797", onlineUrl: "https://www.cuchen.com", visitUrl: "https://www.cuchenmall.co.kr/shop/apply.php",
+    visitFee: "쿠첸 출장비는 2.3만원이에요.",
     centerQuery: "쿠첸 서비스센터", verified: true, source: "https://www.cuchen.com" },
   { id: "skmagic", name: "SK매직", center: "SK매직 고객센터", aliases: ["sk매직", "skmagic", "sk magic", "에스케이매직"],
     tel: "1600-6446", onlineUrl: "https://www.skmagic.com", visitUrl: "https://www.skintellixservice.com",
+    visitFee: "SK매직 출장비는 2.8만원이고, 저녁과 휴일에는 3.2만원이에요.",
     centerQuery: "SK매직 서비스센터", verified: true, source: "https://www.skmagic.com" },
   { id: "xiaomi", name: "샤오미", center: "샤오미 서비스센터", aliases: ["샤오미", "xiaomi", "미지아", "mijia", "redmi", "레드미"],
     tel: "070-8015-1154", telNote: "평일 9~18시", onlineUrl: "https://www.mi.com/kr/support/", centerFindUrl: "https://www.mi.com/kr/support/service-centre/",
@@ -54,14 +58,16 @@ export const MAKERS: Maker[] = [
     tel: "080-333-4000", onlineUrl: "https://support.apple.com/ko-kr/repair", centerFindUrl: "https://getsupport.apple.com",
     centerQuery: "애플 공인 서비스센터", verified: true, source: "https://support.apple.com/ko-kr/106932" },
   { id: "coway", name: "코웨이", center: "코웨이 고객센터", aliases: ["코웨이", "coway"],
-    onlineUrl: "https://www.coway.com", centerQuery: "코웨이 서비스센터", verified: false, source: "공식 홈페이지에서 번호를 찾지 못함" },
+    onlineUrl: "https://www.coway.com", visitFee: "코웨이 출장비는 2.8만원이고, 휴일에는 3.3만원이에요.", centerQuery: "코웨이 서비스센터", verified: false, source: "공식 홈페이지에서 번호를 찾지 못함" },
   { id: "winia", name: "위니아", center: "위니아 고객센터", aliases: ["위니아", "winia", "딤채"],
-    onlineUrl: "https://www.winia.com", centerQuery: "위니아 서비스센터", verified: false, source: "공식 홈페이지에서 번호를 확인하지 못함" },
+    onlineUrl: "https://www.winia.com", visitFee: "위니아 수리를 맡는 큐에이드의 출장비는 2.8만원부터이고, 저녁·휴일과 여름에는 더 비싸요.", centerQuery: "위니아 서비스센터", verified: false, source: "공식 홈페이지에서 번호를 확인하지 못함" },
   { id: "philips", name: "필립스", center: "필립스 고객지원", aliases: ["필립스", "philips"],
     onlineUrl: "https://www.philips.co.kr/c-s/support/contact", centerQuery: "필립스 서비스센터", verified: false, source: "문의 페이지에 전화번호 없음" },
 ];
 
 const MAKER_BY_ID = new Map(MAKERS.map((m) => [m.id, m]));
+// 회사를 알면 그 회사 출장비를, 모르면 삼성·LG 기준을 알려 줌
+export const visitFeeText = (id: Brand) => { const fee = makerById(id)?.visitFee; return fee ? `출장비가 따로 붙을 수 있어요. ${fee}` : VISIT_FEE; };
 export const makerById = (id: Brand) => (id === "other" ? undefined : MAKER_BY_ID.get(id));
 
 // 칩에는 자주 쓰는 회사만. 나머지는 사진·제품 이름으로 알아봄

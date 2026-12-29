@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eWasteAnswer, eWasteRules, eunNeun, fallbackRoute, repairLinks, replaceLinks, shoppingLinks } from "../data/repair-links.ts";
+import { eWasteAnswer, eWasteRules, eunNeun, fallbackRoute, repairLinks, replaceLinks, shoppingLinks, visitFeeText } from "../data/repair-links.ts";
 
 test("쉬운 DIY는 직접 고치기", () => assert.equal(fallbackRoute("appliance", "easy", false), "diy"));
 test("위험한 고장은 쉬워도 서비스센터", () => assert.equal(fallbackRoute("appliance", "easy", true), "service_center"));
@@ -38,4 +38,8 @@ test("자세히 보기 규칙: 5개 이상, 부서진 제품, 가구, 지역차"
 test("받침에 맞는 은/는", () => {
   assert.equal(eunNeun("무선 이어폰"), "은");
   assert.equal(eunNeun("냉장고"), "는");
+});
+test("출장비: 회사를 알면 그 회사 값, 모르면 삼성·LG 기준", () => {
+  assert.match(visitFeeText("cuckoo"), /쿠쿠 출장비는 2\.7만원/); assert.doesNotMatch(visitFeeText("winia"), /삼성/);
+  for (const b of ["samsung", "lg", "dyson", "other"] as const) assert.match(visitFeeText(b), /삼성·LG/);
 });

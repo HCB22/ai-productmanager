@@ -585,6 +585,13 @@ test("12. 세탁기·냉장고를 바로 고르고, 참고 범위와 할 일, �
   assert.equal(count("POST", "diagnoses"), 0);
   await page.click("#brand"); assert.match(await page.locator(".hist-btn").innerText(), /세탁기/);
 });
+test("12. 회사를 고르면 그 회사 출장비를 알려 줘요", async (t) => {
+  const { page } = await open(t);
+  await toSymptom(page, { item: "washer", brand: "skmagic" });
+  await page.fill("#symptom", "물이 안 빠져요"); await page.click("#run");
+  const v = page.locator(".verdict"); await v.getByText("SK매직 출장비는 2.8만원", { exact: false }).waitFor();
+  assert.doesNotMatch(await v.innerText(), /삼성·LG 공식 출장비/);
+});
 test("12. 냉장고는 김치냉장고로 바꿔 전기 사용량을 찾을 수 있어요", async (t) => {
   const { page, calls } = await open(t, (c) => (c.path === "energy-info" ? { json: { exact: false, items: [] } } : null));
   await toSymptom(page, { item: "fridge" });

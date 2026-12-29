@@ -26,6 +26,9 @@ test("요금표: 보이는 금액만 세고, 금액이 바뀔 때만 지문이 �
   assert.equal(await print(page(FEES, "<p>새해 인사 2027년, 상담 1588-3366</p>")), rows[0].fingerprint);
   assert.notEqual(await print(page(["25,000", "30,000", "33,000", "1,537,000"])), rows[0].fingerprint);
   await assert.rejects(pageRow("<p>점검 중이에요. 10,000</p>", opt), (e) => e.code === "format" && !e.again);
+  // 쇼핑몰 첫 화면으로 넘어가면 상품 가격을 요금으로 저장하지 않아요
+  const shop = { ...opt, least: 1, word: "출장비" };
+  await assert.rejects(pageRow(page(FEES), shop), (e) => e.code === "format"); assert.equal((await pageRow(page(["23,000"], "출장비"), shop)).rows[0].amounts, 1);
 });
 test("재시도: 5xx·429·끊김은 최대 3번, 막힌 곳은 바로 멈춰요", async () => {
   const { collectOne } = await core, timeout = Object.assign(new Error("t"), { name: "TimeoutError" }), ok = () => res(page(FEES));
@@ -46,7 +49,7 @@ test("저장하다 실패해도 실패 기록이 남아요", async () => {
 });
 test("부르는 권한: Vault 값이나 관리자만, 관리자는 한 곳만", async () => {
   const { handle, SOURCES } = await core;
-  const go = (req, o = {}) => { const f = fake({ replies: [() => res(page(Array(120).fill("1,000")))], rpc: { collect_secret_ok: (a) => a.p_secret === "good", ...o } }); return handle(req, f.deps).then((r) => ({ ...r, f })); };
+  const go = (req, o = {}) => { const f = fake({ replies: [() => res(page(Array(120).fill("1,000"), "출장비"))], rpc: { collect_secret_ok: (a) => a.p_secret === "good", ...o } }); return handle(req, f.deps).then((r) => ({ ...r, f })); };
   assert.equal((await go({ body: { action: "run" } })).status, 401);
   assert.equal((await go({ secret: "bad", bearer: "admin", body: { action: "run" } })).status, 401);
   assert.equal((await go({ bearer: "user", body: { action: "recollect", source: "page_lg" } })).status, 403);
@@ -61,5 +64,5 @@ test("부르는 권한: Vault 값이나 관리자만, 관리자는 한 곳만", 
   assert.deepEqual([r.body.results.length, last(r.f, "collect_begin").p_trigger], [1, "retry"]);
   // 한 곳의 DB 오류가 다른 곳을 막지 않아요
   r = await go({ secret: "good", body: { action: "run" } }, { collect_begin: (a) => { if (a.p_source === "page_lg") throw new Error("x"); return { run_id: 1, page: 1 }; } });
-  assert.deepEqual(r.body.results.map((x) => x.status), ["success", "failed", "success"]);
+  assert.deepEqual(r.body.results.filter((x) => x.status !== "success").map((x) => x.source), ["page_lg"]); assert.equal(r.body.results.length, 7);
 });

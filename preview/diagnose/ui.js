@@ -2,7 +2,7 @@
 // 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, VISIT_FEE, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, visitFeeText, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
@@ -518,11 +518,11 @@ function costTable() {
       ${c.more ? `<span class="small">${esc(c.more.label)}${onBasis(c)} ${range(c.more.min, c.more.max)}</span>` : ""}${c.note ? `<span class="small">${esc(c.note)}</span>` : ""}
       ${c.groups ? groupList(c.groups) : ""}</li>`; };
   return `<ul class="cost-rows">${rows.map(line).join("")}</ul>
-    <p class="small">${noPrice() ? `${REF_SOURCE}. ${VISIT_FEE}` : `실제 값은 점검한 뒤 달라질 수 있어요. 출처: ${esc([...new Set(rows.map(costFrom))].join(" · "))}`}</p>`;
+    <p class="small">${noPrice() ? `${REF_SOURCE}. ${visitFeeText(brand)}` : `실제 값은 점검한 뒤 달라질 수 있어요. 출처: ${esc([...new Set(rows.map(costFrom))].join(" · "))}`}</p>`;
 }
-const visitNote = `<p>목록에 없는 제품이라 고치는 값은 알 수 없어요. 전화로 값을 먼저 물어보세요. ${VISIT_FEE}</p>`;
+const visitNote = (brand) => `<p>목록에 없는 제품이라 고치는 값은 알 수 없어요. 전화로 값을 먼저 물어보세요. ${visitFeeText(brand)}</p>`;
 const costSection = () => { const t = costTable(); return !t && !isOther() ? "" : `<section class="section costs"><h2>${esc(itemName())} 고장별 고치는 값${noPrice() && t ? " (참고 범위, 공식 가격 아님)" : ""}</h2>
-      ${t ? `<p class="small">이 물건에서 자주 나는 고장의 보통 값이에요. 진단 결과가 아니에요.</p>${modelPick("기종을 고르면 그 기종 값으로 알려 드려요", modelInfo().hit)}${t}` : visitNote}</section>`; };
+      ${t ? `<p class="small">이 물건에서 자주 나는 고장의 보통 값이에요. 진단 결과가 아니에요.</p>${modelPick("기종을 고르면 그 기종 값으로 알려 드려요", modelInfo().hit)}${t}` : visitNote(resolveBrand(S.brand, fullName(), "").brand)}</section>`; };
 const otherCosts = () => { const t = costTable(); return t ? `<details class="section costs"><summary>다른 고장일 때 고치는 값 보기</summary>${t}</details>` : ""; };
 
 // 큰 버튼 하나: 전화번호가 있으면 전화 걸기, 없으면 링크
@@ -580,8 +580,8 @@ function otherView() {
       <div class="label">${esc(name)} 진단 결과</div>
       <h1>${title}</h1><p>짐작한 원인: <b>${top.name}</b></p>
       ${aiLine(r)}
-      ${ref ? `<div class="compare"><div class="cell">맡기면 드는 값 (참고 범위, 공식 가격 아님): <strong>${ref}</strong></div></div><p class="small">${REF_SOURCE}. ${VISIT_FEE}</p>`
-    : isOther() ? visitNote : `<p>직접 확인해 보는 데는 돈이 들지 않아요. 기사를 부르면 ${VISIT_FEE}</p>`}
+      ${ref ? `<div class="compare"><div class="cell">맡기면 드는 값 (참고 범위, 공식 가격 아님): <strong>${ref}</strong></div></div><p class="small">${REF_SOURCE}. ${visitFeeText(who.brand)}</p>`
+    : isOther() ? visitNote(who.brand) : `<p>직접 확인해 보는 데는 돈이 들지 않아요. 기사를 부르면 ${visitFeeText(who.brand)}</p>`}
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
     ${wxSlot("hint")}
     ${checkSection(danger ? "먼저 이것부터 하세요" : "맡기기 전에 먼저 확인해 보세요", checks)}

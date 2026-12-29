@@ -39,12 +39,18 @@ async function call(ctx, url, headers, check) {
 export const PAGES = {
   page_samsung: { url: "https://www.samsungsvc.co.kr/info/fee?tab=service", least: 4 },
   page_lg: { url: "https://www.lge.co.kr/support/rates-warranty-guide", least: 4 },
+  // word: 요금 안내 화면이 맞는지 확인할 낱말. 쇼핑몰 첫 화면으로 넘어가면 상품 가격을 요금으로 잘못 알 수 있어요
+  page_cuckoo: { url: "https://www.cuckoo.co.kr/customer/serviceGuide", least: 2, word: "출장비" },
+  page_cuchen: { url: "https://m.cuchenmall.co.kr/content/content.php?cont=as-step_00", least: 1, word: "출장비" },
+  page_skmagic: { url: "https://www.skintellixservice.com/web/visit/charge/visitCharge.do", least: 20, word: "출장비" },
+  page_winia: { url: "https://www.q-aid.co.kr/service/charge/1", least: 3, word: "출장비" },
   page_apple: { url: "https://m.q-aid.co.kr/appleService/price", least: 100 },
 };
-export async function pageRow(html, { url, least }) {
+export async function pageRow(html, { url, least, word = "" }) {
   const seen = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi, " ").replace(/<[^>]*>/g, " ");
   const found = seen.match(/(?<![\d,])\d{1,3}(?:,\d{3})+(?![\d,])/g) ?? [];
   // 점검 화면이나 다른 화면으로 넘어간 것을 "가격이 바뀜"으로 잘못 알지 않게
+  if (!seen.includes(word)) throw new CollectError("format", `"${word}"라는 말이 없어요. 다른 화면으로 넘어갔는지 확인해 주세요`);
   if (found.length < least) throw new CollectError("format", `금액이 ${found.length}개뿐이에요. 화면이 바뀌었는지 확인해 주세요`);
   const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(found.join("|")));
   return { rows: [{ url, fingerprint: [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join(""), amounts: found.length }], fetched: 1 };
