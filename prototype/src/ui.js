@@ -1,6 +1,6 @@
 // HTML 프로토타입 화면 (서버 없음, 데모 진단). FX = entry.ts 번들
 {
-const { buildSpeech, koreanVoice, speak, stopSpeaking, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, repairCost, priceTable, brandsFor, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT } = window.FX;
+const { buildSpeech, koreanVoice, speak, stopSpeaking, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, COST_SOURCE, COST_DATE, faultById, itemById, repairCost, priceTable, findModel, brandsFor, E_WASTE_PICKUP, REPLACE_NOTE, replaceLinks, repairLinks, shoppingLinks, decide, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const HINTS = {
@@ -80,8 +80,9 @@ function render() {
   } else {
     const r = S.result, item = itemById(S.itemId), top = faultById(r.candidates[0].faultId);
     const who = resolveBrand(S.brand, S.productName, r.productGuess ?? "");
-    const cost = repairCost(top, who.brand);
-    const price = pickPrice(priceTable(item, who.brand), parsePrice(S.priceText), r.priceGuess);
+    const model = findModel(item.id, S.productName, who.brand) ?? findModel(item.id, r.productGuess, who.brand);
+    const cost = repairCost(top, who.brand, model);
+    const price = pickPrice(priceTable(item, who.brand, model), parsePrice(S.priceText), r.priceGuess);
     const v = decide({ diy: top.diy, repairMax: cost.max, newPriceMin: price.min, newPriceMax: price.max, age: S.age });
     const steps = contactSteps({ brand: who.brand, itemId: item.id, category: item.category, label: r.label, purchase: S.purchase });
     const replacing = v === "replace";
@@ -117,7 +118,7 @@ function render() {
       <section class="verdict">
         <div class="label">${item.name} 진단 결과</div>
         <h1>${VERDICT_TEXT[v].title}</h1><p>${VERDICT_TEXT[v].sub}</p>
-        <div class="compare"><div class="cell">고치는 값: <strong>${range(cost.min, cost.max)}</strong></div>
+        <div class="compare"><div class="cell">고치는 값${cost.basis && !cost.more ? ` (${cost.basis} 기준)` : ""}: <strong>${range(cost.min, cost.max)}</strong></div>${cost.more ? `<div class="cell">${cost.more.label}: <strong>${range(cost.more.min, cost.more.max)}</strong></div>` : ""}
         <div class="cell">${newPriceLabel(price.source)}: <strong>${range(price.min, price.max)}</strong></div></div>
         ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
       <section class="section todo"><h2>지금 할 일</h2><p class="answer">${esc(todo.text)}</p>${todo.action ? big(todo.action) : ""}
