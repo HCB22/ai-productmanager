@@ -161,13 +161,20 @@
       const s = load();
       if (!s) return [];
       const n = await session();
-      return call("/rest/v1/diagnoses?select=id,category,item,brand,symptom,age,verdict,fault_ids,route,created_at,feedback(helpful)&order=created_at.desc&limit=10", {}, n.access);
+      return call("/rest/v1/diagnoses?select=id,category,item,brand,symptom,age,verdict,fault_ids,route,created_at,feedback(helpful),repair_reports(outcome,fault_id,paid)&order=created_at.desc&limit=10", {}, n.access);
     },
     // 👍/👎 저장, 바꾸면 수정 (diagnosis_id 하나에 한 건)
     async vote(diagnosisId, helpful) {
       const s = await session();
       await call("/rest/v1/feedback?on_conflict=diagnosis_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ diagnosis_id: diagnosisId, helpful, updated_at: new Date().toISOString() }) }, s.access);
     },
+    // 고친 뒤 알려 준 실제 원인과 낸 돈 (진단 1건에 한 건, 다시 보내면 고침)
+    async report(diagnosisId, r) {
+      const s = await session();
+      await call("/rest/v1/repair_reports?on_conflict=diagnosis_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ diagnosis_id: diagnosisId, outcome: r.outcome, fault_id: r.fault_id, paid: r.paid, updated_at: new Date().toISOString() }) }, s.access);
+    },
+    // 여러 사람이 낸 돈의 통계. 로그인 없이 읽는 공개 값이고, 무엇을 진단하는지는 보내지 않아요
+    paidStats: () => call("/rest/v1/rpc/repair_stats", { method: "POST", body: "{}" }),
     // 내 기록 모두 지우기 (피드백도 함께 지워짐)
     async clear() {
       const s = load();

@@ -143,8 +143,8 @@ export const FAULTS: FaultType[] = [
   { id: "shoes-sole", itemId: "dress_shoes", name: "밑창 떨어짐·구멍", symptoms: ["밑창 벌어짐", "밑창 구멍", "물 샘"], check: "밑창이 떨어진 건지, 구멍이 난 건지 확인", diy: "pro", repairMin: 25000, repairMax: 80000, costSource: SHOES },
   { id: "shoes-scuff", itemId: "dress_shoes", name: "가죽 긁힘·색 빠짐", symptoms: ["긁힘", "색 바램", "가죽 갈라짐"], check: "긁힌 곳이 겉만 상했는지, 가죽이 갈라졌는지 확인", diy: "easy", repairMin: 0, repairMax: 20000, costSource: SHOES, more: { label: "맡겨서 염색하면", min: 20000, max: 40000 }, supplies: ["구두약", "가죽 크림"] },
   // 가방
-  { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 20000, repairMax: 60000, costSource: "금강제화 공식 수선비 등 수선 가격표 기준", supplies: ["가죽 수선 바늘 실 세트", "가방 끈 교체용"] },
-  { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 15000, repairMax: 40000, costSource: "금강제화 공식 수선비 등 수선 가격표 기준", supplies: ["지퍼 슬라이더 교체 키트", "롱노즈 펜치"] },
+  { id: "bag-strap", itemId: "bag", name: "끈·손잡이 끊어짐", symptoms: ["끈 끊어짐", "손잡이 뜯어짐"], check: "끈 자체가 끊겼는지, 박음질만 풀렸는지 확인", diy: "normal", repairMin: 20000, repairMax: 60000, costSource: "금강제화·쌤소나이트 공식 수선비 등 수선 가격표 기준", supplies: ["가죽 수선 바늘 실 세트", "가방 끈 교체용"] },
+  { id: "bag-zipper", itemId: "bag", name: "지퍼 고장", symptoms: ["지퍼 안 닫힘", "지퍼 벌어짐"], check: "슬라이더만 헐거운지, 이빨이 빠졌는지 확인", diy: "normal", repairMin: 15000, repairMax: 40000, costSource: "금강제화·쌤소나이트 공식 수선비 등 수선 가격표 기준", supplies: ["지퍼 슬라이더 교체 키트", "롱노즈 펜치"] },
 ];
 
 // 세탁기·냉장고: 삼성·LG 모두 고장별 수리비를 공개하지 않음("점검 후 안내"). 그래서 수리 업체·후기에서 모은 "참고 범위"(refCost)만 보여 주고

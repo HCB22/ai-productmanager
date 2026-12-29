@@ -37,7 +37,6 @@ var FX = (() => {
     SYMPTOM_CHIPS: () => SYMPTOM_CHIPS,
     UNPRICED_ITEMS: () => UNPRICED_ITEMS,
     VERDICT_TEXT: () => VERDICT_TEXT,
-    VISIT_FEE: () => VISIT_FEE,
     anyFaultById: () => anyFaultById,
     anyItemById: () => anyItemById,
     brandsFor: () => brandsFor,
@@ -73,7 +72,9 @@ var FX = (() => {
     shareText: () => shareText,
     shoppingLinks: () => shoppingLinks,
     speak: () => speak,
-    stopSpeaking: () => stopSpeaking
+    stopSpeaking: () => stopSpeaking,
+    visitFeeText: () => visitFeeText,
+    withPaid: () => withPaid
   });
 
   // app/src/data/repair-links.ts
@@ -116,6 +117,7 @@ var FX = (() => {
       onlineUrl: "https://www.cuckoo.co.kr",
       visitUrl: "https://www.cuckoo.co.kr/mycuckoo/bizTripAsWrite",
       centerFindUrl: "https://www.cuckoo.co.kr/customer/customerServiceCenterFind",
+      visitFee: "\uCFE0\uCFE0 \uCD9C\uC7A5\uBE44\uB294 2.7\uB9CC\uC6D0\uC774\uACE0, \uC5EC\uB984(6~8\uC6D4)\uC5D0\uB294 3\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "\uCFE0\uCFE0 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: true,
       source: "https://www.cuckoo.co.kr"
@@ -140,6 +142,7 @@ var FX = (() => {
       tel: "1577-2797",
       onlineUrl: "https://www.cuchen.com",
       visitUrl: "https://www.cuchenmall.co.kr/shop/apply.php",
+      visitFee: "\uCFE0\uCCB8 \uCD9C\uC7A5\uBE44\uB294 2.3\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "\uCFE0\uCCB8 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: true,
       source: "https://www.cuchen.com"
@@ -152,6 +155,7 @@ var FX = (() => {
       tel: "1600-6446",
       onlineUrl: "https://www.skmagic.com",
       visitUrl: "https://www.skintellixservice.com",
+      visitFee: "SK\uB9E4\uC9C1 \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uC774\uACE0, \uC800\uB141\uACFC \uD734\uC77C\uC5D0\uB294 3.2\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "SK\uB9E4\uC9C1 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: true,
       source: "https://www.skmagic.com"
@@ -187,6 +191,7 @@ var FX = (() => {
       center: "\uCF54\uC6E8\uC774 \uACE0\uAC1D\uC13C\uD130",
       aliases: ["\uCF54\uC6E8\uC774", "coway"],
       onlineUrl: "https://www.coway.com",
+      visitFee: "\uCF54\uC6E8\uC774 \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uC774\uACE0, \uD734\uC77C\uC5D0\uB294 3.3\uB9CC\uC6D0\uC774\uC5D0\uC694.",
       centerQuery: "\uCF54\uC6E8\uC774 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: false,
       source: "\uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uCC3E\uC9C0 \uBABB\uD568"
@@ -197,6 +202,7 @@ var FX = (() => {
       center: "\uC704\uB2C8\uC544 \uACE0\uAC1D\uC13C\uD130",
       aliases: ["\uC704\uB2C8\uC544", "winia", "\uB524\uCC44"],
       onlineUrl: "https://www.winia.com",
+      visitFee: "\uC704\uB2C8\uC544 \uC218\uB9AC\uB97C \uB9E1\uB294 \uD050\uC5D0\uC774\uB4DC\uC758 \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uBD80\uD130\uC774\uACE0, \uC800\uB141\xB7\uD734\uC77C\uACFC \uC5EC\uB984\uC5D0\uB294 \uB354 \uBE44\uC2F8\uC694.",
       centerQuery: "\uC704\uB2C8\uC544 \uC11C\uBE44\uC2A4\uC13C\uD130",
       verified: false,
       source: "\uACF5\uC2DD \uD648\uD398\uC774\uC9C0\uC5D0\uC11C \uBC88\uD638\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD568"
@@ -213,6 +219,10 @@ var FX = (() => {
     }
   ];
   var MAKER_BY_ID = new Map(MAKERS.map((m) => [m.id, m]));
+  var visitFeeText = (id) => {
+    const fee = makerById(id)?.visitFee;
+    return fee ? `\uCD9C\uC7A5\uBE44\uAC00 \uB530\uB85C \uBD99\uC744 \uC218 \uC788\uC5B4\uC694. ${fee}` : VISIT_FEE;
+  };
   var makerById = (id) => id === "other" ? void 0 : MAKER_BY_ID.get(id);
   var BRANDS = [
     ...["samsung", "lg", "cuckoo", "dyson", "cuchen", "skmagic"].map((id) => ({ id, name: MAKER_BY_ID.get(id).name })),
@@ -605,8 +615,8 @@ var FX = (() => {
     { id: "shoes-sole", itemId: "dress_shoes", name: "\uBC11\uCC3D \uB5A8\uC5B4\uC9D0\xB7\uAD6C\uBA4D", symptoms: ["\uBC11\uCC3D \uBC8C\uC5B4\uC9D0", "\uBC11\uCC3D \uAD6C\uBA4D", "\uBB3C \uC0D8"], check: "\uBC11\uCC3D\uC774 \uB5A8\uC5B4\uC9C4 \uAC74\uC9C0, \uAD6C\uBA4D\uC774 \uB09C \uAC74\uC9C0 \uD655\uC778", diy: "pro", repairMin: 25e3, repairMax: 8e4, costSource: SHOES },
     { id: "shoes-scuff", itemId: "dress_shoes", name: "\uAC00\uC8FD \uAE01\uD798\xB7\uC0C9 \uBE60\uC9D0", symptoms: ["\uAE01\uD798", "\uC0C9 \uBC14\uB7A8", "\uAC00\uC8FD \uAC08\uB77C\uC9D0"], check: "\uAE01\uD78C \uACF3\uC774 \uAC89\uB9CC \uC0C1\uD588\uB294\uC9C0, \uAC00\uC8FD\uC774 \uAC08\uB77C\uC84C\uB294\uC9C0 \uD655\uC778", diy: "easy", repairMin: 0, repairMax: 2e4, costSource: SHOES, more: { label: "\uB9E1\uACA8\uC11C \uC5FC\uC0C9\uD558\uBA74", min: 2e4, max: 4e4 }, supplies: ["\uAD6C\uB450\uC57D", "\uAC00\uC8FD \uD06C\uB9BC"] },
     // 가방
-    { id: "bag-strap", itemId: "bag", name: "\uB048\xB7\uC190\uC7A1\uC774 \uB04A\uC5B4\uC9D0", symptoms: ["\uB048 \uB04A\uC5B4\uC9D0", "\uC190\uC7A1\uC774 \uB72F\uC5B4\uC9D0"], check: "\uB048 \uC790\uCCB4\uAC00 \uB04A\uACBC\uB294\uC9C0, \uBC15\uC74C\uC9C8\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 2e4, repairMax: 6e4, costSource: "\uAE08\uAC15\uC81C\uD654 \uACF5\uC2DD \uC218\uC120\uBE44 \uB4F1 \uC218\uC120 \uAC00\uACA9\uD45C \uAE30\uC900", supplies: ["\uAC00\uC8FD \uC218\uC120 \uBC14\uB298 \uC2E4 \uC138\uD2B8", "\uAC00\uBC29 \uB048 \uAD50\uCCB4\uC6A9"] },
-    { id: "bag-zipper", itemId: "bag", name: "\uC9C0\uD37C \uACE0\uC7A5", symptoms: ["\uC9C0\uD37C \uC548 \uB2EB\uD798", "\uC9C0\uD37C \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354\uB9CC \uD5D0\uAC70\uC6B4\uC9C0, \uC774\uBE68\uC774 \uBE60\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 15e3, repairMax: 4e4, costSource: "\uAE08\uAC15\uC81C\uD654 \uACF5\uC2DD \uC218\uC120\uBE44 \uB4F1 \uC218\uC120 \uAC00\uACA9\uD45C \uAE30\uC900", supplies: ["\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB871\uB178\uC988 \uD39C\uCE58"] }
+    { id: "bag-strap", itemId: "bag", name: "\uB048\xB7\uC190\uC7A1\uC774 \uB04A\uC5B4\uC9D0", symptoms: ["\uB048 \uB04A\uC5B4\uC9D0", "\uC190\uC7A1\uC774 \uB72F\uC5B4\uC9D0"], check: "\uB048 \uC790\uCCB4\uAC00 \uB04A\uACBC\uB294\uC9C0, \uBC15\uC74C\uC9C8\uB9CC \uD480\uB838\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 2e4, repairMax: 6e4, costSource: "\uAE08\uAC15\uC81C\uD654\xB7\uC324\uC18C\uB098\uC774\uD2B8 \uACF5\uC2DD \uC218\uC120\uBE44 \uB4F1 \uC218\uC120 \uAC00\uACA9\uD45C \uAE30\uC900", supplies: ["\uAC00\uC8FD \uC218\uC120 \uBC14\uB298 \uC2E4 \uC138\uD2B8", "\uAC00\uBC29 \uB048 \uAD50\uCCB4\uC6A9"] },
+    { id: "bag-zipper", itemId: "bag", name: "\uC9C0\uD37C \uACE0\uC7A5", symptoms: ["\uC9C0\uD37C \uC548 \uB2EB\uD798", "\uC9C0\uD37C \uBC8C\uC5B4\uC9D0"], check: "\uC2AC\uB77C\uC774\uB354\uB9CC \uD5D0\uAC70\uC6B4\uC9C0, \uC774\uBE68\uC774 \uBE60\uC84C\uB294\uC9C0 \uD655\uC778", diy: "normal", repairMin: 15e3, repairMax: 4e4, costSource: "\uAE08\uAC15\uC81C\uD654\xB7\uC324\uC18C\uB098\uC774\uD2B8 \uACF5\uC2DD \uC218\uC120\uBE44 \uB4F1 \uC218\uC120 \uAC00\uACA9\uD45C \uAE30\uC900", supplies: ["\uC9C0\uD37C \uC2AC\uB77C\uC774\uB354 \uAD50\uCCB4 \uD0A4\uD2B8", "\uB871\uB178\uC988 \uD39C\uCE58"] }
   ];
   var REF_SOURCE = "\uC218\uB9AC \uC5C5\uCCB4\uC640 \uD6C4\uAE30\uC5D0\uC11C \uBAA8\uC740 \uCC38\uACE0 \uBC94\uC704 (2026-12-29, \uACF5\uC2DD \uAC00\uACA9 \uC544\uB2D8)";
   var VISIT_FEE = "\uCD9C\uC7A5\uBE44\uAC00 \uB530\uB85C \uBD99\uC744 \uC218 \uC788\uC5B4\uC694. \uC0BC\uC131\xB7LG \uACF5\uC2DD \uCD9C\uC7A5\uBE44\uB294 2.8\uB9CC\uC6D0\uBD80\uD130\uC774\uACE0, \uC800\uB141\xB7\uD734\uC77C\uACFC \uC5EC\uB984\uC5D0\uB294 \uB354 \uBE44\uC2F8\uC694.";
@@ -685,6 +695,15 @@ var FX = (() => {
       if (f) return [{ faultId: f.id, name: f.name, ...repairCost(f, brand, hit2) }];
       return c.refCost ? [{ faultId: c.id, name: c.name, ...c.refCost }] : [];
     });
+  }
+  function withPaid(cost, fault, stats) {
+    const s = stats.find((x) => x.item === fault.itemId && x.fault_id === fault.id);
+    const at = cost.more ?? (fault.diy === "easy" ? null : cost);
+    if (!s || !at || cost.basis || s.people < 5 || !(s.paid_min > 0) || !(s.paid_max >= s.paid_min)) return cost;
+    const ratio = (s.paid_min + s.paid_max) / (at.min + at.max);
+    if (!(ratio >= 1 / 3 && ratio <= 3)) return cost;
+    const from = `\uACE0\uCE60\uC9C0\uB3C4 \uC0AC\uC6A9\uC790 ${s.people}\uBA85\uC774 \uC2E4\uC81C\uB85C \uB0B8 \uB3C8`, paid = { min: s.paid_min, max: s.paid_max };
+    return cost.more ? { ...cost, more: { ...cost.more, ...paid }, source: `${cost.source ?? COST_SOURCE} \xB7 ${cost.more.label}: ${from}` } : { ...cost, ...paid, source: from };
   }
 
   // app/src/lib/verdict.ts

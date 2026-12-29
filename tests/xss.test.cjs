@@ -65,7 +65,7 @@ async function assertInert(page) {
   assert.equal(await page.evaluate(() => window.__xss), undefined, "공격 스크립트가 실행됐어요");
 }
 
-const PAGES = ["preview/index.html", "preview/diagnose/index.html", "preview/diagnose/privacy.html", "preview/diagnose/location-terms.html", "prototype/index.html"];
+const PAGES = ["preview/index.html", "preview/diagnose/index.html", "preview/diagnose/privacy.html", "preview/diagnose/location-terms.html", "preview/admin/index.html", "prototype/index.html"];
 for (const file of PAGES) {
   test(`${file}: CSP를 켜도 화면이 정상으로 떠요`, async () => {
     const { page, log, close } = await open(file);

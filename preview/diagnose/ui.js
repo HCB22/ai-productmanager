@@ -2,7 +2,7 @@
 // 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, VISIT_FEE, MODELS, findModel, groupById, modelsFor, costRows, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, visitFeeText, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
@@ -248,7 +248,7 @@ const S = { step: "home", category: "", itemId: "", otherName: "", brand: "other
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { at: 0, noGuess: false, energy: null, fridgeKind: "", past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
+const fresh = { report: null, repFault: "", repPaid: "", repMsg: "", at: 0, noGuess: false, energy: null, fridgeKind: "", past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
 
 // 그 외 가전: 목록에 없는 제품. 이름을 직접 적고, 값·결론 없이 원인 짐작과 물어볼 곳만 알려 줘요.
 const isOther = () => S.itemId === OTHER_ITEM.id;
@@ -300,7 +300,7 @@ function nickProblem(n) {
   return "";
 }
 const fb = (x) => (Array.isArray(x.feedback) ? x.feedback[0] : x.feedback);
-const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, at: +d, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "" }; };
+const fromCloud = (x) => { const d = new Date(x.created_at); return { id: x.id, at: +d, category: x.category, itemId: x.item, brand: x.brand || "other", symptom: x.symptom, age: x.age, date: `${d.getMonth() + 1}월 ${d.getDate()}일`, title: VERDICT_TEXT[x.verdict]?.title ?? "", cause: (x.fault_ids && x.fault_ids[0] && faultById(x.fault_ids[0])?.name) || "", voted: fb(x)?.helpful === true ? "👍" : fb(x)?.helpful === false ? "👎" : "", report: (Array.isArray(x.repair_reports) ? x.repair_reports[0] : x.repair_reports) || null }; };
 // 보여 줄 지난 진단: 서버 기록(이 기기에 있는 자세한 내용을 합침) + 서버에 없는 이 기기 기록("그 외", 저장에 실패했거나 동의하기 전에 한 진단)
 // key: 저장할 때 브라우저가 만든 번호. 저장은 됐는데 답만 못 받은 기록이 두 번 보이지 않게 해요
 const onlyHere = (l) => !l.id && !(S.cloudHist || []).some((c) => l.key && c.id === l.key);
@@ -480,7 +480,7 @@ function compute() {
   const { hit, from } = modelInfo();
   // 고른 회사와 다른 회사 기종을 적었으면 적은 기종의 회사를 따라요
   const who = from === "name" && hit.group ? { brand: groupById(hit.group).brand, from: "name" } : resolveBrand(S.brand, S.productName, r.productGuess ?? "");
-  const cost = repairCost(top, who.brand, hit);  // 기종을 알면 그 기종 값
+  const cost = withPaid({ ...repairCost(top, who.brand, hit) }, top, PAID);  // 기종을 알면 그 기종 값, 여러 사람이 낸 돈이 모였으면 그 값
   const price = pickPrice(priceTable(item, who.brand, hit), parsePrice(S.priceText), r.priceGuess);
   // 탄 냄새·불꽃 같은 위험한 증상이면 쉬운 고장이어도 직접 고치라고 하지 않아요
   const danger = isDanger(item.category, S.symptom);
@@ -492,6 +492,10 @@ function compute() {
   const checks = firstChecks({ category: item.category, itemId: item.id, symptom: S.symptom, fault: top });
   return { r: { ...r, route }, item, top, cost, price, v, who, steps, checks, danger, hit, hitFrom: from };
 }
+
+// 고친 사람들이 낸 돈의 통계. 못 읽거나 아직 모이지 않았으면 빈 채로 두고 원래 표의 값을 써요
+let PAID = [];
+if (CLOUD) CLOUD.paidStats().then((l) => { if (Array.isArray(l)) PAID = l; }, () => {});
 
 const costFrom = (c) => c.source ?? `${COST_SOURCE}, ${COST_DATE}`;
 const onBasis = (c) => (c.basis ? ` (${esc(c.basis)} 기준)` : "");
@@ -506,7 +510,7 @@ function costCells(top, cost, price, danger) {
 // 고장별 고치는 값 표. 진단이 안 됐을 때(AI 횟수 소진·오류·인터넷 끊김·알아보지 못함)와 "다른 고장일 때" 칸에서 써요
 function costTable() {
   const { hit } = modelInfo(), brand = hit?.group ? groupById(hit.group).brand : resolveBrand(S.brand, fullName(), "").brand;
-  const rows = costRows(S.itemId, brand, hit);
+  const rows = costRows(S.itemId, brand, hit).map((c) => (noPrice() ? c : { ...c, ...withPaid(c, faultById(c.faultId), PAID) }));
   if (!rows.length) return "";
   const line = (c) => { const self = faultById(c.faultId).diy === "easy" && !noPrice();
     if (c.groups && !c.more) return `<li><span><strong>${esc(c.name)}</strong></span>${groupList(c.groups)}</li>`;  // 기종을 모르면 묶음별로만
@@ -514,11 +518,11 @@ function costTable() {
       ${c.more ? `<span class="small">${esc(c.more.label)}${onBasis(c)} ${range(c.more.min, c.more.max)}</span>` : ""}${c.note ? `<span class="small">${esc(c.note)}</span>` : ""}
       ${c.groups ? groupList(c.groups) : ""}</li>`; };
   return `<ul class="cost-rows">${rows.map(line).join("")}</ul>
-    <p class="small">${noPrice() ? `${REF_SOURCE}. ${VISIT_FEE}` : `실제 값은 점검한 뒤 달라질 수 있어요. 출처: ${esc([...new Set(rows.map(costFrom))].join(" · "))}`}</p>`;
+    <p class="small">${noPrice() ? `${REF_SOURCE}. ${visitFeeText(brand)}` : `실제 값은 점검한 뒤 달라질 수 있어요. 출처: ${esc([...new Set(rows.map(costFrom))].join(" · "))}`}</p>`;
 }
-const visitNote = `<p>목록에 없는 제품이라 고치는 값은 알 수 없어요. 전화로 값을 먼저 물어보세요. ${VISIT_FEE}</p>`;
+const visitNote = (brand) => `<p>목록에 없는 제품이라 고치는 값은 알 수 없어요. 전화로 값을 먼저 물어보세요. ${visitFeeText(brand)}</p>`;
 const costSection = () => { const t = costTable(); return !t && !isOther() ? "" : `<section class="section costs"><h2>${esc(itemName())} 고장별 고치는 값${noPrice() && t ? " (참고 범위, 공식 가격 아님)" : ""}</h2>
-      ${t ? `<p class="small">이 물건에서 자주 나는 고장의 보통 값이에요. 진단 결과가 아니에요.</p>${modelPick("기종을 고르면 그 기종 값으로 알려 드려요", modelInfo().hit)}${t}` : visitNote}</section>`; };
+      ${t ? `<p class="small">이 물건에서 자주 나는 고장의 보통 값이에요. 진단 결과가 아니에요.</p>${modelPick("기종을 고르면 그 기종 값으로 알려 드려요", modelInfo().hit)}${t}` : visitNote(resolveBrand(S.brand, fullName(), "").brand)}</section>`; };
 const otherCosts = () => { const t = costTable(); return t ? `<details class="section costs"><summary>다른 고장일 때 고치는 값 보기</summary>${t}</details>` : ""; };
 
 // 큰 버튼 하나: 전화번호가 있으면 전화 걸기, 없으면 링크
@@ -576,8 +580,8 @@ function otherView() {
       <div class="label">${esc(name)} 진단 결과</div>
       <h1>${title}</h1><p>짐작한 원인: <b>${top.name}</b></p>
       ${aiLine(r)}
-      ${ref ? `<div class="compare"><div class="cell">맡기면 드는 값 (참고 범위, 공식 가격 아님): <strong>${ref}</strong></div></div><p class="small">${REF_SOURCE}. ${VISIT_FEE}</p>`
-    : isOther() ? visitNote : `<p>직접 확인해 보는 데는 돈이 들지 않아요. 기사를 부르면 ${VISIT_FEE}</p>`}
+      ${ref ? `<div class="compare"><div class="cell">맡기면 드는 값 (참고 범위, 공식 가격 아님): <strong>${ref}</strong></div></div><p class="small">${REF_SOURCE}. ${visitFeeText(who.brand)}</p>`
+    : isOther() ? visitNote(who.brand) : `<p>직접 확인해 보는 데는 돈이 들지 않아요. 기사를 부르면 ${visitFeeText(who.brand)}</p>`}
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
     ${wxSlot("hint")}
     ${checkSection(danger ? "먼저 이것부터 하세요" : "맡기기 전에 먼저 확인해 보세요", checks)}
@@ -680,8 +684,31 @@ function resultView() {
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
     <p class="warn" id="saveNote" role="status" ${S.saveFail ? "" : "hidden"}>이 진단을 서버에 저장하지 못했어요. 이 기기의 "지난 진단"에는 남아 있어요.</p>
     <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}">${x}</button>`).join("")}</div>
-    ${S.voted ? `<p class="small">${S.voteFail ? "의견을 저장하지 못했어요. 잠시 후 다시 눌러 주세요." : "의견 고마워요! 바꾸려면 다른 쪽을 누르세요."}</p>` : ""}</div>
+    ${S.voted ? `<p class="small">${S.voteFail ? "의견을 저장하지 못했어요. 잠시 후 다시 눌러 주세요." : "의견 고마워요! 바꾸려면 다른 쪽을 누르세요."}</p>` : ""}${reportForm()}</div>
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
+}
+
+// 지난 진단에서만: 실제 원인과 낸 돈을 알려 주는 칸. 새 칸을 늘리지 않게 "도움이 됐나요?" 안에 접어 둬요
+function reportForm() {
+  if (!S.past || !S.diagId || !cloudOn()) return "";
+  const r = S.report, picked = S.repFault || r?.fault_id || "", paid = S.repPaid || (r?.paid != null ? String(r.paid) : "");
+  const opt = (id, name) => `<option value="${esc(id)}" ${picked === id ? "selected" : ""}>${esc(name)}</option>`;
+  return `<details class="rep" ${r || S.repMsg ? "open" : ""}><summary>수리하셨나요? 실제 원인과 낸 돈 알려 주기</summary>
+    <label class="field">실제 고장 원인<select id="repFault">${opt("", "잘 모르겠어요")}${FAULTS.filter((f) => f.itemId === S.itemId).map((f) => opt(f.id, f.name)).join("")}${opt("other", "여기에 없어요")}</select></label>
+    <label class="field">낸 돈 (출장비 포함, 모르면 비워 두세요)<input id="repPaid" type="text" inputmode="text" maxlength="20" placeholder="예: 6만원, 무료" value="${esc(paid)}"></label>
+    <div class="feedback"><button class="btn btn-primary" data-rep="fixed">고쳤어요</button><button class="btn btn-secondary" data-rep="replaced">못 고치고 바꿨어요</button></div>
+    <p class="small" role="status">${esc(S.repMsg || (r ? "알려 주셔서 고마워요. 고쳐서 다시 보낼 수 있어요." : ""))}</p>
+    <p class="small">누르면 진단 기록과 함께 1년 동안 보관하고, 수리비와 진단을 더 정확하게 고치는 데만 써요. 5명 이상 모인 값만 이름 없이 보여 줘요. "기록 지우기"를 누르면 함께 지워져요.</p></details>`;
+}
+// "무료"·"0원"은 0, 빈칸은 null, 못 읽으면 undefined
+const paidOf = (t) => (!t.trim() ? null : /^(0|0원|무료|무상|공짜)$/.test(t.replace(/\s/g, "")) ? 0 : parsePrice(t) ?? undefined);
+function sendReport(outcome) {
+  const repFault = document.getElementById("repFault").value, repPaid = document.getElementById("repPaid").value, id = S.diagId;
+  const paid = outcome === "fixed" ? paidOf(repPaid) : null, back = (o) => { if (S.diagId === id) set(o); };
+  if (paid === undefined || paid > 3000000) return set({ repFault, repPaid, repMsg: '낸 돈을 읽지 못했어요. "6만원"이나 "60000"처럼 적어 주세요.' });
+  const report = { outcome, fault_id: repFault || null, paid };
+  set({ repFault, repPaid, repMsg: "보내고 있어요…" });
+  CLOUD.report(id, report).then(() => { back({ report, repFault: "", repPaid: "", repMsg: "" }); refreshCloud(); }, () => back({ repMsg: "보내지 못했어요. 잠시 후 다시 눌러 주세요." }));
 }
 
 // 진단이 안 될 때도 보여 줄 연결 버튼: 가전은 서비스센터, 옷·신발·가방은 수선집
@@ -1091,6 +1118,7 @@ main.addEventListener("click", (e) => {
   }
   else if (d.hint) set({ symptom: d.hint });
   else if (d.age) set({ age: d.age });
+  else if (d.rep) sendReport(d.rep);
   else if (d.vote) {
     set({ voted: d.vote, voteFail: false });
     // 진단 저장이 아직 끝나지 않았으면 끝날 때까지 기다렸다가 보내요. 저장이 실패했으면 "저장하지 못했어요"를 보여요.
