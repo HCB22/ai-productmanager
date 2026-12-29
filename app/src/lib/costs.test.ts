@@ -5,6 +5,7 @@ import { brandsFor, eWasteAnswer } from "../data/repair-links.ts";
 import { pickPrice } from "./price.ts";
 import { decide } from "./verdict.ts";
 import { firstChecks } from "./checks.ts";
+import { withPaid } from "./costs.ts";
 
 // 드는 값 가운데 가장 비싼 값(직접 해서 안 될 때 값까지)과, 결론에 쓰는 값
 const max = (id: string, brand = "other") => { const c = repairCost(faultById(id)!, brand as "other"); return (c.more ?? c).max; };
@@ -48,4 +49,16 @@ test("세탁기·냉장고: 전원이 안 켜지면 콘센트부터, 물이 새�
   assert.equal(outlet("washer", "washer-power", "전원이 안 켜져요"), true);
   assert.equal(outlet("fridge", "fridge-power", "전원이 안 켜져요"), true);
   assert.equal(outlet("washer", "washer-leak", "안 켜져요"), false);
+});
+
+test("사용자가 낸 돈: 5명 이상이고 표와 크게 다르지 않을 때만, 맡길 때 드는 값에 써요", () => {
+  const cost = { min: 40000, max: 80000 }, f = { id: "x", itemId: "kettle", diy: "pro" as const };
+  const s = (o = {}) => [{ item: "kettle", fault_id: "x", people: 5, paid_min: 50000, paid_max: 70000, ...o }];
+  assert.deepEqual(withPaid(cost, f, s()), { min: 50000, max: 70000, source: "고칠지도 사용자 5명이 실제로 낸 돈" });
+  for (const bad of [[], s({ people: 4 }), s({ item: "fan" }), s({ fault_id: "y" }), s({ paid_min: 0 }), s({ paid_max: 40000 }), s({ paid_min: 200000, paid_max: 300000 }), s({ paid_min: 5000, paid_max: 9000 })]) assert.equal(withPaid(cost, f, bad), cost);
+  assert.equal(withPaid({ ...cost, basis: "아이폰 15" }, f, s()).min, 40000); // 기종 값이 있으면 그대로
+  const easy = { ...f, diy: "easy" as const };
+  assert.equal(withPaid(cost, easy, s()), cost); // 직접 하는 값에는 섞지 않음
+  const more = withPaid({ min: 0, max: 5000, more: { label: "맡기면", ...cost } }, easy, s());
+  assert.deepEqual([more.min, more.max, more.more], [0, 5000, { label: "맡기면", min: 50000, max: 70000 }]);
 });

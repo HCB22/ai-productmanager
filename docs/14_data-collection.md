@@ -1,82 +1,82 @@
 # 자동 데이터 수집
 
-1시간마다 날씨·리콜 자료를 모아 진단 화면에서 보여 줘요. 사용자 정보는 모으지 않아요.
+**목적: 더 정확한 가격과 진짜 고장 원인.** 날씨·리콜·전기 사용량은 이 목적과 관계가 없어서 모으지 않아요(12-29 결정).
 
 ```
-pg_cron (매시 7분) → pg_net + Vault 비밀 값 → Edge Function collect
-   → 외부 API (끊김·429·5xx면 최대 3번) → 검증 → upsert → collected_* 표 → 진단 화면
-   → 결과를 collect_runs에 기록 → 관리 화면 (preview/admin/)
-pg_cron (매시 22·37분) → 마지막 수집이 실패한 곳만 다시 (1시간에 2번까지)
+① 공식 요금표   pg_cron (매시 7분) → pg_net + Vault 비밀 값 → Edge Function collect
+                → 요금 안내 화면 (끊김·429·5xx면 최대 3번) → 금액의 지문 → 바뀌었으면 관리 화면에 표시
+② 낸 돈·실제 원인  지난 진단에서 사용자가 적음 → repair_reports → 5명 이상 모이면 수리비에 반영
+③ 새 제품 가격    통계청 온라인 수집 가격 (준비 중)
 ```
 
 ## 1. 모으는 자료
-| 수집원 | 외부 API | 표 | 고유 키 | 진단 화면에서 |
-|---|---|---|---|---|
-| `weather` | [Open-Meteo](https://open-meteo.com/en/docs) (키 없음) | `collected_weather` | 시·도 + 날짜 | 첫 화면 날씨 칸의 7일 그림 |
-| `recalls` (꺼 둠) | [제품안전정보센터](https://www.safetykorea.kr/release/openapi2) | `collected_recalls` | 리콜 번호 | 같은 종류 제품의 리콜 안내 |
+| 자료 | 어디서 | 어떻게 쓰나 | 상태 |
+|---|---|---|---|
+| 요금표가 바뀌었는지 | [삼성전자서비스](https://www.samsungsvc.co.kr/info/fee?tab=service), [LG전자](https://www.lge.co.kr/support/rates-warranty-guide) | 관리 화면에 "요금이 바뀌었어요". 사람이 보고 `app/src/data`를 고쳐요 | 켬 |
+| 애플 수리비 표가 바뀌었는지 | [큐에이드](https://m.q-aid.co.kr/appleService/price) | 위와 같음 | **꺼 둠**: PC에서는 첫 화면으로 넘어가서, 서버에서 열리는지 확인해야 해요 |
+| 실제 고장 원인과 낸 돈 | 고친 사용자 | 진단 화면의 수리비, 진단이 맞은 비율 | 켬 |
+| 새 제품 가격 | [통계청(국가데이터처) 온라인 수집 가격 정보](https://www.data.go.kr/data/15080757/openapi.do) | 예시 가격 대신 실제 파는 가격 | 활용신청 뒤 가전 품목이 있는지 확인하고 만들어요 |
 
-- 하루 호출 수: Open-Meteo는 재시도가 없을 때 24번이에요. 지역마다 따로 세더라도 408번으로 하루 1만 번보다 훨씬 적어요. **Open-Meteo 무료는 비상업용만**이라 광고·수수료를 붙이면 유료 요금제를 확인해야 해요.
-- 냉장고·세탁기 전기 사용량은 모으지 않아요(12-29 결정). 전처럼 누를 때 찾아요.
+- **요금표는 값을 베끼지 않아요.** 큐에이드 [약관](https://m.q-aid.co.kr/etc/agreement)에는 허락 없는 복사를 막는 내용이 있어요. 금액들을 하나의 지문(SHA-256)으로 바꿔 어제와 같은지만 봐요.
+- Cron은 매시간 돌지만 같은 곳은 성공한 뒤 하루에 한 번만 열어요(`every_hours`). 실패하면 다음 시간에 다시 해요.
+- 삼성·LG 안내에는 출장비만 있고 고장별 수리비는 없어요. 고장별 수리비는 ②가 쌓여야 정확해져요.
 
-## 2. 파일
+## 2. 낸 돈을 수리비에 쓰는 규칙
+1. 지난 진단을 열면 "도움이 됐나요?" 안에 "수리하셨나요?"가 접혀 있어요. 서버 저장에 동의한 기록에만 보여요.
+2. `repair_stats()`는 같은 물건·같은 고장에 **서로 다른 5명 이상**이 돈을 냈을 때만 가운데 절반(25~75%)의 범위를 알려 줘요. 무상 수리, 모름, "여기에 없어요"는 빼요. 한 사람은 최근 답 하나만 세요.
+3. 원래 표와 3배 넘게 다르면 쓰지 않아요. 휴대폰·이어폰은 기종마다 값이 달라 섞이면 틀리므로 기종 값을 그대로 써요. (`app/src/lib/costs.ts`의 `withPaid`)
+4. 못 읽거나 아직 모이지 않았으면 원래 값이 그대로 나와요.
+
+## 3. 파일
 | 파일 | 하는 일 |
 |---|---|
-| `supabase/migrations/20261229_data_collection.sql` | 표, 권한(RLS), upsert·로그 함수, Vault, Cron (`schema.sql`에도 같은 내용) |
-| `supabase/functions/collect/core.js` | API 호출, 검증, 재시도, 권한 확인 |
-| `supabase/functions/collect/index.ts` | 위 규칙을 Supabase에 연결 |
+| `supabase/migrations/20261229_data_collection.sql` | 표, 권한(RLS), 저장·로그 함수, Vault, Cron, 수리 결과와 통계 (`schema.sql`에도 같은 내용) |
+| `supabase/functions/collect/core.js`, `index.ts` | 요금표 열기, 검증, 재시도, 권한 확인 |
 | `preview/admin/` | 관리 화면 |
-| `preview/diagnose/collected.js` | 진단 화면의 그림 |
+| `preview/diagnose/ui.js`, `cloud.js` | 수리 결과 칸, 통계 읽기 |
 
-## 3. 보안
-- **API 키**: Edge Functions > Secrets에만. 오류 기록에 남기 전에 키를 가려요.
-- **Cron 비밀 값**: DB가 스스로 만들어 Vault에 넣어요. 사람이 볼 필요도, 옮겨 적을 필요도 없어요. 수집을 시작하는 데에만 쓸 수 있어요.
+## 4. 보안
+- **Cron 비밀 값**: DB가 스스로 만들어 Vault에 넣어요. 사람이 볼 필요도, 옮겨 적을 필요도 없어요.
 - **호출 권한**: `verify_jwt`는 꺼 두고 함수가 직접 확인해요. Vault 비밀 값(Cron)이나 관리자 로그인이 아니면 401·403이에요.
-- **RLS**: 모은 자료는 누구나 읽기만, 수집 기록은 관리자만 읽기, 쓰기는 서버만.
-- **관리자**: `collect_admins`에 있는 이메일 계정만. 직접 수집은 곳마다 2분에 한 번, 하루 20번까지예요.
+- **RLS**: 수리 결과는 본인만 보고 고쳐요. 관리자 화면에는 건수만 나와요. 요금표와 확인 기록은 관리자만 읽고, 쓰기는 서버만 해요.
+- **API 키**: 지금은 필요한 키가 없어요. 통계청 가격을 더하면 Secrets에 있는 `DATA_GO_KR_KEY`를 써요.
 
-## 4. 배포 순서
+## 5. 배포 순서
+**꼭 이 순서로 해요.** 화면을 먼저 올리면 지난 진단 목록을 읽지 못해요(새 표를 함께 읽어요).
 1. **SQL**: Supabase > SQL Editor에 `20261229_data_collection.sql`을 붙여 넣고 실행해요.
 2. **함수**: `supabase functions deploy collect --no-verify-jwt --project-ref mxyagiomvtgwhjmnpfuq`
-3. **Secrets**: 날씨는 키가 필요 없어요. 리콜을 켤 때만 아래 '리콜 켜기'대로 넣어요.
-4. **관리자 만들기**: Authentication > Users > Add user > Create new user에서 이메일과 비밀번호를 정하고, Auto Confirm User를 켜요. 그다음 SQL Editor에서:
+3. **화면**: PR을 합쳐요. 관리 화면은 https://hcb22.github.io/ai-productmanager/preview/admin/ 이에요.
+4. **관리자 만들기**: Authentication > Users > Add user > Create new user에서 이메일과 비밀번호를 정하고 Auto Confirm User를 켜요. 그다음 SQL Editor에서:
    ```sql
    insert into public.collect_admins (user_id)
    select id from auth.users where email = '내 이메일' and not is_anonymous;
    ```
-5. **화면**: PR을 합치면 GitHub Pages에 올라가요. 관리 화면은 https://hcb22.github.io/ai-productmanager/preview/admin/ 이에요.
-6. **첫 수집**: 매시 7분을 기다리거나 SQL Editor에서 `select public.collect_invoke('run');`
+5. **첫 확인**: 매시 7분을 기다리거나 `select public.collect_invoke('run');`
+6. **애플 표**: 관리 화면에서 "지금 다시 확인"을 눌러 성공하면 `update public.collect_sources set enabled = true where id = 'page_apple';`
 
-### 리콜 켜기
-1. [신청서](https://www.safetykorea.kr/release/openapi2)를 적어 safetykorea@korea.kr로 보내고 인증키를 받아요. 서버 IP가 정해져 있지 않다는 것도 함께 알려 주세요. 등록한 IP만 되는 키면(결과 코드 4001) 쓸 수 없어요.
-2. Secrets에 `SAFETYKOREA_AUTH_KEY`로 넣고, 관리 화면에서 리콜 "지금 다시 수집"을 눌러 봐요.
-3. 성공하면 `update public.collect_sources set enabled = true where id = 'recalls';`
-
-설명서에는 http 주소만 나와 있지만 키가 드러나지 않게 https로 불러요. 응답 모양은 설명서(v2.1) 예시로만 시험했어요. 키를 받으면 꼭 한 번 확인해 주세요.
-
-## 5. 테스트
+## 6. 테스트
 **배포 전 (인터넷·Supabase 없이)**
 ```
-node --test tests/collect.test.cjs      # 검증, 재시도, 이어 받기, 권한
-node --test tests/collect-db.test.cjs   # 임시 PostgreSQL: upsert, 로그, RLS, Cron
-node --test tests/collect-ui.test.cjs   # 진단 화면 그림, 관리 화면
+node --test tests/collect.test.cjs      # 금액 찾기, 지문, 재시도, 권한
+node --test tests/collect-db.test.cjs   # 임시 PostgreSQL: 저장, 로그, RLS, Cron, 5명 규칙
+node --test tests/collect-ui.test.cjs   # 수리 결과 칸, 수리비 반영, 관리 화면
 ```
 
 **배포 뒤**
 | 확인할 것 | 방법 | 이렇게 나오면 정상 |
 |---|---|---|
 | 막혀 있는지 | 비밀 값 없이 함수 호출 | 401 `no_auth` |
-| 수집되는지 | `select public.collect_invoke('run');` 1분 뒤 `select * from public.collect_runs order by id desc limit 5;` | `success`와 건수 |
-| 겹치지 않는지 | 한 번 더 실행 | 줄 수가 그대로, `updated`·`unchanged`만 늘어남 |
+| 도는지 | `select public.collect_invoke('run');` 1분 뒤 `select * from public.collect_runs order by id desc limit 5;` | `success` |
+| 겹치지 않는지 | 관리 화면에서 "지금 다시 확인" | "바뀐 요금이 없어요", `watched_pages`는 한 줄 그대로 |
 | Cron | `select jobname, schedule from cron.job;` | `collect-hourly`, `collect-retry`, `collect-purge` |
-| 관리 화면 | 로그인 | 최근 수집 시간, 건수, 성공률, 오류 |
-| 로그인 안 한 사람 | 관리자 아닌 계정으로 로그인 | "이 계정은 관리자가 아니에요." |
+| 수리 결과 | 지난 진단에서 원인과 금액을 보내고 다시 열기 | 적은 값이 그대로 보임 |
 
-## 6. 문제가 생기면
+## 7. 문제가 생기면
 | 관리 화면에 나오는 말 | 할 일 |
 |---|---|
-| 2시간 넘게 멈춤 | `select * from cron.job_run_details order by start_time desc limit 5;`와 `select * from net._http_response order by created desc limit 5;` 확인 |
-| API 키가 없음 / 받아 주지 않음 | Secrets의 키 확인. 자동 재시도(22·37분)는 하지 않고 다음 정시에만 다시 해요 |
-| 답의 모양이 다름 / 검증 통과 못함 | 외부 API가 바뀐 것. `core.js`의 규칙 확인. 이상한 자료는 저장되지 않아요 |
+| 25시간 넘게 멈춤 | `select * from cron.job_run_details order by start_time desc limit 5;`와 `select * from net._http_response order by created desc limit 5;` 확인 |
+| 저쪽에서 막음 | 그 사이트가 서버 접속을 막은 것. 억지로 피하지 말고 끄고 사람이 확인해요 |
+| 답의 모양이 다름 | 금액이 거의 없는 화면이 온 것. 주소가 바뀌었는지 확인하고 `core.js`의 `PAGES`를 고쳐요 |
 
-**잠깐 멈추기**: `update public.collect_sources set enabled = false where id = 'weather';`
+**한 곳 멈추기**: `update public.collect_sources set enabled = false where id = 'page_lg';`
 **모두 멈추기**: `select cron.unschedule('collect-hourly'); select cron.unschedule('collect-retry');`

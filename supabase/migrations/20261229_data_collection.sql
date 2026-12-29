@@ -1,6 +1,6 @@
 -- ───────── 2026-12-29 자동 데이터 수집 (docs/14_data-collection.md) ─────────
--- 1시간마다 pg_cron → pg_net → Edge Function collect → 외부 API → 검증 → 아래 표에 upsert → collect_runs에 기록.
--- 모으는 것은 공개된 날씨·리콜 자료뿐이고, 사용자 정보는 없어요.
+-- 1시간마다 pg_cron → pg_net → Edge Function collect → 바깥 자료 → 검증 → 아래 표에 upsert → collect_runs에 기록.
+-- 목적은 더 정확한 가격과 고장 원인이에요. ① 공식 요금표가 바뀌었는지 확인 ② 고친 사람이 알려 준 실제 원인과 낸 돈(맨 아래).
 
 create extension if not exists pg_net with schema extensions;   -- pg_cron과 supabase_vault는 이미 켜져 있음
 
@@ -27,12 +27,14 @@ create table public.collect_sources (
   id        text primary key check (id ~ '^[a-z_]{1,30}$'),
   name      text not null,
   enabled   boolean not null default true,
-  next_page int not null default 1 check (next_page >= 1)   -- 나눠 받는 자료의 다음 차례
+  next_page int not null default 1 check (next_page >= 1),  -- 나눠 받는 자료의 다음 차례
+  every_hours int not null default 1 check (every_hours between 1 and 168)  -- 성공한 뒤 이 시간이 지나야 다시 (자주 바뀌지 않는 곳은 드물게)
 );
-comment on table public.collect_sources is '수집할 외부 API 목록. enabled=false면 자동 수집하지 않음';
-insert into public.collect_sources (id, name, enabled) values
-  ('weather', '시·도 날씨 (Open-Meteo)', true),
-  ('recalls', '가전 리콜 (제품안전정보센터)', false);  -- 인증키를 받은 뒤 켜기
+comment on table public.collect_sources is '수집할 곳 목록. enabled=false면 자동 수집하지 않음';
+insert into public.collect_sources (id, name, enabled, every_hours) values
+  ('page_samsung', '삼성전자서비스 요금 안내', true, 24),
+  ('page_lg', 'LG전자 요금 안내', true, 24),
+  ('page_apple', '애플 수리비 표 (큐에이드)', false, 24);  -- 서버에서 열리는지 확인한 뒤 켜기
 
 -- 3) 수집 기록(로그): 한 번 돌 때마다 한 줄
 create table public.collect_runs (
@@ -69,44 +71,32 @@ grant select on public.collect_sources, public.collect_runs to authenticated;
 create policy "admin reads sources" on public.collect_sources for select to authenticated using ((select public.collect_admin_id()) is not null);
 create policy "admin reads runs"    on public.collect_runs    for select to authenticated using ((select public.collect_admin_id()) is not null);
 
--- 4) 모은 자료. 기본 키가 고유 키라서 같은 자료는 두 줄이 되지 않아요
-create table public.collected_weather (
-  region_id  text not null check (region_id ~ '^[a-z]{2,20}$'),
-  day        date not null,
-  temp_min   numeric(4,1) not null check (temp_min between -60 and 60),
-  temp_max   numeric(4,1) not null check (temp_max between -60 and 60),
-  rain_mm    numeric(6,1) not null check (rain_mm between 0 and 3000),
-  snow_cm    numeric(6,1) not null check (snow_cm between 0 and 1000),
-  rain_prob  smallint not null check (rain_prob between 0 and 100),
-  kind       text not null check (kind in ('good','rain','snow','hot','cold')),
-  fetched_at timestamptz not null default now(),
-  primary key (region_id, day),
-  check (temp_min <= temp_max)
+-- 4) 지켜보는 요금표. 값을 베껴 두지 않고 "금액들의 지문"만 남겨 바뀌었는지만 알아내요. 바뀌면 사람이 보고 app/src/data를 고쳐요
+create table public.watched_pages (
+  source_id   text primary key references public.collect_sources(id),
+  url         text not null check (url ~ '^https://'),
+  fingerprint text not null check (fingerprint ~ '^[0-9a-f]{64}$'),
+  amounts     int not null check (amounts > 0),            -- 찾은 금액 개수
+  checked_at  timestamptz not null default now(),
+  changed_at  timestamptz,                                 -- 마지막으로 바뀐 것을 알아낸 시각
+  reviewed_at timestamptz                                  -- 관리자가 확인한 시각
 );
-comment on table public.collected_weather is '시·도별 하루 낮(9~18시) 날씨. 출처 Open-Meteo.com, CC BY 4.0. 400일 뒤 자동 삭제';
+comment on table public.watched_pages is '공개 요금표가 바뀌었는지 확인용. 가격 자체는 저장하지 않음';
+alter table public.watched_pages enable row level security;
+revoke all on public.watched_pages from anon, authenticated;
+grant select on public.watched_pages to authenticated;
+create policy "admin reads pages" on public.watched_pages for select to authenticated using ((select public.collect_admin_id()) is not null);
 
-create table public.collected_recalls (
-  recall_uid   text primary key check (recall_uid ~ '^[0-9A-Za-z_-]{1,40}$'),
-  item_id      text not null check (item_id ~ '^[a-z_]{1,40}$'),   -- 고칠지도 품목 ID (app/src/data/faults.ts)
-  product_name text not null check (char_length(product_name) between 1 and 200),
-  brand        text check (char_length(brand) <= 100),
-  model        text check (char_length(model) <= 500),
-  company      text check (char_length(company) <= 100),
-  published_on date not null check (published_on >= date '1990-01-01'),
-  defect       text check (char_length(defect) <= 500),
-  action       text check (char_length(action) <= 500),
-  fetched_at   timestamptz not null default now()
-);
-create index collected_recalls_item_idx on public.collected_recalls (item_id, published_on desc);
-comment on table public.collected_recalls is '국내 가전 리콜. 출처 국가기술표준원 제품안전정보센터. 연락처·사업자번호는 저장하지 않음';
-
--- 누구나 읽기만 (공개 자료). 쓰기 권한은 아무에게도 주지 않아요
-alter table public.collected_weather enable row level security;
-alter table public.collected_recalls enable row level security;
-revoke all on public.collected_weather, public.collected_recalls from anon, authenticated;
-grant select on public.collected_weather, public.collected_recalls to anon, authenticated;
-create policy "anyone reads weather" on public.collected_weather for select to anon, authenticated using (true);
-create policy "anyone reads recalls" on public.collected_recalls for select to anon, authenticated using (true);
+-- 관리자가 "확인했어요"를 누름
+create or replace function public.collect_reviewed(p_source text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if public.collect_admin_id() is null then raise exception 'admin only' using errcode = '42501'; end if;
+  update public.watched_pages set reviewed_at = now() where source_id = p_source;
+  return found;
+end $$;
+revoke all on function public.collect_reviewed(text) from public, anon;
+grant execute on function public.collect_reviewed(text) to authenticated;
 
 -- 5) Vault: Cron이 수집 함수를 부를 때 쓰는 비밀 값. DB가 스스로 만들어 아무도 볼 필요가 없어요
 do $$ begin
@@ -145,6 +135,9 @@ begin
   select * into s from public.collect_sources where id = p_source for update;
   if not found then return jsonb_build_object('refused', 'unknown_source'); end if;
   if not s.enabled and p_trigger <> 'manual' then return jsonb_build_object('refused', 'disabled'); end if;
+  -- 하루에 한 번이면 되는 곳은 성공한 뒤 그만큼 쉬어요 (Cron이 몇 분 일찍 돌아도 되게 30분 여유)
+  if p_trigger = 'cron' and exists (select 1 from public.collect_runs where source_id = p_source and status = 'success'
+      and started_at > now() - make_interval(hours => s.every_hours) + interval '30 minutes') then return jsonb_build_object('refused', 'not_due'); end if;
   -- 함수가 도중에 꺼져 10분 넘게 "수집 중"인 기록은 실패로 닫아요
   update public.collect_runs set status = 'failed', finished_at = now(), error_code = 'stopped', error_message = '수집 함수가 끝까지 돌지 못했어요'
    where source_id = p_source and status = 'running' and started_at < now() - interval '10 minutes';
@@ -165,27 +158,17 @@ begin
   select source_id into src from public.collect_runs where id = p_run and status = 'running' for update;
   if src is null then raise exception 'run % is not running', p_run; end if;
 
-  if src = 'weather' then
-    -- 예보는 늘 새로 받은 시각을 남겨요 (화면이 오래된 예보를 거르게)
+  if src like 'page\_%' then
     with w as (
-      insert into public.collected_weather as t (region_id, day, temp_min, temp_max, rain_mm, snow_cm, rain_prob, kind)
-      select region_id, day, temp_min, temp_max, rain_mm, snow_cm, rain_prob, kind
-        from jsonb_to_recordset(p_rows) as x(region_id text, day date, temp_min numeric, temp_max numeric, rain_mm numeric, snow_cm numeric, rain_prob smallint, kind text)
-      on conflict (region_id, day) do update set temp_min = excluded.temp_min, temp_max = excluded.temp_max, rain_mm = excluded.rain_mm,
-        snow_cm = excluded.snow_cm, rain_prob = excluded.rain_prob, kind = excluded.kind, fetched_at = now()
+      insert into public.watched_pages as t (source_id, url, fingerprint, amounts)
+      select src, url, fingerprint, amounts from jsonb_to_recordset(p_rows) as x(url text, fingerprint text, amounts int)
+      on conflict (source_id) do update set url = excluded.url, fingerprint = excluded.fingerprint, amounts = excluded.amounts, changed_at = now()
+        where t.fingerprint <> excluded.fingerprint
       returning (xmax = 0) as is_new)
     select count(*) filter (where is_new), count(*) filter (where not is_new) into ins, upd from w;
-  elsif src = 'recalls' then
-    with w as (
-      insert into public.collected_recalls as t (recall_uid, item_id, product_name, brand, model, company, published_on, defect, action)
-      select recall_uid, item_id, product_name, brand, model, company, published_on, defect, action
-        from jsonb_to_recordset(p_rows) as x(recall_uid text, item_id text, product_name text, brand text, model text, company text, published_on date, defect text, action text)
-      on conflict (recall_uid) do update set item_id = excluded.item_id, product_name = excluded.product_name, brand = excluded.brand, model = excluded.model,
-        company = excluded.company, published_on = excluded.published_on, defect = excluded.defect, action = excluded.action, fetched_at = now()
-        where (t.item_id, t.product_name, t.brand, t.model, t.company, t.published_on, t.defect, t.action)
-          is distinct from (excluded.item_id, excluded.product_name, excluded.brand, excluded.model, excluded.company, excluded.published_on, excluded.defect, excluded.action)
-      returning (xmax = 0) as is_new)
-    select count(*) filter (where is_new), count(*) filter (where not is_new) into ins, upd from w;
+    update public.watched_pages set checked_at = now() where source_id = src;
+  else
+    raise exception '저장할 곳을 모르는 자료예요: %', src;
   end if;
 
   update public.collect_sources set next_page = greatest(1, p_next_page) where id = src;
@@ -215,11 +198,10 @@ begin
   return jsonb_build_object(
     'now', now(),
     'sources', (select jsonb_agg(jsonb_build_object(
-        'id', s.id, 'name', s.name, 'enabled', s.enabled,
+        'id', s.id, 'name', s.name, 'enabled', s.enabled, 'every_hours', s.every_hours,
         'last_success', x.last_success, 'last_run', (select to_jsonb(r) - 'requested_by' from public.collect_runs r where r.source_id = s.id order by r.started_at desc, r.id desc limit 1),
         'day_new', x.day_new, 'day_updated', x.day_updated, 'day_unchanged', x.day_unchanged, 'week_ok', x.week_ok, 'week_failed', x.week_failed,
-        'total', case s.id when 'weather' then (select count(*) from public.collected_weather)
-                           when 'recalls' then (select count(*) from public.collected_recalls) end) order by s.id = 'recalls', s.id)
+        'page', (select jsonb_build_object('url', w.url, 'amounts', w.amounts, 'changed_at', w.changed_at, 'to_review', w.changed_at is not null and w.changed_at > coalesce(w.reviewed_at, '-infinity')) from public.watched_pages w where w.source_id = s.id)) order by not s.enabled, s.id)
       from public.collect_sources s
       cross join lateral (select
           max(r.finished_at) filter (where r.status = 'success') as last_success,
@@ -229,6 +211,7 @@ begin
           count(*) filter (where r.status = 'success' and r.started_at > now() - interval '7 days') as week_ok,
           count(*) filter (where r.status = 'failed'  and r.started_at > now() - interval '7 days') as week_failed
         from public.collect_runs r where r.source_id = s.id) x),
+    'reports', public.repair_report_summary(),
     'days', (select jsonb_agg(jsonb_build_object('day', d.day, 'ok', d.ok, 'failed', d.failed) order by d.day) from (
         select g::date as day, count(r.id) filter (where r.status = 'success') as ok, count(r.id) filter (where r.status = 'failed') as failed
           from generate_series((now() at time zone 'Asia/Seoul')::date - 6, (now() at time zone 'Asia/Seoul')::date, interval '1 day') g
@@ -255,7 +238,6 @@ create or replace function public.collect_purge()
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.collect_runs where started_at < now() - interval '90 days';
-  delete from public.collected_weather where day < current_date - 400;
   delete from cron.job_run_details where end_time < now() - interval '14 days';
 end $$;
 
@@ -268,3 +250,54 @@ grant execute on function public.collect_secret_ok(text), public.collect_retry_d
 select cron.schedule('collect-hourly', '7 * * * *',     $$select public.collect_invoke('run')$$);    -- 매시 7분
 select cron.schedule('collect-retry',  '22,37 * * * *', $$select public.collect_invoke('retry')$$);  -- 실패한 곳만 (없으면 부르지 않음)
 select cron.schedule('collect-purge',  '30 18 * * *',   $$select public.collect_purge()$$);          -- 매일 03:30 KST
+
+-- ───────── 실제 고장 원인과 낸 돈 (지난 진단에서 고친 사람이 알려 줌) ─────────
+-- 진단 1건에 답 1건. 진단 기록을 지우거나 1년이 지나면 함께 지워져요
+create table public.repair_reports (
+  diagnosis_id uuid primary key references public.diagnoses(id) on delete cascade,
+  user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  outcome      text not null check (outcome in ('fixed','replaced')),       -- 고쳤어요 / 못 고치고 바꿨어요
+  fault_id     text check (fault_id ~ '^[a-z0-9-]{1,40}$'),                  -- 실제 원인(faults.ts ID). other = 목록에 없음, null = 모름
+  paid         int check (paid between 0 and 3000000),                       -- 낸 돈(원). null = 안 적음, 0 = 무상
+  updated_at   timestamptz not null default now(),
+  check (outcome = 'fixed' or paid is null)
+);
+comment on table public.repair_reports is '수리한 뒤 알려 준 실제 원인과 낸 돈. 선택 입력. 5명 이상 모인 값만 통계로 씀';
+create index repair_reports_user_idx on public.repair_reports (user_id);
+alter table public.repair_reports enable row level security;
+revoke all on public.repair_reports from anon, authenticated;
+grant select, insert, update, delete on public.repair_reports to authenticated;
+create policy "own report select" on public.repair_reports for select to authenticated using ((select auth.uid()) = user_id);
+create policy "own report insert" on public.repair_reports for insert to authenticated with check (
+  (select auth.uid()) = user_id and exists (select 1 from public.diagnoses d where d.id = diagnosis_id and d.user_id = (select auth.uid())));
+create policy "own report update" on public.repair_reports for update to authenticated using ((select auth.uid()) = user_id) with check (
+  (select auth.uid()) = user_id and exists (select 1 from public.diagnoses d where d.id = diagnosis_id and d.user_id = (select auth.uid())));
+create policy "own report delete" on public.repair_reports for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- 누구나 볼 수 있는 통계: 서로 다른 5명 이상이 돈을 낸 고장만, 가운데 절반의 범위로. 한 사람은 고장마다 가장 최근 답 하나만 세요
+create or replace function public.repair_stats()
+returns table (item text, fault_id text, people int, paid_min int, paid_max int)
+language sql stable security definer set search_path = '' as $$
+  select x.item, x.fault_id, count(*)::int,
+         (floor(percentile_cont(0.25) within group (order by x.paid) / 1000) * 1000)::int,
+         (ceil(percentile_cont(0.75) within group (order by x.paid) / 1000) * 1000)::int
+    from (select distinct on (r.user_id, d.item, r.fault_id) d.item, r.fault_id, r.paid
+            from public.repair_reports r join public.diagnoses d on d.id = r.diagnosis_id
+           where r.outcome = 'fixed' and r.paid > 0 and r.fault_id <> 'other'
+           order by r.user_id, d.item, r.fault_id, r.updated_at desc) x
+   group by x.item, x.fault_id having count(*) >= 5;
+$$;
+revoke all on function public.repair_stats() from public;
+grant execute on function public.repair_stats() to anon, authenticated;
+
+-- 관리 화면용 숫자만: 답이 몇 건이고 첫 번째 추정 원인이 몇 건 맞았는지. 누가 무엇을 적었는지는 관리자도 볼 수 없어요
+create or replace function public.repair_report_summary()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if public.collect_admin_id() is null then raise exception 'admin only' using errcode = '42501'; end if;
+  return (select jsonb_build_object('total', count(*), 'paid', count(r.paid), 'known', count(r.fault_id),
+                 'matched', count(*) filter (where r.fault_id = d.fault_ids[1]))
+            from public.repair_reports r join public.diagnoses d on d.id = r.diagnosis_id);
+end $$;
+revoke all on function public.repair_report_summary() from public, anon;
+grant execute on function public.repair_report_summary() to authenticated;

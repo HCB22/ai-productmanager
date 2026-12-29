@@ -73,7 +73,8 @@ var FX = (() => {
     shareText: () => shareText,
     shoppingLinks: () => shoppingLinks,
     speak: () => speak,
-    stopSpeaking: () => stopSpeaking
+    stopSpeaking: () => stopSpeaking,
+    withPaid: () => withPaid
   });
 
   // app/src/data/repair-links.ts
@@ -685,6 +686,15 @@ var FX = (() => {
       if (f) return [{ faultId: f.id, name: f.name, ...repairCost(f, brand, hit2) }];
       return c.refCost ? [{ faultId: c.id, name: c.name, ...c.refCost }] : [];
     });
+  }
+  function withPaid(cost, fault, stats) {
+    const s = stats.find((x) => x.item === fault.itemId && x.fault_id === fault.id);
+    const at = cost.more ?? (fault.diy === "easy" ? null : cost);
+    if (!s || !at || cost.basis || s.people < 5 || !(s.paid_min > 0) || !(s.paid_max >= s.paid_min)) return cost;
+    const ratio = (s.paid_min + s.paid_max) / (at.min + at.max);
+    if (!(ratio >= 1 / 3 && ratio <= 3)) return cost;
+    const from = `\uACE0\uCE60\uC9C0\uB3C4 \uC0AC\uC6A9\uC790 ${s.people}\uBA85\uC774 \uC2E4\uC81C\uB85C \uB0B8 \uB3C8`, paid = { min: s.paid_min, max: s.paid_max };
+    return cost.more ? { ...cost, more: { ...cost.more, ...paid }, source: `${cost.source ?? COST_SOURCE} \xB7 ${cost.more.label}: ${from}` } : { ...cost, ...paid, source: from };
   }
 
   // app/src/lib/verdict.ts
