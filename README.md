@@ -4,6 +4,8 @@
 >
 > 주 사용자: **① 1인 가구 ② 시니어** (둘 다 해당하는 혼자 사는 어르신이 가장 절실)
 
+🌐 **배포 사이트: [https://hcb22.github.io/ai-productmanager/preview/](https://hcb22.github.io/ai-productmanager/preview/)** · 바로 진단하기: [https://hcb22.github.io/ai-productmanager/preview/diagnose/](https://hcb22.github.io/ai-productmanager/preview/diagnose/)
+
 AI 프로덕트 매니저 과정 15일 1인 프로젝트 (기획·디자인·개발 모두 변희철) (2026.12.15 ~ 2027.01.06)
 
 ## 📌 한눈에 보기
@@ -66,7 +68,7 @@ AI 프로덕트 매니저 과정 15일 1인 프로젝트 (기획·디자인·개
 | AI 진단 연결 (Google Gemini, 예비 OpenRouter) | `docs/11_ai-openrouter.md` | ✅ 시험판 실제 동작 확인 (12-22) |
 | 동작하는 MVP | `app/` | 🟡 P0 구현 (사진·동영상, 수리처 링크, 데모 모드) |
 | 실험 기록표 | `experiments/experiment-log.md` | ⬜ |
-| 배포 URL·모니터링 | 아래 링크 | ⬜ |
+| 배포 URL·모니터링 | [배포 사이트](https://hcb22.github.io/ai-productmanager/preview/) | 🟡 시험판 공개 중 |
 | 발표 자료 | `docs/presentation/` | ⬜ |
 
 ## 📱 모바일 앱
@@ -75,7 +77,8 @@ AI 프로덕트 매니저 과정 15일 1인 프로젝트 (기획·디자인·개
 
 ## 🔗 링크
 - 🧪 HTML 프로토타입: [prototype/index.html](prototype/index.html)
-- 🌐 배포 URL: (추가 예정)
+- 🌐 배포 사이트 (시험판): https://hcb22.github.io/ai-productmanager/preview/
+- 🩺 진단 화면 바로 열기: https://hcb22.github.io/ai-productmanager/preview/diagnose/
 
 ## ⚠️ 유의사항
 - AI 진단 결과는 참고용 추정이며 실제 고장 원인과 다를 수 있습니다. 전기·가스 제품은 반드시 전문가 점검을 받으세요.
