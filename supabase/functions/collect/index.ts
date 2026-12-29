@@ -1,6 +1,6 @@
 // 고칠지도 자동 수집 (Supabase Edge Function collect). 설명: docs/14_data-collection.md
 // 배포할 때 verify_jwt는 꺼요. 대신 이 함수가 Vault 비밀 값(Cron)이나 관리자 로그인을 직접 확인해요.
-// 필요한 Secrets: DATA_GO_KR_KEY(이미 있음), SAFETYKOREA_AUTH_KEY(리콜을 켤 때만)
+// 필요한 Secrets: SAFETYKOREA_AUTH_KEY (리콜을 켤 때만)
 import { handle } from "./core.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL");

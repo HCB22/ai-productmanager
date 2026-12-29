@@ -221,13 +221,7 @@ async function enFind(who) {
   let patch;
   try { const r = await E.find(en.kind, model); patch = { status: "done", items: r.items, pick: r.exact ? r.items[0] : null, note: r.items.length ? "" : `등록된 제품에서 찾지 못했어요. ${en.kind === "washer" ? "2017년 전이나 2026년 4월 뒤에 나온" : "오래된"} 제품은 없을 수 있어요. 모델명을 다시 확인해 주세요.` }; }
   catch (_) { patch = { status: "done", note: "지금은 전기 사용량을 불러오지 못했어요. 잠시 후 다시 눌러 주세요." }; }
-  if (box.turn === turn) { Object.assign(box, patch); if (S.energy === en) { enPaint(); if (who === "my") enLike(); } }
-}
-// 비슷한 크기 제품들과 견준 그림 (모아 둔 자료가 20개 넘을 때만)
-function enLike() {
-  const en = S.energy, mine = en.my.pick;
-  en.like = null;
-  if (mine && en.kind !== "washer") G.similar(en.kind, mine).then((use) => { if (S.energy === en && en.my.pick === mine && use) { en.like = { mine, use }; enPaint(); } }, () => {});
+  if (box.turn === turn) { Object.assign(box, patch); if (S.energy === en) enPaint(); }
 }
 function enPart(who, label, button) {
   const b = S.energy[who], x = b.pick;
@@ -239,9 +233,7 @@ function enPart(who, label, button) {
 }
 function enHtml() {
   const { my, next } = S.energy, c = my.pick && next.pick ? E.compare(my.pick, next.pick) : null;
-  const like = S.energy.like && S.energy.like.mine === my.pick ? S.energy.like : null;
   return `${enPart("my", "지금 쓰는 제품의 모델명", "전기 사용량 찾기")}
-    ${like ? G.similarHtml(like.use, like.mine, EN_NAME[S.energy.kind]) : ""}
     ${my.pick ? `<h3>새로 살 제품과 비교 (선택)</h3>${enPart("next", "새 제품의 모델명", "비교하기")}` : ""}
     ${c ? `<p class="answer">${esc(c.text)}</p>${c.size ? `<p>${esc(c.size)}</p>` : ""}` : ""}
     ${my.pick ? `<p class="small">새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 등급 기준은 그동안 바뀌어 와서, 등급보다 전기 사용량으로 비교하는 게 정확해요.</p>` : ""}
@@ -1104,7 +1096,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "callView") openCall();
   else if (d.enfind) enFind(d.enfind);
   else if (d.enkind) set({ fridgeKind: d.enkind });
-  else if (d.enpick) { const [who, n] = d.enpick.split(":"), b = S.energy[who]; b.pick = b.items[+n] ?? null; enPaint(); if (who === "my") enLike(); }
+  else if (d.enpick) { const [who, n] = d.enpick.split(":"), b = S.energy[who]; b.pick = b.items[+n] ?? null; enPaint(); }
   else if (d.near) findNear(d.near);
   else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); searchPlaces(`${v} ${d.dong}`, null).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }
   else if (d.go === "mic") toggleMic();

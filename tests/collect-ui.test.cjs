@@ -68,26 +68,6 @@ test("모은 날씨가 오래됐거나 못 읽어도 원래 날씨 안내는 그
     assert.equal(await page.locator(".cd-week").count(), 0);
   }
 });
-const mine = { kind: "fridge", model: "R-L274YT", company: "LG전자(주)", use_kwh: 55.68, size_l: 264.8, grade: 3 };
-const energyApi = (count) => (u) => u.pathname !== "/rest/v1/collected_energy" ? null : { json: u.searchParams.get("model_key") ? [mine] : Array.from({ length: count }, (_, i) => ({ use_kwh: 20 + i })) };
-test("모아 둔 모델이면 공단에 묻지 않고 바로 찾고, 비슷한 크기 제품과 견줘요", async (t) => {
-  const { page, asked } = await open(t, "preview/diagnose/index.html", { store: BASIC, api: energyApi(60) });
-  await diagnose(page, "fridge", "시원하지 않아요");
-  await page.fill("[data-model=my]", "R-L274YT"); await page.click("[data-enfind=my]");
-  await page.getByText("60개 가운데 36개가 이 제품보다 전기를 덜 써요.").waitFor();
-  assert.ok(!asked.some((a) => a.path.includes("/functions/")));
-  assert.equal(await page.locator(".cd-bin.me").count(), 1);
-  const n = await page.locator(".cd-hist + .cd-axis + details td:nth-child(2)").allTextContents();
-  assert.equal(n.reduce((a, x) => a + parseInt(x), 0), 60);
-  if (process.env.SHOT) await page.locator(".energy").screenshot({ path: `${process.env.SHOT}-energy.png` });
-});
-test("비슷한 제품이 20개가 안 되면 견주지 않아요", async (t) => {
-  const { page } = await open(t, "preview/diagnose/index.html", { store: BASIC, api: energyApi(19) });
-  await diagnose(page, "fridge", "시원하지 않아요");
-  await page.fill("[data-model=my]", "R-L274YT"); await page.click("[data-enfind=my]");
-  await page.getByText("한 달에 55.7kWh").waitFor(); await page.waitForTimeout(200);
-  assert.equal(await page.locator(".cd-hist").count(), 0);
-});
 test("리콜은 같은 종류 제품이 있을 때만, 글자는 그대로만 보여 줘요", async (t) => {
   const r = (o) => ({ item_id: "kettle", product_name: "전기포트", brand: "가나", model: "K-1", company: "(주)시험", published_on: "2026-01-02", defect: "과열", action: "환급", ...o });
   const api = table({ collected_recalls: [r({ defect: X, brand: X }), r({ item_id: "fan", product_name: "선풍기" })] });
@@ -105,12 +85,12 @@ test("리콜은 같은 종류 제품이 있을 때만, 글자는 그대로만 �
 
 // ── 관리 화면
 const run = (id, source_id, status, min, o = {}) => ({ id, source_id, trigger: "cron", status, started_at: new Date(Date.parse(NOW) - min * 60000).toISOString(), finished_at: new Date(Date.parse(NOW) - min * 60000 + 2400).toISOString(), retries: 0, rejected: 0, inserted: 0, updated: 0, unchanged: 0, error_code: null, error_message: null, ...o });
-const RUNS = [run(4, "weather", "success", 53, { updated: 119 }), run(3, "energy_fridge", "failed", 53, { error_code: "http", error_message: `HTTP 503 ${X}`, retries: 2 }), run(2, "energy_kimchi", "success", 53, { inserted: 12, unchanged: 188 })];
+const RUNS = [run(4, "weather", "failed", 53, { error_code: "http", error_message: `HTTP 503 ${X}`, retries: 2 }), run(3, "recalls", "success", 53, { inserted: 12, unchanged: 188 }), run(2, "weather", "success", 113, { updated: 119 })];
 const src = (id, name, o) => ({ id, name, enabled: true, last_success: RUNS[0].finished_at, last_run: RUNS.find((r) => r.source_id === id), day_new: 0, day_updated: 0, day_unchanged: 0, week_ok: 0, week_failed: 0, total: 0, ...o });
-const DASH = { now: new Date(NOW).toISOString(), days: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${23 + i}`, ok: i < 2 ? 0 : 60 + i * 2, failed: [0, 0, 3, 0, 12, 1, 4][i] })), sources: [
-  src("energy_fridge", "냉장고 전기 사용량 (한국에너지공단)", { last_success: new Date(Date.parse(NOW) - 113 * 60000).toISOString(), day_new: 1400, day_unchanged: 2800, week_ok: 115, week_failed: 5, total: 2410 }),
-  src("energy_kimchi", "김치냉장고 전기 사용량 (한국에너지공단)", { last_success: new Date(Date.parse(NOW) - 300 * 60000).toISOString(), week_ok: 1, week_failed: 2, total: 640 }),
-  src("weather", "시·도 날씨 (Open-Meteo)", { day_updated: 2856, week_ok: 120, total: 187 }), src("recalls", "가전 리콜 (제품안전정보센터)", { enabled: false, last_success: null, last_run: null })] };
+const DASH = { now: new Date(NOW).toISOString(), days: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${23 + i}`, ok: i < 2 ? 0 : 22 + i, failed: [0, 0, 1, 0, 5, 0, 2][i] })), sources: [
+  src("weather", "시·도 날씨 (Open-Meteo)", { last_success: RUNS[2].finished_at, day_new: 1400, day_updated: 2856, week_ok: 115, week_failed: 5, total: 2410 }),
+  src("recalls", "가전 리콜 (제품안전정보센터)", { last_success: new Date(Date.parse(NOW) - 300 * 60000).toISOString(), week_ok: 1, week_failed: 2, total: 640 })] };
+const OK_DASH = { ...DASH, sources: [src("weather", "시·도 날씨 (Open-Meteo)", { last_run: RUNS[1], day_updated: 2856, week_ok: 120, total: 187 }), src("recalls", "가전 리콜 (제품안전정보센터)", { enabled: false, last_success: null, last_run: null })] };
 const TOKEN = { access_token: "admin-token", refresh_token: "r", expires_in: 3600 };
 const adminApi = (o = {}) => (u) => ({ "/auth/v1/token": { json: TOKEN }, "/rest/v1/rpc/collect_dashboard": { json: DASH }, "/rest/v1/collect_runs": { json: RUNS }, ...o })[u.pathname] ?? null;
 async function login(t, opt) {
@@ -125,7 +105,10 @@ test("관리 화면: 로그인하면 최근 수집·건수·성공률·오류가
   assert.ok(asked.slice(1).every((a) => a.auth === "Bearer admin-token"));
   const card = async (i) => (await page.locator(".card").nth(i).innerText()).replace(/\s+/g, " ");
   assert.match(await card(0), /마지막 수집 실패 .*1시간 전.*새로 1,400.*95\.8%.*2,410건.*외부 API 오류: HTTP 503/);
-  assert.match(await card(1), /2시간 넘게 멈춤.*33\.3%/); assert.match(await card(2), /정상.*53분 전.*100%/); assert.match(await card(3), /꺼 둠.*아직 없음/);
+  assert.match(await card(1), /2시간 넘게 멈춤.*33\.3%/);
+  const { page: ok } = await login(t, { api: adminApi({ "/rest/v1/rpc/collect_dashboard": { json: OK_DASH } }) });
+  await ok.waitForSelector(".card");
+  assert.match((await ok.locator(".cards").innerText()).replace(/\s+/g, " "), /정상.*53분 전.*100%.*꺼 둠.*아직 없음/);
   await shot(page, "admin", { fullPage: true });
   await page.click("[data-bad='1']"); assert.equal(await page.locator("tbody tr").count(), 1);
   assert.equal(await page.evaluate(() => window.__xss), undefined); assert.equal(await page.locator("img[src=x]").count(), 0);

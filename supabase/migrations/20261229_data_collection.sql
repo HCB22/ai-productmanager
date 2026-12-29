@@ -1,6 +1,6 @@
 -- ───────── 2026-12-29 자동 데이터 수집 (docs/14_data-collection.md) ─────────
 -- 1시간마다 pg_cron → pg_net → Edge Function collect → 외부 API → 검증 → 아래 표에 upsert → collect_runs에 기록.
--- 모으는 것은 공개된 날씨·제품·리콜 자료뿐이고, 사용자 정보는 없어요.
+-- 모으는 것은 공개된 날씨·리콜 자료뿐이고, 사용자 정보는 없어요.
 
 create extension if not exists pg_net with schema extensions;   -- pg_cron과 supabase_vault는 이미 켜져 있음
 
@@ -31,10 +31,8 @@ create table public.collect_sources (
 );
 comment on table public.collect_sources is '수집할 외부 API 목록. enabled=false면 자동 수집하지 않음';
 insert into public.collect_sources (id, name, enabled) values
-  ('weather',       '시·도 날씨 (Open-Meteo)', true),
-  ('energy_fridge', '냉장고 전기 사용량 (한국에너지공단)', true),
-  ('energy_kimchi', '김치냉장고 전기 사용량 (한국에너지공단)', true),
-  ('recalls',       '가전 리콜 (제품안전정보센터)', false);  -- 인증키를 받은 뒤 켜기
+  ('weather', '시·도 날씨 (Open-Meteo)', true),
+  ('recalls', '가전 리콜 (제품안전정보센터)', false);  -- 인증키를 받은 뒤 켜기
 
 -- 3) 수집 기록(로그): 한 번 돌 때마다 한 줄
 create table public.collect_runs (
@@ -87,20 +85,6 @@ create table public.collected_weather (
 );
 comment on table public.collected_weather is '시·도별 하루 낮(9~18시) 날씨. 출처 Open-Meteo.com, CC BY 4.0. 400일 뒤 자동 삭제';
 
-create table public.collected_energy (
-  kind       text not null check (kind in ('fridge','kimchi')),
-  model_key  text not null check (model_key = upper(model_key) and char_length(model_key) between 2 and 80),  -- 빈칸 없는 대문자 모델명
-  company    text not null default '' check (char_length(company) <= 60),
-  model      text not null check (char_length(model) between 1 and 80),
-  use_kwh    numeric(8,2) not null check (use_kwh > 0 and use_kwh < 10000),   -- 한 달 소비전력량
-  size_l     numeric(8,2) check (size_l > 0 and size_l < 10000),
-  grade      smallint check (grade between 1 and 5),
-  fetched_at timestamptz not null default now(),
-  primary key (kind, model_key, company)
-);
-create index collected_energy_size_idx on public.collected_energy (kind, size_l);
-comment on table public.collected_energy is '냉장고·김치냉장고 등록 제품의 한 달 전기 사용량. 출처 한국에너지공단 (공공데이터포털 15100647)';
-
 create table public.collected_recalls (
   recall_uid   text primary key check (recall_uid ~ '^[0-9A-Za-z_-]{1,40}$'),
   item_id      text not null check (item_id ~ '^[a-z_]{1,40}$'),   -- 고칠지도 품목 ID (app/src/data/faults.ts)
@@ -118,12 +102,10 @@ comment on table public.collected_recalls is '국내 가전 리콜. 출처 국�
 
 -- 누구나 읽기만 (공개 자료). 쓰기 권한은 아무에게도 주지 않아요
 alter table public.collected_weather enable row level security;
-alter table public.collected_energy  enable row level security;
 alter table public.collected_recalls enable row level security;
-revoke all on public.collected_weather, public.collected_energy, public.collected_recalls from anon, authenticated;
-grant select on public.collected_weather, public.collected_energy, public.collected_recalls to anon, authenticated;
+revoke all on public.collected_weather, public.collected_recalls from anon, authenticated;
+grant select on public.collected_weather, public.collected_recalls to anon, authenticated;
 create policy "anyone reads weather" on public.collected_weather for select to anon, authenticated using (true);
-create policy "anyone reads energy"  on public.collected_energy  for select to anon, authenticated using (true);
 create policy "anyone reads recalls" on public.collected_recalls for select to anon, authenticated using (true);
 
 -- 5) Vault: Cron이 수집 함수를 부를 때 쓰는 비밀 값. DB가 스스로 만들어 아무도 볼 필요가 없어요
@@ -193,15 +175,6 @@ begin
         snow_cm = excluded.snow_cm, rain_prob = excluded.rain_prob, kind = excluded.kind, fetched_at = now()
       returning (xmax = 0) as is_new)
     select count(*) filter (where is_new), count(*) filter (where not is_new) into ins, upd from w;
-  elsif src in ('energy_fridge', 'energy_kimchi') then
-    with w as (
-      insert into public.collected_energy as t (kind, model_key, company, model, use_kwh, size_l, grade)
-      select substr(src, 8), model_key, company, model, use_kwh, size_l, grade
-        from jsonb_to_recordset(p_rows) as x(model_key text, company text, model text, use_kwh numeric(8,2), size_l numeric(8,2), grade smallint)
-      on conflict (kind, model_key, company) do update set model = excluded.model, use_kwh = excluded.use_kwh, size_l = excluded.size_l, grade = excluded.grade, fetched_at = now()
-        where (t.model, t.use_kwh, t.size_l, t.grade) is distinct from (excluded.model, excluded.use_kwh, excluded.size_l, excluded.grade)
-      returning (xmax = 0) as is_new)
-    select count(*) filter (where is_new), count(*) filter (where not is_new) into ins, upd from w;
   elsif src = 'recalls' then
     with w as (
       insert into public.collected_recalls as t (recall_uid, item_id, product_name, brand, model, company, published_on, defect, action)
@@ -246,8 +219,7 @@ begin
         'last_success', x.last_success, 'last_run', (select to_jsonb(r) - 'requested_by' from public.collect_runs r where r.source_id = s.id order by r.started_at desc, r.id desc limit 1),
         'day_new', x.day_new, 'day_updated', x.day_updated, 'day_unchanged', x.day_unchanged, 'week_ok', x.week_ok, 'week_failed', x.week_failed,
         'total', case s.id when 'weather' then (select count(*) from public.collected_weather)
-                           when 'recalls' then (select count(*) from public.collected_recalls)
-                           else (select count(*) from public.collected_energy e where e.kind = substr(s.id, 8)) end) order by s.id = 'recalls', s.id)
+                           when 'recalls' then (select count(*) from public.collected_recalls) end) order by s.id = 'recalls', s.id)
       from public.collect_sources s
       cross join lateral (select
           max(r.finished_at) filter (where r.status = 'success') as last_success,

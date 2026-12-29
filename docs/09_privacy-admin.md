@@ -32,7 +32,7 @@
 | 2026-12-21 | authenticated | consents 조회·등록·수정(본인 행만), 진단 저장은 동의가 있을 때만 | PR 37 |
 | 2026-12-21 | authenticated | profiles(닉네임) 조회·등록·수정(본인 행, 동의 있을 때만), `delete_my_account()` 실행(자기 익명 계정만) / anon은 실행 권한 없음 | 이번 PR |
 | 2026-12-29 | 수집 관리자(`collect_admins`에 넣은 이메일 계정) | 수집 기록 조회, 다시 수집. 사용자 기록 권한은 없음 | [docs/14](14_data-collection.md) |
-| 2026-12-29 | anon·authenticated | 모은 공개 자료(날씨·전기 사용량·리콜) 조회만 | [docs/14](14_data-collection.md) |
+| 2026-12-29 | anon·authenticated | 모은 공개 자료(날씨·리콜) 조회만 | [docs/14](14_data-collection.md) |
 
 ## 3. 개인정보처리시스템 접속기록
 

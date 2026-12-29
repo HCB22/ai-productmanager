@@ -1,6 +1,6 @@
 # 자동 데이터 수집
 
-1시간마다 날씨·전기 사용량·리콜 자료를 모아 진단 화면에서 보여 줘요. 사용자 정보는 모으지 않아요.
+1시간마다 날씨·리콜 자료를 모아 진단 화면에서 보여 줘요. 사용자 정보는 모으지 않아요.
 
 ```
 pg_cron (매시 7분) → pg_net + Vault 비밀 값 → Edge Function collect
@@ -13,11 +13,10 @@ pg_cron (매시 22·37분) → 마지막 수집이 실패한 곳만 다시 (1시
 | 수집원 | 외부 API | 표 | 고유 키 | 진단 화면에서 |
 |---|---|---|---|---|
 | `weather` | [Open-Meteo](https://open-meteo.com/en/docs) (키 없음) | `collected_weather` | 시·도 + 날짜 | 첫 화면 날씨 칸의 7일 그림 |
-| `energy_fridge`, `energy_kimchi` | [한국에너지공단](https://www.data.go.kr/data/15100647/openapi.do) | `collected_energy` | 종류 + 모델 + 회사 | 비슷한 크기 제품과 비교, 모델 바로 찾기 |
 | `recalls` (꺼 둠) | [제품안전정보센터](https://www.safetykorea.kr/release/openapi2) | `collected_recalls` | 리콜 번호 | 같은 종류 제품의 리콜 안내 |
 
-- 전기 사용량은 한 시간에 200개씩 이어서 받고, 끝까지 가면 처음부터 다시 받아요. 처음 며칠은 비교할 제품이 적을 수 있어요(20개가 안 되면 그림이 나오지 않아요).
-- 하루 호출 수: 공단은 재시도가 없을 때 96번(개발용 한도 10,000번), Open-Meteo는 24번이에요. Open-Meteo가 지역마다 따로 세더라도 408번으로 하루 1만 번보다 훨씬 적어요. **Open-Meteo 무료는 비상업용만**이라 광고·수수료를 붙이면 유료 요금제를 확인해야 해요.
+- 하루 호출 수: Open-Meteo는 재시도가 없을 때 24번이에요. 지역마다 따로 세더라도 408번으로 하루 1만 번보다 훨씬 적어요. **Open-Meteo 무료는 비상업용만**이라 광고·수수료를 붙이면 유료 요금제를 확인해야 해요.
+- 냉장고·세탁기 전기 사용량은 모으지 않아요(12-29 결정). 전처럼 누를 때 찾아요.
 
 ## 2. 파일
 | 파일 | 하는 일 |
@@ -38,7 +37,7 @@ pg_cron (매시 22·37분) → 마지막 수집이 실패한 곳만 다시 (1시
 ## 4. 배포 순서
 1. **SQL**: Supabase > SQL Editor에 `20261229_data_collection.sql`을 붙여 넣고 실행해요.
 2. **함수**: `supabase functions deploy collect --no-verify-jwt --project-ref mxyagiomvtgwhjmnpfuq`
-3. **Secrets**: `DATA_GO_KR_KEY`가 있는지 봐요(전기 사용량 조회에서 이미 쓰고 있어요).
+3. **Secrets**: 날씨는 키가 필요 없어요. 리콜을 켤 때만 아래 '리콜 켜기'대로 넣어요.
 4. **관리자 만들기**: Authentication > Users > Add user > Create new user에서 이메일과 비밀번호를 정하고, Auto Confirm User를 켜요. 그다음 SQL Editor에서:
    ```sql
    insert into public.collect_admins (user_id)
@@ -67,7 +66,7 @@ node --test tests/collect-ui.test.cjs   # 진단 화면 그림, 관리 화면
 |---|---|---|
 | 막혀 있는지 | 비밀 값 없이 함수 호출 | 401 `no_auth` |
 | 수집되는지 | `select public.collect_invoke('run');` 1분 뒤 `select * from public.collect_runs order by id desc limit 5;` | `success`와 건수 |
-| 겹치지 않는지 | 한 번 더 실행 | 줄 수가 그대로, `updated`·`unchanged`만 늘어남 (전기 사용량은 다음 쪽을 받아 늘어요) |
+| 겹치지 않는지 | 한 번 더 실행 | 줄 수가 그대로, `updated`·`unchanged`만 늘어남 |
 | Cron | `select jobname, schedule from cron.job;` | `collect-hourly`, `collect-retry`, `collect-purge` |
 | 관리 화면 | 로그인 | 최근 수집 시간, 건수, 성공률, 오류 |
 | 로그인 안 한 사람 | 관리자 아닌 계정으로 로그인 | "이 계정은 관리자가 아니에요." |

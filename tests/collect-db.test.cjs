@@ -48,30 +48,27 @@ after(() => { if (dir) { try { run(`${BIN}pg_ctl`, ["-D", `${dir}/d`, "-m", "imm
 const STATS = `'{"http_calls":1,"retries":0,"fetched":2,"rejected":0,"http_status":200}'`;
 const begin = (s, t = "cron") => J(`select public.collect_begin('${s}','${t}')`);
 const clear = () => sql("delete from public.collect_runs");
-const fridge = (use) => `[{"model_key":"R-L274YT","company":"LG전자(주)","model":"R-L274YT","use_kwh":${use},"size_l":264.8,"grade":3},{"model_key":"RF85","company":"삼성전자","model":"RF85","use_kwh":40.123,"size_l":null,"grade":null}]`;
-const saveFridge = (use, next = 3) => { const { run_id } = begin("energy_fridge"); return J(`select public.collect_save(${run_id}, '${fridge(use)}', ${next}, ${STATS})`); };
+const recall = (action) => `[{"recall_uid":"3802","item_id":"kettle","product_name":"전기포트","published_on":"2026-01-02","action":"${action}"},{"recall_uid":"3803","item_id":"fan","product_name":"선풍기","published_on":"2026-01-03"}]`;
+const saveRecall = (action, next = 3) => { sql("delete from public.collect_runs where trigger='manual'"); const { run_id } = begin("recalls", "manual"); const r = J(`select public.collect_save(${run_id}, '${recall(action)}', ${next}, ${STATS})`); sql(`update public.collect_runs set trigger='cron' where id=${run_id}`); return r; };
 
 test("마이그레이션 파일과 schema.sql의 수집 부분이 같아요", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "../supabase", f), "utf8").trim();
   assert.ok(read("schema.sql").includes(read("migrations/20261229_data_collection.sql")));
 });
 test("같은 자료를 다시 저장해도 줄이 늘지 않고, 바뀐 것만 바뀜으로 세요", { skip }, () => {
-  assert.deepEqual(saveFridge(55.68), { inserted: 2, updated: 0, unchanged: 0 });
-  assert.deepEqual(saveFridge(55.68), { inserted: 0, updated: 0, unchanged: 2 });
-  assert.deepEqual(saveFridge(50), { inserted: 0, updated: 1, unchanged: 1 });
-  assert.equal(sql("select count(*) from public.collected_energy where kind='fridge'"), "2");
-  assert.equal(sql("select next_page from public.collect_sources where id='energy_fridge'"), "3");
+  assert.deepEqual(saveRecall("환급"), { inserted: 2, updated: 0, unchanged: 0 });
+  assert.deepEqual(saveRecall("환급"), { inserted: 0, updated: 0, unchanged: 2 });
+  assert.deepEqual(saveRecall("교환"), { inserted: 0, updated: 1, unchanged: 1 });
+  assert.equal(sql("select count(*) from public.collected_recalls"), "2");
+  assert.equal(sql("select next_page from public.collect_sources where id='recalls'"), "3");
   const w = `[{"region_id":"seoul","day":"2026-12-29","temp_min":-1,"temp_max":3,"rain_mm":0,"snow_cm":0,"rain_prob":2,"kind":"good"}]`;
   for (const want of [{ inserted: 1, updated: 0, unchanged: 0 }, { inserted: 0, updated: 1, unchanged: 0 }]) assert.deepEqual(J(`select public.collect_save(${begin("weather").run_id}, '${w}', 1, ${STATS})`), want);
-  const r = `[{"recall_uid":"3802","item_id":"kettle","product_name":"전기포트","published_on":"2026-01-02"}]`;
-  J(`select public.collect_save(${begin("recalls", "manual").run_id}, '${r}', 2, ${STATS})`);
-  assert.equal(sql("select item_id from public.collected_recalls"), "kettle");
 });
 test("이상한 값은 DB도 막고, 그때는 아무것도 저장하지 않아요", { skip }, () => {
   clear();
-  const { run_id } = begin("energy_kimchi");
-  fails(`select public.collect_save(${run_id}, '[{"model_key":"OK1","company":"","model":"OK1","use_kwh":10},{"model_key":"BAD","company":"","model":"BAD","use_kwh":-1}]', 2, ${STATS})`, /use_kwh/);
-  assert.equal(sql("select count(*) from public.collected_energy where kind='kimchi'"), "0");
+  const { run_id } = begin("recalls", "manual"), n = sql("select count(*) from public.collected_recalls");
+  fails(`select public.collect_save(${run_id}, '[{"recall_uid":"OK1","item_id":"fan","product_name":"가","published_on":"2026-01-02"},{"recall_uid":"BAD","item_id":"fan","product_name":"","published_on":"2026-01-02"}]', 2, ${STATS})`, /product_name/);
+  assert.equal(sql("select count(*) from public.collected_recalls"), n);
   assert.equal(sql(`select status from public.collect_runs where id=${run_id}`), "running");
 });
 test("동시에 두 번 돌지 않고, 멈춘 기록은 10분 뒤 실패로 닫아요", { skip }, () => {
@@ -113,8 +110,8 @@ test("Cron은 Vault 값을 담아 부르고, 실패가 없으면 재시도 호�
 test("모은 자료는 누구나 읽기만, 기록은 관리자만 봐요", { skip }, () => {
   clear(); begin("weather");
   const count = (role, uid, t) => sql(as(role, uid, `select count(*) from public.${t}`)).split("\n").pop();
-  assert.equal(count("anon", "", "collected_energy"), "2");
-  for (const t of ["collected_weather", "collected_energy", "collected_recalls"]) for (const [role, uid] of [["anon", ""], ["authenticated", USER], ["authenticated", ADMIN]]) {
+  assert.equal(count("anon", "", "collected_recalls"), "2");
+  for (const t of ["collected_weather", "collected_recalls"]) for (const [role, uid] of [["anon", ""], ["authenticated", USER], ["authenticated", ADMIN]]) {
     fails(as(role, uid, `delete from public.${t}`), /permission denied/);
     fails(as(role, uid, `insert into public.${t} default values`), /permission denied/);
   }
@@ -131,19 +128,19 @@ test("서버용 함수는 화면에서 부를 수 없어요", { skip }, () => {
 });
 test("관리자 화면 숫자: 성공률은 성공과 실패만으로, 관리자만", { skip }, () => {
   clear();
-  const fail = (s) => sql(`select public.collect_fail(${begin("energy_kimchi").run_id}, '${s}', 'x', '시험', ${STATS})`);
-  saveFridge(50); saveFridge(51); fail("failed"); fail("skipped");
+  const fail = (s) => sql(`select public.collect_fail(${begin("weather").run_id}, '${s}', 'x', '시험', ${STATS})`);
+  saveRecall("교환"); saveRecall("환급"); fail("failed"); fail("skipped");
   const d = J(as("authenticated", ADMIN, "select public.collect_dashboard()").replace("; commit;", ""));
   const by = Object.fromEntries(d.sources.map((s) => [s.id, s]));
-  assert.deepEqual([by.energy_fridge.week_ok, by.energy_fridge.week_failed, by.energy_fridge.total, by.energy_fridge.day_updated, by.energy_fridge.day_unchanged], [2, 0, 2, 1, 3]);
-  assert.deepEqual([by.energy_kimchi.week_ok, by.energy_kimchi.week_failed, by.energy_kimchi.last_success, by.energy_kimchi.last_run.status], [0, 1, null, "skipped"]);
+  assert.deepEqual([by.recalls.week_ok, by.recalls.week_failed, by.recalls.total, by.recalls.day_updated, by.recalls.day_unchanged], [2, 0, 2, 1, 3]);
+  assert.deepEqual([by.weather.week_ok, by.weather.week_failed, by.weather.last_success, by.weather.last_run.status], [0, 1, null, "skipped"]);
   assert.equal(d.days.length, 7); assert.deepEqual([d.days[6].ok, d.days[6].failed], [2, 1]);
-  assert.ok(!("requested_by" in by.energy_fridge.last_run));
+  assert.ok(!("requested_by" in by.recalls.last_run));
   for (const uid of [USER, ANON]) fails(as("authenticated", uid, "select public.collect_dashboard()"), /admin only/);
   fails(as("anon", "", "select public.collect_dashboard()"), /permission denied/);
 });
 test("오래된 기록만 지워요", { skip }, () => {
-  clear(); begin("weather"); sql("update public.collect_runs set started_at = now() - interval '91 days'"); begin("energy_fridge");
+  clear(); begin("weather"); sql("update public.collect_runs set started_at = now() - interval '91 days'"); begin("recalls", "manual");
   sql("select public.collect_purge()");
-  assert.equal(sql("select source_id from public.collect_runs"), "energy_fridge");
+  assert.equal(sql("select source_id from public.collect_runs"), "recalls");
 });

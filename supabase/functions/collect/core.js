@@ -1,6 +1,5 @@
 // 자동 수집 규칙 (Deno 함수와 node 시험이 같이 씀): 외부 API 부르기 → 검증 → 저장할 모양으로 바꾸기.
 // 인터넷·DB는 deps로 받아서 시험할 때 가짜로 바꿀 수 있어요.
-import { encodeKey, BASE, KINDS, num, parseList } from "../energy-info/logic.js";
 
 export const REGIONS = {
   seoul: [37.57, 126.98], busan: [35.18, 129.08], daegu: [35.87, 128.6], incheon: [37.46, 126.71], gwangju: [35.16, 126.85], daejeon: [36.35, 127.38],
@@ -77,40 +76,6 @@ async function weather(ctx) {
   return { ...(await call(ctx, url, {}, weatherRows)), nextPage: 1 };
 }
 
-// ── 전기 사용량: 한 번에 100개씩 2쪽. 다음 시간에는 이어서, 끝까지 가면 처음부터
-const PAGE = 100, PAGES = 2;
-export function energyRows(json, kind) {
-  const spec = KINDS[kind][0], root = json?.response ?? json, head = root?.header ?? root, body = root?.body ?? root, code = String(head?.resultCode ?? "").replace(/^0+(?=\d)/, "");
-  if (!/^[03]$/.test(code)) {
-    const msg = `결과 코드 ${code || "없음"} ${String(head?.resultMsg ?? "").slice(0, 80)}`;
-    if (code === "22") throw new CollectError("quota", msg);
-    if (["20", "30", "31", "32"].includes(code)) throw new CollectError("bad_key", msg);
-    throw new CollectError(code === "23" ? "rate_limit" : code ? "upstream" : "format", msg, { again: ["1", "2", "4", "5", "23"].includes(code) });
-  }
-  const raw = body?.items?.item ?? body?.items ?? [], n = !raw ? 0 : Array.isArray(raw) ? raw.length : Object.keys(raw).length ? 1 : 0;
-  const rows = parseList(json, spec).map((x) => ({ model_key: x.model.replace(/\s+/g, "").toUpperCase(), company: x.company ?? "", model: x.model, use_kwh: x.use, size_l: x.size, grade: x.grade }))
-    .filter((x) => x.model_key.length >= 2 && x.use_kwh < 10000 && (x.size_l === null || x.size_l < 10000));
-  return { rows, fetched: n, total: num(body?.totalCount) ?? 0 };
-}
-const energy = (kind) => async (ctx, page) => {
-  const key = ctx.env("DATA_GO_KR_KEY");
-  if (!key) throw new CollectError("no_key", "Supabase Secrets에 DATA_GO_KR_KEY가 없어요");
-  const out = { rows: [], fetched: 0, nextPage: page };
-  for (let i = 0; i < PAGES; i++) {
-    if (i) await ctx.sleep(1000); // 초당 횟수 제한
-    const url = `${BASE}/${KINDS[kind][0].op}?serviceKey=${encodeKey(key)}&pageNo=${out.nextPage}&numOfRows=${PAGE}&apiType=json`;
-    const got = await call(ctx, url, {}, (j) => energyRows(j, kind));
-    out.rows.push(...got.rows); out.fetched += got.fetched;
-    const done = got.fetched === 0 || (got.total ? out.nextPage * PAGE >= got.total : got.fetched < PAGE);
-    // 차례가 끝을 넘어가 있었으면(제품 수가 줄어듦) 처음부터 다시
-    if (done && got.fetched === 0 && out.nextPage > 1 && i === 0) { out.nextPage = 1; continue; }
-    out.nextPage = done ? 1 : out.nextPage + 1;
-    if (done) break;
-  }
-  if (!out.fetched) throw new CollectError("empty", "등록된 제품이 하나도 오지 않았어요");
-  return out;
-};
-
 // ── 리콜: 품목 이름으로 찾기 (제품안전정보센터 Open API v2.1, 2026-10-16). 한 번에 5개 낱말씩 돌아가며
 export const RECALL_WORDS = [["earbuds", "이어폰"], ["kettle", "전기포트"], ["kettle", "전기주전자"], ["microwave", "전자레인지"], ["hairdryer", "헤어드라이어"], ["hairdryer", "모발건조기"], ["vacuum", "청소기"], ["smartphone", "휴대폰"],
   ["rice_cooker", "밥솥"], ["fan", "선풍기"], ["airfryer", "에어프라이어"], ["heating_pad", "전기장판"], ["heating_pad", "전기요"], ["heating_pad", "전기매트"], ["humidifier", "가습기"], ["washer", "세탁기"], ["fridge", "냉장고"]];
@@ -141,8 +106,8 @@ async function recalls(ctx, page) {
   return out;
 }
 
-export const SOURCES = { weather, energy_fridge: energy("fridge"), energy_kimchi: energy("kimchi"), recalls };
-const KEY_OF = { weather: (r) => `${r.region_id}|${r.day}`, energy_fridge: (r) => `${r.model_key}|${r.company}`, energy_kimchi: (r) => `${r.model_key}|${r.company}`, recalls: (r) => r.recall_uid };
+export const SOURCES = { weather, recalls };
+const KEY_OF = { weather: (r) => `${r.region_id}|${r.day}`, recalls: (r) => r.recall_uid };
 
 // 한 곳 수집: 시작 기록 → 받기·검증 → 저장(성공 기록까지 한 번에) 또는 실패 기록
 export async function collectOne(id, trigger, user, deps) {
@@ -164,7 +129,7 @@ export async function collectOne(id, trigger, user, deps) {
   } catch (e) {
     const code = e instanceof CollectError ? e.code : "bug", status = code === "no_key" ? "skipped" : "failed";
     let message = String(e?.message ?? e);
-    for (const name of ["DATA_GO_KR_KEY", "SAFETYKOREA_AUTH_KEY"]) { const k = deps.env(name)?.trim(); if (k) for (const v of [k, encodeURIComponent(k), encodeKey(k)]) message = message.replaceAll(v, "[키]"); }
+    const k = deps.env("SAFETYKOREA_AUTH_KEY")?.trim(); if (k) for (const v of [k, encodeURIComponent(k)]) message = message.replaceAll(v, "[키]");
     if (e?.status) stats.http_status = e.status;
     await deps.rpc("collect_fail", { p_run: begun.run_id, p_status: status, p_code: code, p_message: message.slice(0, 300), p_stats: stats });
     return { source: id, status, error: code };
