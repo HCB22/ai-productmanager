@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- CSP: preview/diagnose와 같은 규칙. HTML 안에 <script>코드</script>나 onclick="…"을 직접 쓰면 막혀요. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data:; connect-src https://mxyagiomvtgwhjmnpfuq.supabase.co; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>고칠지도 수집 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+/* 색과 글꼴은 진단 화면(preview/diagnose)과 같아요 */
+:root{color-scheme:light;--paper:#f2eee5;--ink:#1e211f;--soft:#4a4f4b;--line:#cfc8b9;--card:#e9e3d6;--acc:#e5532d;--ok:#0c7d57;--bad:#c23a17;--mono:"Nanum Gothic Coding",ui-monospace,monospace}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#171917;--ink:#f2eee5;--soft:#c9c5bc;--line:#4a4f4b;--card:#262a27;--ok:#2fae7e;--bad:#f0653a}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:1080px;margin:0 auto;padding:32px max(4vw,18px) 64px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.15;letter-spacing:-.02em;margin:0}h2{font-size:1.25em;margin:0 0 14px}h3{font-size:1.05em;margin:0}
+p{margin:8px 0}a{color:inherit}.small{font-size:.86em;color:var(--soft)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-bottom:24px}header div{display:flex;flex-wrap:wrap;gap:8px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer}.btn.main{background:var(--ink);color:var(--paper)}.btn:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;font-weight:700;margin:14px 0}input{display:block;width:100%;min-height:52px;margin-top:6px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--paper)}
+#login{max-width:420px}
+.msg{border:2px solid var(--acc);border-radius:12px;padding:10px 14px;font-weight:700}
+section{border-top:2px solid var(--ink);padding:24px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--card);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.st{font-weight:800}.st i{font-style:normal;margin-right:6px}.st.ok i{color:var(--ok)}.st.bad i{color:var(--bad)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right}
+.card .btn{margin-top:auto}.card .err{border-left:4px solid var(--bad);padding-left:10px;overflow-wrap:anywhere}
+.chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:640px;text-align:center}
+.col{height:140px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-bottom:1px solid var(--soft)}.col i{display:block;width:min(24px,70%)}.col i:first-of-type{border-radius:4px 4px 0 0}.col .o{background:var(--ok)}.col .f{background:var(--bad)}
+.key{display:flex;gap:18px;margin-bottom:14px}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--ok)}.key .f::before{background:var(--bad)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92em}th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{white-space:nowrap}td.n{font-variant-numeric:tabular-nums;white-space:nowrap}td.e{overflow-wrap:anywhere;min-width:180px}
+.tool{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.tool .btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>수집 관리</h1><div id="tools" hidden><button class="btn" id="refresh">새로 고침</button><button class="btn" id="logout">로그아웃</button></div></header>
+  <p id="msg" class="msg" role="alert" hidden></p>
+  <form id="login" hidden>
+    <p>관리자 계정으로 로그인해 주세요. 이 탭을 닫으면 로그아웃돼요.</p>
+    <label>이메일<input id="email" type="email" autocomplete="username" required></label>
+    <label>비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="btn main" id="go">로그인</button>
+    <div id="captcha"></div>
+  </form>
+  <div id="board" hidden></div>
+</main>
+<script src="../diagnose/config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

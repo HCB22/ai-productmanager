@@ -39,6 +39,9 @@ async function find(kind, model) {
     washers ??= await fetch("washers.json", { signal: AbortSignal.timeout(20000) }).then((r) => { if (!r.ok) throw new Error("file"); return r.json(); });
     return findWasher(washers, model);
   }
+  // 모아 둔 자료에 똑같은 모델이 있으면 바로 보여 주고, 없거나 못 읽으면 원래대로 공단에 물어봐요
+  const saved = await window.FXCollected?.product(kind, model).catch(() => null);
+  if (saved) return saved;
   const C = window.FOT_CONFIG || {};
   if (!C.SUPABASE_URL || !C.SUPABASE_KEY) throw new Error("no_server");
   const r = await fetch(`${C.SUPABASE_URL}/functions/v1/energy-info`, { method: "POST", headers: { apikey: C.SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ kind, model }), signal: AbortSignal.timeout(35000) });

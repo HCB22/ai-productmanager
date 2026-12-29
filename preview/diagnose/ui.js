@@ -147,15 +147,15 @@ function nearView(q, fallback, danger) {
 // 날씨: 판단 규칙은 weather.js, 여기는 화면과 위치. 좌표는 저장하지 않고, 직접 고른 시·도만 이 기기에 적어 둬요.
 // 날씨가 늦게 와도 입력 중인 글이나 펼친 칸이 닫히지 않게 [data-wx] 자리만 바꿔 그려요.
 const W = window.FXWeather, REGION_KEY = "fot-region", WX_OLD = 30 * 60e3;
-const WX = { status: "none", place: "", data: null, at: 0, id: 0, note: "", tried: false };
+const WX = { status: "none", place: "", data: null, week: null, at: 0, id: 0, note: "", tried: false };
 const loadRegion = () => { try { const r = localStorage.getItem(REGION_KEY); return r && Object.hasOwn(W.REGIONS, r) ? r : ""; } catch (_) { return ""; } };
 const keepRegion = (r) => { try { if (r) localStorage.setItem(REGION_KEY, r); else localStorage.removeItem(REGION_KEY); } catch (_) {} };
 const wxPaint = () => document.querySelectorAll("[data-wx]").forEach((n) => { n.innerHTML = wxHtml(n.dataset.wx); });
 const wxSet = (patch) => { Object.assign(WX, patch); wxPaint(); };
-const wxReset = (note = "") => wxSet({ id: WX.id + 1, status: "none", data: null, note, tried: true });
+const wxReset = (note = "") => wxSet({ id: WX.id + 1, status: "none", data: null, week: null, note, tried: true });
 function wxLoad(lat, lng, place) {
   const id = WX.id + 1;  // 그사이 지역을 바꿨으면 늦게 온 답은 버려요
-  wxSet({ id, status: "loading", place, note: "", tried: true });
+  wxSet({ id, status: "loading", place, week: null, note: "", tried: true });
   W.load(lat, lng).then((data) => { if (WX.id === id) wxSet({ status: "ready", data, at: Date.now() }); }, () => { if (WX.id === id) wxSet({ status: "error", data: null }); });
 }
 function wxGps() {
@@ -167,10 +167,16 @@ function wxGps() {
     () => { if (WX.id === id) wxReset("위치를 쓸 수 없어요. 지역을 골라 주세요."); },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 1800000 });
 }
+// 고른 시·도의 7일 그림: 서버가 모아 둔 날씨(collected.js)에서. 없으면 그림만 빠져요
+const G = window.FXCollected;
+function wxWeek(region) {
+  const id = WX.id;
+  G.week(region).then((week) => { if (WX.id === id) wxSet({ week }); }, () => {});
+}
 // 지역을 골라 뒀으면 그 지역, 아니면 위치 이용에 동의했을 때만 현재 위치
 function wxStart() {
   const r = loadRegion();
-  if (r) { const [name, lat, lng] = W.REGIONS[r]; wxLoad(lat, lng, name); } else if (locOk()) wxGps(); else wxReset();
+  if (r) { const [name, lat, lng] = W.REGIONS[r]; wxLoad(lat, lng, name); wxWeek(r); } else if (locOk()) wxGps(); else wxReset();
 }
 // 화면을 열 때 자동으로. 브라우저가 위치 허락을 다시 물어야 하면 갑자기 묻지 않고 버튼을 보여 줘요
 function wxAuto() {
@@ -186,7 +192,7 @@ const wxPick = () => `${WX.note ? `<p role="alert">${esc(WX.note)}</p>` : ""}<bu
 const wxFrom = () => `<p class="small">${esc(WX.place)} 날씨 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) 예보를 바탕으로 정리 · <button class="linkish" data-go="wxChange">지역 바꾸기</button></p>`;
 function wxHtml(slot) {
   const ready = WX.status === "ready", p = ready ? W.plan(WX.data) : null;
-  if (slot === "top") return ready ? `<div class="wx"><p class="wx-head">${p.icon} ${esc(p.head)}</p><p class="answer">${esc(p.advice)}</p><p>${esc(p.sub)}</p>${wxFrom()}</div>`
+  if (slot === "top") return ready ? `<div class="wx"><p class="wx-head">${p.icon} ${esc(p.head)}</p><p class="answer">${esc(p.advice)}</p><p>${esc(p.sub)}</p>${G.weekHtml(WX.week)}${wxFrom()}</div>`
     : WX.status === "loading" ? `<div class="wx"><p>날씨를 보고 있어요…</p></div>`
     : WX.status === "error" ? `<div class="wx"><p>지금은 날씨를 불러오지 못했어요. 진단은 그대로 쓸 수 있어요.</p><button class="linkish" data-go="wxRetry">다시 불러오기</button> · <button class="linkish" data-go="wxChange">지역 바꾸기</button></div>` : "";
   if (slot === "ask") return WX.status === "none" ? `<div class="wx"><h2>수리점 가기 좋은 날</h2><p>날씨를 보고 언제 가면 좋은지 알려 드려요.</p>${wxPick()}</div>` : "";
@@ -215,7 +221,13 @@ async function enFind(who) {
   let patch;
   try { const r = await E.find(en.kind, model); patch = { status: "done", items: r.items, pick: r.exact ? r.items[0] : null, note: r.items.length ? "" : `등록된 제품에서 찾지 못했어요. ${en.kind === "washer" ? "2017년 전이나 2026년 4월 뒤에 나온" : "오래된"} 제품은 없을 수 있어요. 모델명을 다시 확인해 주세요.` }; }
   catch (_) { patch = { status: "done", note: "지금은 전기 사용량을 불러오지 못했어요. 잠시 후 다시 눌러 주세요." }; }
-  if (box.turn === turn) { Object.assign(box, patch); if (S.energy === en) enPaint(); }
+  if (box.turn === turn) { Object.assign(box, patch); if (S.energy === en) { enPaint(); if (who === "my") enLike(); } }
+}
+// 비슷한 크기 제품들과 견준 그림 (모아 둔 자료가 20개 넘을 때만)
+function enLike() {
+  const en = S.energy, mine = en.my.pick;
+  en.like = null;
+  if (mine && en.kind !== "washer") G.similar(en.kind, mine).then((use) => { if (S.energy === en && en.my.pick === mine && use) { en.like = { mine, use }; enPaint(); } }, () => {});
 }
 function enPart(who, label, button) {
   const b = S.energy[who], x = b.pick;
@@ -227,7 +239,9 @@ function enPart(who, label, button) {
 }
 function enHtml() {
   const { my, next } = S.energy, c = my.pick && next.pick ? E.compare(my.pick, next.pick) : null;
+  const like = S.energy.like && S.energy.like.mine === my.pick ? S.energy.like : null;
   return `${enPart("my", "지금 쓰는 제품의 모델명", "전기 사용량 찾기")}
+    ${like ? G.similarHtml(like.use, like.mine, EN_NAME[S.energy.kind]) : ""}
     ${my.pick ? `<h3>새로 살 제품과 비교 (선택)</h3>${enPart("next", "새 제품의 모델명", "비교하기")}` : ""}
     ${c ? `<p class="answer">${esc(c.text)}</p>${c.size ? `<p>${esc(c.size)}</p>` : ""}` : ""}
     ${my.pick ? `<p class="small">새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 등급 기준은 그동안 바뀌어 와서, 등급보다 전기 사용량으로 비교하는 게 정확해요.</p>` : ""}
@@ -240,6 +254,19 @@ function enSection(guess) {
   if (!kind) return "";
   if (S.energy?.kind !== kind) S.energy = { kind, my: enBox(E.modelIn(S.productName) || E.modelIn(guess)), next: enBox("") };
   return `<section class="section energy"><h2>${EN_NAME[kind]} 전기 사용량 (참고)</h2><p>고칠지 바꿀지 고민될 때 참고하세요.</p>${fridge ? `<div class="chips">${["fridge", "kimchi"].map((k) => `<button class="chip" data-enkind="${k}" aria-pressed="${k === kind}">${EN_NAME[k]}</button>`).join("")}</div>` : ""}<div data-energy role="status">${enHtml()}</div></section>`;
+}
+
+// 리콜(참고): 모아 둔 리콜 자료에 같은 종류 제품이 있을 때만 보여요. 결론은 바꾸지 않아요
+const RC = {};  // 물건 ID → 목록 (화면을 여는 동안 한 번만 읽음)
+const rcWords = () => [S.brand !== "other" ? makerById(S.brand)?.name : "", S.productName, S.result?.productGuess].filter(Boolean);
+const rcHtml = () => G.recallHtml(RC[S.itemId], rcWords());
+function rcSlot() {
+  const id = S.itemId;
+  if (!isOther() && !(id in RC)) {
+    RC[id] = null;
+    G.recalls(id).then((list) => { RC[id] = list; if (S.itemId === id) document.querySelectorAll("[data-recall]").forEach((n) => { n.innerHTML = rcHtml(); }); }, () => { delete RC[id]; });
+  }
+  return `<div data-recall role="status">${rcHtml()}</div>`;
 }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -588,6 +615,7 @@ function otherView() {
       <li>고치는 값과 출장비가 모두 얼마예요?</li><li>무료로 고칠 수 있는 기간(보증 기간)이 남았나요?</li></ul>
       <p>고치는 값이 새 제품 값의 <b>${S.age === "gt5" ? "30%" : "60%"}</b>를 넘으면 바꾸는 게 나을 수 있어요.${S.age === "gt5" ? " (5년 넘게 쓴 제품 기준)" : ""}</p></section>
     ${otherCosts()}
+    ${rcSlot()}
     ${danger ? "" : enSection(r.productGuess)}
     ${nearView((who.from !== "none" && makerById(who.brand)?.centerQuery) || (isOther() ? "가전 수리" : `${name} 수리`), mapLinks(S.itemId), danger)}
     ${shareSection()}
@@ -667,6 +695,7 @@ function resultView() {
       <p class="answer">${esc(todo.text)}</p>${diy ? `<ol class="list">${allChecks.map((c) => `<li>${esc(c)}</li>`).join("")}</ol><p class="small">직접 하기 어려우면 아래 ‘다른 방법 보기’에서 가까운 ${item.category === "clothing" ? "수선집" : "수리점"}을 찾아보세요.</p>` : ""}${todo.action ? bigLink(todo.action) : ""}
       ${phoneView ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
+    ${item.category === "appliance" ? rcSlot() : ""}
     ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id), danger) : ""}
     ${otherCosts()}
     ${shareSection()}
@@ -1075,7 +1104,7 @@ main.addEventListener("click", (e) => {
   else if (d.go === "callView") openCall();
   else if (d.enfind) enFind(d.enfind);
   else if (d.enkind) set({ fridgeKind: d.enkind });
-  else if (d.enpick) { const [who, n] = d.enpick.split(":"), b = S.energy[who]; b.pick = b.items[+n] ?? null; enPaint(); }
+  else if (d.enpick) { const [who, n] = d.enpick.split(":"), b = S.energy[who]; b.pick = b.items[+n] ?? null; enPaint(); if (who === "my") enLike(); }
   else if (d.near) findNear(d.near);
   else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); searchPlaces(`${v} ${d.dong}`, null).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }
   else if (d.go === "mic") toggleMic();
