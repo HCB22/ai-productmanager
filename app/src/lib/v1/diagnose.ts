@@ -3,6 +3,7 @@
 import process from "node:process";
 import { z } from "zod";
 import { COST_DATE, COST_SOURCE, faultById, itemById, ITEMS, priceTable, repairCost } from "../../data/faults.ts";
+import { findModel } from "../../data/models.ts";
 import { matchBrand } from "../../data/repair-links.ts";
 import { AI_NOTICE } from "../ai-notice.ts";
 import { isDanger } from "../checks.ts";
@@ -40,7 +41,8 @@ export async function handleDiagnose(req: Request, run: typeof diagnose, take: T
   }
   const danger = isDanger(item.category, symptom);
   const brand = matchBrand(d.productGuess); // 사진에서 알아본 회사의 공식 수리비가 있으면 그 값으로
-  const price = pickPrice(priceTable(item, brand), null, d.priceGuess);
+  const model = findModel(itemId, d.productGuess, brand); // 휴대폰·이어폰은 알아본 기종의 수리비로
+  const price = pickPrice(priceTable(item, brand, model), null, d.priceGuess);
   return {
     status: 200,
     body: {
@@ -48,7 +50,7 @@ export async function handleDiagnose(req: Request, run: typeof diagnose, take: T
       unsure: d.unsure,
       observation: d.observation,
       candidates: d.candidates.map((c) => {
-        const f = faultById(c.faultId)!, cost = repairCost(f, brand);
+        const f = faultById(c.faultId)!, cost = repairCost(f, brand, model);
         return {
           faultId: f.id, name: f.name, likelihood: c.likelihood, reason: c.reason, check: f.check,
           safety: f.safety ?? null,

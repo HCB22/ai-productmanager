@@ -490,16 +490,76 @@ test("13. 첫 AI 모델이 막히거나 엉뚱한 답을 하면 다음 모델에
 });
 
 // ───────── 12-28: 가격 바로잡기, 세탁기·냉장고, 남은 AI 횟수, 멀쩡한 물건 제목 ─────────
-test("11. 애플을 고르면 애플 공식 수리비를, 회사를 모르면 아이폰 값을 따로 알려 줘요", async (t) => {
-  const run = async (brand) => {
-    const { page } = await open(t, undefined, stored());
-    await toSymptom(page, { item: "smartphone", brand });
-    await page.click("[data-hint='화면이 깨졌어요']"); await page.click("#run"); await page.waitForSelector(".compare");
-    return page.locator(".verdict").innerText();
+const SCREEN = "[data-hint='화면이 깨졌어요']";
+const verdictText = (page) => page.locator(".verdict").innerText();
+test("11. 기종을 모르면 어떤 기종 기준인지와 기종 묶음별 값을 보여 주고, 결과에서 기종을 고르면 그 기종 값으로 바뀌어요", async (t) => {
+  const { page } = await open(t);
+  await toSymptom(page, { item: "smartphone" }); await page.click(SCREEN); await page.click("#run"); await page.waitForSelector(".compare");
+  const none = await verdictText(page);
+  assert.match(none, /고치는 값 \(갤럭시 S 기준\):\s*19\.8만원 ~ 39\.7만원/); assert.match(none, /아이폰 15 이후/); assert.match(none, /48\.8만원 ~ 75\.1만원/); assert.match(none, /갤럭시 A/);
+  await page.selectOption("#modelPick", { label: "아이폰 15" });
+  const picked = await verdictText(page);
+  assert.match(picked, /고치는 값 \(아이폰 15 기준\):\s*51\.6만원(?! ~)/); assert.equal(await page.locator(".verdict .cost-groups").count(), 0); assert.match(picked, /큐에이드/);
+  await page.click("#brand"); await page.click(".hist-btn"); await page.waitForSelector(".compare");
+  assert.match(await verdictText(page), /51\.6만원/);  // 지난 진단에서도 고른 기종 값
+  await page.selectOption("#modelPick", ""); assert.match(await verdictText(page), /갤럭시 S 기준/);
+});
+test("11. 제품 이름에 모델명을 적으면 그 기종 값이 나오고, 표에 없는 기종은 비슷한 기종 범위라고 알려요", async (t) => {
+  const run = async (name, brand) => {
+    const { page } = await open(t);
+    await page.click("[data-go='s1']"); await page.click("[data-cat='appliance']"); await page.click("[data-item='smartphone']"); if (brand) await page.click(`[data-brand='${brand}']`);
+    await page.fill("#productName", name);
+    const note = await page.locator("#modelNote").innerText();
+    await page.click("#s1Next"); await page.click(".next[data-go='s3']"); await page.click(SCREEN); await page.click("#run"); await page.waitForSelector(".compare");
+    return [note, await verdictText(page)];
   };
-  const apple = await run("apple"), none = await run();
-  assert.match(apple, /25\.3만원 ~ 75\.1만원/); assert.match(apple, /고민해 볼 만해요/); assert.match(apple, /새로 사는 값 \(예시 가격\)/);
-  assert.match(none, /15만원 ~ 40만원/); assert.match(none, /아이폰이라면 고치는 값이 25\.3만원 ~ 75\.1만원/);
+  const [n1, v1] = await run("SM-S921N"); assert.match(n1, /갤럭시 S24/); assert.match(v1, /20만원 ~ 26\.3만원/); assert.match(v1, /반납하면 20만원/);
+  const [n2, v2] = await run("갤럭시 A54"); assert.match(n2, /아직 없어요/); assert.match(v2, /갤럭시 A 기준/);
+  const [, v3] = await run("15 프로", "apple"); assert.match(v3, /60\.5만원/);
+});
+test("11. AI가 사진에서 알아본 기종은 짐작이라고 밝혀요", async (t) => {
+  const { page } = await open(t, (c) => (c.path === "ai-diagnose" ? { json: { ...AI_OK, candidates: [{ faultId: "phone-screen", likelihood: "high", reason: "시험" }], productGuess: "삼성 갤럭시 S24" } } : null), stored(true));
+  await toSymptom(page, { item: "smartphone", photo: true }); await page.click(SCREEN); await page.click("#run"); await page.waitForSelector(".compare");
+  const v = await verdictText(page);
+  assert.match(v, /갤럭시 S24 기준/); assert.match(v, /AI가 사진에서 짐작한 기종/);
+  await page.selectOption("#modelPick", ""); assert.match(await verdictText(page), /갤럭시 S 기준/);
+});
+test("11. 기종 고르기는 휴대폰·이어폰에서만 보여요", async (t) => {
+  const { page } = await open(t);
+  await page.click("[data-go='s1']"); await page.click("[data-cat='appliance']"); await page.click("[data-item='kettle']");
+  assert.equal(await page.locator("#modelPick").count(), 0);
+  await page.click("[data-item='earbuds']"); assert.equal(await page.locator("#modelPick").count(), 1);
+  await page.click("[data-brand='lg']"); assert.equal(await page.locator("#modelPick").count(), 0);
+});
+// AI가 안 될 때: 어떤 이유든 고른 물건의 고장별 수리비가 나와요
+const costTable = (page) => page.locator(".costs").innerText();
+test("15. 고장을 알아보지 못해도 이 물건의 고장별 수리비를 보여 주고, 진단 결과가 아니라고 밝혀요", async (t) => {
+  const { page } = await open(t, (c) => (c.path === "ai-diagnose" ? { json: { ...AI_OK, candidates: [], unsure: true } } : null), stored(true));
+  await toSymptom(page, { photo: true }); await page.click("#run"); await page.waitForSelector(".costs");
+  const c = await costTable(page);
+  assert.match(c, /전기포트 고장별 고치는 값/); assert.match(c, /전원 스위치 고장/); assert.match(c, /3만원 ~ 5만원/); assert.match(c, /진단 결과가 아니에요/);
+  assert.doesNotMatch(await page.locator("main").innerText(), /알려 드리지 않아요/);
+});
+test("15. 인터넷이 끊겨도, '잘 모르겠어요'만 골라도 수리비가 나오고, 기종을 고를 수 있어요", async (t) => {
+  const off = await open(t);
+  await toSymptom(off.page, { item: "smartphone" }); await off.page.click(SCREEN);
+  await off.page.context().setOffline(true); await off.page.click("#run"); await off.page.waitForSelector(".costs");
+  assert.match(await costTable(off.page), /화면\(액정\) 깨짐/);
+  await off.page.selectOption("#modelPick", { label: "아이폰 13" });
+  assert.match(await costTable(off.page), /51만원/); assert.match(await costTable(off.page), /14\.1만원/);
+  const un = await open(t);
+  await toSymptom(un.page); await un.page.click("[data-hint='잘 모르겠어요']"); await un.page.click("#run"); await un.page.waitForSelector(".costs");
+});
+test("15. AI 횟수를 다 써서 기본 방식으로 본 결과에도 수리비가 나와요", async (t) => {
+  const { page } = await open(t, (c) => (c.path === "ai-diagnose" ? { status: 429, json: { error: "user_limit" } } : null), stored(true));
+  await toSymptom(page); await page.click(POWER); await page.click("#run"); await page.waitForSelector(".compare");
+  const v = await page.locator("main").innerText(); assert.match(v, /오늘 AI 분석을 다 쓰셨어요/); assert.match(v, /고치는 값:\s*3만원 ~ 5만원/);
+});
+test("15. 직접 해 볼 고장은 직접 하는 값과 맡길 때 값을 나눠서 보여 줘요", async (t) => {
+  const { page } = await open(t);
+  await toSymptom(page, { item: "smartphone" }); await page.click("[data-hint='충전이 안 돼요']"); await page.click("#run"); await page.waitForSelector(".compare");
+  const v = await verdictText(page);
+  assert.match(v, /직접 고치는 값/); assert.match(v, /맡겨서 충전 단자를 바꾸면/); assert.match(v, /5만원 ~ 9만원/); assert.doesNotMatch(v, /0원 ~ 9만원/);
 });
 test("11. 애플은 휴대폰·이어폰에서만 보이고, 다른 물건으로 바꾸면 풀려요", async (t) => {
   const { page } = await open(t);
@@ -515,12 +575,12 @@ test("11. 가족에게 보내는 글에도 예시 가격이라고 적혀요", as
   await page.click("[data-go='share']"); await page.getByText("복사했어요").waitFor();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /새로 사는 값 \(예시 가격\)/);
 });
-test("12. 세탁기·냉장고를 바로 고르고, 값 없이 할 일과 전기 사용량을 보여 줘요", async (t) => {
+test("12. 세탁기·냉장고를 바로 고르고, 참고 범위와 할 일, 전기 사용량을 보여 줘요", async (t) => {
   const { page, count } = await open(t);
   await toSymptom(page, { item: "washer", brand: "lg" });
   await page.click("[data-hint='물이 안 빠져요']"); await page.click("#run"); await page.waitForSelector(".verdict");
   const v = await page.locator(".verdict").innerText();
-  assert.match(v, /세탁기 진단 결과/); assert.match(v, /배수 필터/); assert.doesNotMatch(v, /만원|청소해 보세요/);
+  assert.match(v, /세탁기 진단 결과/); assert.match(v, /배수 필터/); assert.match(v, /4만원 ~ 15만원/); assert.match(v, /참고 범위, 공식 가격 아님/); assert.match(v, /출장비/); assert.doesNotMatch(v, /청소해 보세요|이득이에요|추천해요/);
   await page.getByRole("heading", { name: "세탁기 전기 사용량 (참고)" }).waitFor();
   assert.equal(count("POST", "diagnoses"), 0);
   await page.click("#brand"); assert.match(await page.locator(".hist-btn").innerText(), /세탁기/);

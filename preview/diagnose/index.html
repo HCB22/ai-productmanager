@@ -105,6 +105,11 @@ textarea:focus,.field input:focus{border-color:var(--ink)}
 .compare .cell{padding:16px 0;display:grid;gap:4px;border-bottom:2px dashed #4a4f4b}
 .compare strong{font-family:Pretendard,system-ui,sans-serif;font-size:1.5em;letter-spacing:-.02em}
 .compare .cell:first-child strong{color:#ff7a52}
+.cost-groups,.cost-rows{list-style:none;padding:0;margin:12px 0}
+.cost-groups li,.cost-rows>li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:9px 0;border-bottom:1px dotted var(--line)}
+.cost-rows>li{padding:14px 0}.cost-rows .small{flex-basis:100%;margin:0}.cost-rows .cost-groups{flex-basis:100%;margin:4px 0 0;padding-left:14px}
+.cost-groups b,.cost-rows b{white-space:nowrap}
+.verdict .cost-groups li{border-color:#4a4f4b}.verdict select{background:var(--panel);color:#f2eee5;border-color:#8b908c}.verdict select option,.verdict select optgroup{color:#f2eee5;background:#1c211e}
 .verdict .warn{margin:20px 0 0;color:#f2eee5}
 .todo h2{font:700 15px var(--mono);color:var(--soft);margin-bottom:8px}
 .answer{font-size:1.3em;font-weight:800;line-height:1.4;margin:0 0 10px}
@@ -231,9 +236,9 @@ ol.list li::before { content: counter(n); position: absolute; left: 0; font-weig
 <div id="callView" hidden></div>
 <script src="config.js"></script>
 <script src="cloud.js?v=f8985754"></script>
-<script src="app.js?v=73f2474c"></script>
+<script src="app.js?v=b90f2134"></script>
 <script src="weather.js?v=46ba0693"></script>
 <script src="energy.js?v=f16ea9a7"></script>
-<script src="ui.js?v=a263c10f"></script>
+<script src="ui.js?v=c9b0e858"></script>
 </body>
 </html>

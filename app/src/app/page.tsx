@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COST_DATE, COST_SOURCE, ITEMS, faultById, itemById, priceTable, repairCost, type Category } from "@/data/faults";
+import { findModel } from "@/data/models";
+import { costRows } from "@/lib/costs";
 import { E_WASTE_SOURCE, REPLACE_NOTE, eWasteAnswer, eWasteRules, makerById, mapLinks, replaceLinks, repairLinks, brandsFor, resolveBrand, shoppingLinks, type Brand, type Link } from "@/data/repair-links";
 import { PURCHASES, contactSteps, type ContactStep, type Purchase } from "@/lib/contacts";
 import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, routeFor, type Ownership } from "@/lib/ownership";
@@ -282,8 +284,9 @@ export default function Home() {
   const who = resolveBrand(brand, productName, [result?.label?.maker, result?.productGuess].filter(Boolean).join(" "));
   const top = result?.candidates[0] ? faultById(result.candidates[0].faultId) : undefined;
   const danger = !!item && isDanger(item.category, symptom); // 탄 냄새·불꽃이면 직접 고치라고 하지 않음
-  const price = item ? pickPrice(priceTable(item, who.brand), userPrice, result?.priceGuess) : null;
-  const cost = top ? repairCost(top, who.brand) : null;
+  const model = item ? findModel(item.id, productName, who.brand) ?? findModel(item.id, result?.productGuess, who.brand) : null; // 휴대폰·이어폰은 기종별 수리비
+  const price = item ? pickPrice(priceTable(item, who.brand, model), userPrice, result?.priceGuess) : null;
+  const cost = top ? repairCost(top, who.brand, model) : null;
   const verdict: Verdict | null =
     item && top && cost && price ? decide({ diy: danger ? "pro" : top.diy, repairMax: cost.max, newPriceMin: price.min, newPriceMax: price.max, age }) : null;
   const track = (label: string) => send("next_action", { itemId, verdict: verdict ?? "unsure", value: label });
@@ -516,6 +519,7 @@ export default function Home() {
                 <BigAction link={{ ...helpLink, label: helpLink.tel ? helpLink.label : helpLabel }} onClick={(l) => send("next_action", { itemId, verdict: "error", value: l })} />
               </section>
             )}
+            <CostList itemId={item.id} brand={who.brand} model={model} />
             <button className="btn btn-secondary big" onClick={() => setStep("input")}>입력 화면으로 돌아가기</button>
           </>
         )}
@@ -532,20 +536,23 @@ export default function Home() {
                 <p>짐작한 원인: <strong>{top.name}</strong> ({LIKELY[result.candidates[0].likelihood]})</p>
                 {result.mode === "ai" && <p><strong>🤖 {AI_NOTICE}</strong></p>}
                 <div className="compare">
-                  <div className="cell">고치는 값: <strong>{range(cost!.min, cost!.max)}</strong></div>
+                  <div className="cell">고치는 값{cost!.basis && !cost!.more && ` (${cost!.basis} 기준)`}: <strong>{range(cost!.min, cost!.max)}</strong></div>
+                  {cost!.more && <div className="cell">{cost!.more.label}{cost!.basis && ` (${cost!.basis} 기준)`}: <strong>{range(cost!.more.min, cost!.more.max)}</strong></div>}
                   <div className="cell">{newPriceLabel(price!.source)}: <strong>{range(price!.min, price!.max)}</strong></div>
                 </div>
-                {who.from === "none" && Object.values(top.brandCost ?? {}).map((b) => <p key={b.name} className="small">{b.name}이라면 고치는 값이 {range(b.min, b.max)}이에요.</p>)}
+                {cost!.note && <p className="small">{cost!.note}</p>}
+                {cost!.groups?.map((g) => <p key={g.name} className="small">{g.name}: {range(g.min, g.max)}</p>)}
                 {top.safety && <p className="warn">⚠️ {top.safety}</p>}
               </section>
             ) : (
               <section className="verdict" role="alert">
                 <h1>사진을 다시 찍어 주세요</h1>
-                <p>고장 난 물건이 잘 보이지 않아 고치는 값과 새로 사는 값을 알려 드릴 수 없어요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요.</p>
+                <p>고장 난 물건이 잘 보이지 않아요. 물건이 화면에 다 들어오게, 밝은 곳에서 다시 찍어 주세요.</p>
                 {result.mode === "ai" && <p><strong>🤖 {AI_NOTICE}</strong></p>}
                 <button className="btn btn-primary big" onClick={retake}>다시 시도</button>
               </section>
             )}
+            {!top && <CostList itemId={item.id} brand={who.brand} model={model} />}
 
             {checks.length > 0 && (
               <section className="section">
@@ -667,6 +674,24 @@ export default function Home() {
       </main>
       <footer>고칠지도 · AI 프로덕트 매니저 과정 팀 프로젝트</footer>
     </div>
+  );
+}
+
+// 진단이 안 될 때도 보여 주는 고장별 고치는 값 (진단 결과가 아님)
+function CostList({ itemId, brand, model }: { itemId: string; brand: Brand; model: ReturnType<typeof findModel> }) {
+  return (
+    <section className="section">
+      <h2>고장별 고치는 값</h2>
+      <p className="small">이 물건에서 자주 나는 고장의 보통 값이에요. 진단 결과가 아니에요.</p>
+      <ul className="list">
+        {costRows(itemId, brand, model).map((c) => (
+          <li key={c.faultId}>
+            <strong>{c.name}</strong>: {range(c.min, c.max)}{c.basis && !c.more && ` (${c.basis} 기준)`}
+            {c.more && <div className="small">{c.more.label}: {range(c.more.min, c.more.max)}</div>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
