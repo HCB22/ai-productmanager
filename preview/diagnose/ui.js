@@ -87,16 +87,42 @@ function searchPlaces(q, pos) {
     }, opt);
   }));
 }
-// 위치 이용 동의 (위치 이용약관 v2: 날씨 추가): 처음 위치를 쓰는 버튼을 누를 때 여쭤보고, 동의한 사실만 이 기기에 적어 둬요.
+// 가까운 의류수거함: 이 기기 안에서 bins.json으로 찾고(bins.js), 카카오에서는 지도 그림과 동네 이름의 위치만 받아요
+const BIN_Q = "의류수거함";
+const findBins = (pos) => window.FXBins.find(pos).then(({ date, places }) => Object.assign(places.map((p) => ({ name: p.hint || p.address, address: p.hint ? p.address : "", dist: p.dist, x: p.lng, y: p.lat })), { date, me: pos }));
+const lookup = (q, pos) => (q === BIN_Q ? findBins(pos) : searchPlaces(q, pos));
+// 동네 이름으로 찾기. 수거함은 그 동네의 위치를 먼저 알아낸 다음 찾아요
+const lookupByName = (q, name) => (q !== BIN_Q ? searchPlaces(`${name} ${q}`, null)
+  : searchPlaces(name, null).then(([d]) => (d ? findBins({ lat: Number(d.y), lng: Number(d.x) }).then((places) => { places.me = null; places.forEach((p) => { p.dist = null; }); return places; }) : [])));
+// 화면을 다시 그려도 지도는 새로 만들지 않고 옮겨 붙여요. 지도를 못 불러오면 목록만 보여요
+let binMap = null;
+function drawBinMap() {
+  const slot = document.getElementById("binMap"), places = S.near?.places;
+  if (!slot) return;
+  if (binMap?.places === places) { slot.replaceWith(binMap.el); return; }
+  const mine = binMap = { places, el: slot };
+  loadKakao().then(({ maps }) => {
+    if (binMap !== mine || !mine.el.isConnected) { if (binMap === mine) binMap = null; return; }
+    const at = (p) => new maps.LatLng(Number(p.y), Number(p.x)), box = new maps.LatLngBounds();
+    mine.el.hidden = false;
+    // 화면을 넘기다 지도가 움직이지 않게 고정해요. 자세히 볼 때는 길찾기를 눌러요
+    const map = new maps.Map(mine.el, { center: at(places[0]), level: 4, draggable: false, scrollwheel: false, disableDoubleClickZoom: true });
+    const pin = (pos, cls, text) => { const el = document.createElement("span"); el.className = cls; el.textContent = text; box.extend(pos); new maps.CustomOverlay({ map, position: pos, content: el, yAnchor: 0.5, zIndex: cls === "pin" ? 2 : 1 }); };
+    places.forEach((p, i) => pin(at(p), "pin", String(i + 1)));
+    if (places.me) pin(at({ y: places.me.lat, x: places.me.lng }), "pin me", "나");
+    map.setBounds(box, 40, 40, 40, 40);
+  }).catch(() => { mine.el.hidden = true; });
+}
+// 위치 이용 동의 (위치 이용약관 v3: 의류수거함 추가): 처음 위치를 쓰는 버튼을 누를 때 여쭤보고, 동의한 사실만 이 기기에 적어 둬요.
 // 동의하지 않은 것은 적어 두지 않아요(다시 누르면 다시 여쭤봄). 동의 전에는 브라우저에 위치를 요청하지 않아요.
-const LOC_KEY = "fot-loc", LOC_VERSION = "v2";  // location-terms.html 버전과 같게
+const LOC_KEY = "fot-loc", LOC_VERSION = "v3";  // location-terms.html 버전과 같게
 const locOk = () => { try { const c = JSON.parse(localStorage.getItem(LOC_KEY) || "null"); return c?.v === LOC_VERSION && c.ok === true; } catch (_) { return false; } };
 const keepLoc = (ok) => { try { if (ok) localStorage.setItem(LOC_KEY, JSON.stringify({ v: LOC_VERSION, ok, at: new Date().toISOString() })); else localStorage.removeItem(LOC_KEY); } catch (_) {} };
 const locTerms = () => `<ul class="list">
       <li><b>쓰는 것:</b> 이 기기의 현재 위치</li>
-      <li><b>쓰는 까닭:</b> 가까운 서비스센터·수리점 찾기, 우리 동네 날씨로 가기 좋은 날 알려 주기</li>
-      <li><b>받는 곳:</b> 수리점을 찾을 때 카카오맵(주식회사 카카오), 날씨를 볼 때 Open-Meteo(스위스 회사). Open-Meteo에는 약 10km 단위로 뭉갠 위치만 보내요.</li>
-      <li><b>쓰는 때:</b> 수리점은 찾기를 누를 때, 날씨는 고칠지도를 열어 볼 때</li>
+      <li><b>쓰는 까닭:</b> 가까운 서비스센터·수리점·의류수거함 찾기, 우리 동네 날씨로 가기 좋은 날 알려 주기</li>
+      <li><b>받는 곳:</b> 수리점을 찾을 때와 수거함 지도를 그릴 때 카카오맵(주식회사 카카오), 날씨를 볼 때 Open-Meteo(스위스 회사). Open-Meteo에는 약 10km 단위로 뭉갠 위치만 보내요.</li>
+      <li><b>쓰는 때:</b> 수리점과 수거함은 찾기를 누를 때, 날씨는 고칠지도를 열어 볼 때</li>
       <li><b>보관:</b> 고칠지도는 위치를 저장하지 않아요. 쓰고 나서 버려요. Open-Meteo는 접속 기록(IP, 뭉갠 위치)을 최대 90일 두었다가 지워요.</li>
       <li>동의하지 않아도 동네 이름으로 찾고, 지역을 골라 날씨를 볼 수 있어요. 동의는 처음 화면에서 언제든 끌 수 있어요.</li>
       <li>만 14세 미만은 위치 대신 동네 이름으로 찾아 주세요.</li>
@@ -118,30 +144,36 @@ function findNear(q) {
   if (!("geolocation" in navigator)) { set({ near: { status: "denied", q, places: [] } }); return; }
   navigator.geolocation.getCurrentPosition(
     (p) => {
-      searchPlaces(q, { lat: p.coords.latitude, lng: p.coords.longitude }).then(done, fail);
+      lookup(q, { lat: p.coords.latitude, lng: p.coords.longitude }).then(done, fail);
       if (!loadRegion() && WX.status === "none") wxLoad(p.coords.latitude, p.coords.longitude, "우리 동네");  // 방금 받은 위치로 날씨도 (위치를 두 번 묻지 않아요)
     },
     () => set({ near: { status: "denied", q, places: [] } }),
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
 }
 function nearView(q, fallback, danger) {
+  const bins = q === BIN_Q, head = `<h2>${bins ? "가까운 의류수거함" : "가까운 곳 찾기"}</h2>${danger || bins ? "" : wxSlot("near")}`;
   const n = S.near?.q === q ? S.near : { status: "idle" };
   const links = fallback.map((l) => `<a class="btn btn-secondary big" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join("");
-  if (!KAKAO_KEY) return `<section class="section near"><h2>가까운 곳 찾기</h2>${danger ? "" : wxSlot("near")}${links}</section>`;
+  if (!KAKAO_KEY) return `<section class="section near">${head}${links}</section>`;
   let body = "";
-  if (n.status === "idle") body = `<button class="btn btn-primary big" data-near="${esc(q)}">📍 내 위치에서 가까운 곳 찾기</button><button class="btn btn-secondary big" data-byname="${esc(q)}">동네 이름으로 찾기</button><p class="small">위치는 동의하실 때만, 검색에만 쓰고 저장하지 않아요.</p>`;
+  if (n.status === "idle") body = `<button class="btn btn-primary big" data-near="${esc(q)}">📍 내 위치에서 ${bins ? "가까운 수거함" : "가까운 곳"} 찾기</button><button class="btn btn-secondary big" data-byname="${esc(q)}">동네 이름으로 찾기</button><p class="small">위치는 동의하실 때만, 검색에만 쓰고 저장하지 않아요.</p>`;
   else if (n.status === "ask") body = `<div class="consent"><h3 id="locAsk" tabindex="-1">내 위치를 써도 될까요?</h3>${locTerms()}
       <button class="btn btn-primary big" data-locyes="${esc(q)}">만 14세 이상이고, 동의해요</button>
       <button class="btn btn-secondary big" data-byname="${esc(q)}">동의하지 않고 동네 이름으로 찾기</button>${locMore}</div>`;
   else if (n.status === "loading") body = `<p class="answer">찾고 있어요…</p>`;
   else if (n.status === "denied") body = `<p>${n.byName ? "" : "위치를 쓸 수 없어요. "}사는 동네 이름을 적어 주세요.</p><label class="field">동네 이름<input id="dong" type="text" maxlength="30" placeholder="예: 대구 수성구 범어동"></label><button class="btn btn-primary big" data-dong="${esc(q)}">이 동네에서 찾기</button>`;
   else if (n.status === "error") body = `<p class="warn">지금은 찾을 수 없어요. 아래 지도에서 찾아 주세요.</p>${links}`;
+  else if (!n.places.length && bins) body = `<p>이 근처는 수거함 자료가 아직 없어요. 지도에서 찾아 주세요.</p>${links}`;
+  else if (bins) body = `<div id="binMap" class="bin-map" role="img" aria-label="가까운 의류수거함 ${n.places.length}곳을 표시한 지도" hidden></div>
+      <ol class="places">${n.places.map((p, i) => `<li><div class="pl-h"><strong><span class="pin" aria-hidden="true">${i + 1}</span> ${esc(p.name)}</strong>${p.dist != null ? `<span class="pl-d">${meters(p.dist)}</span>` : ""}</div>${p.address ? `<p class="small">${esc(p.address)}</p>` : ""}
+      <a class="btn btn-secondary big" href="https://map.kakao.com/link/to/${encodeURIComponent(`의류수거함 (${p.name})`)},${esc(p.y)},${esc(p.x)}" target="_blank" rel="noopener noreferrer">길찾기</a></li>`).join("")}</ol>
+      <p class="small">${n.places.me ? "거리는 직선거리예요. " : "적어 주신 동네에서 가까운 순서예요. "}수거함이 옮겨졌거나 없어졌을 수 있어요. 출처: <a href="https://www.data.go.kr/data/15139214/standard.do" target="_blank" rel="noopener noreferrer">전국의류수거함표준데이터</a> (지방자치단체, ${esc(n.places.date)} 받음)</p>`;
   else if (!n.places.length) body = `<p>가까운 곳을 못 찾았어요. 지도에서 찾아 주세요.</p>${links}`;
   else body = `<ol class="places">${n.places.map((p) => `<li><div class="pl-h"><strong>${esc(p.name)}</strong>${p.dist != null ? `<span class="pl-d">${meters(p.dist)}</span>` : ""}</div><p class="small">${esc(p.address)}</p>
       <div class="pl-b">${p.phone ? `<a class="btn btn-primary" href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a>` : `<span class="small">전화번호가 없어요</span>`}
       <a class="btn btn-secondary" href="https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${esc(p.y)},${esc(p.x)}" target="_blank" rel="noopener noreferrer">길찾기</a></div></li>`).join("")}</ol>
       <p class="small">검색어: ${esc(q)} · 카카오맵 검색 결과예요. 가기 전에 전화로 확인해 주세요.</p>`;
-  return `<section class="section near"><h2>가까운 곳 찾기</h2>${danger ? "" : wxSlot("near")}${body}</section>`;
+  return `<section class="section near">${head}${body}</section>`;
 }
 
 // 날씨: 판단 규칙은 weather.js, 여기는 화면과 위치. 좌표는 저장하지 않고, 직접 고른 시·도만 이 기기에 적어 둬요.
@@ -625,7 +657,7 @@ function resultView() {
   let todo, more;
   if (replacing && item.category === "clothing") {
     todo = { text: REPLACE_NOTE.clothing, action: replaceLinks("clothing")[0] };
-    more = linkList(replaceLinks("clothing").slice(1));
+    more = linkList(replaceLinks("clothing").slice(1).filter((l) => !l.label.includes(BIN_Q)));  // 수거함은 바로 아래 "가까운 의류수거함"에
   } else if (replacing) {
     todo = eWasteAnswer(item.id, item.name);
     more = `<ul class="list">${eWasteRules(item.id).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${linkList(replaceLinks("appliance"))}<p class="small">출처: ${link(E_WASTE_SOURCE)}</p>`;
@@ -682,6 +714,7 @@ function resultView() {
       <p class="answer">${esc(todo.text)}</p>${diy ? `<ol class="list">${allChecks.map((c) => `<li>${esc(c)}</li>`).join("")}</ol><p class="small">직접 하기 어려우면 아래 ‘다른 방법 보기’에서 가까운 ${item.category === "clothing" ? "수선집" : "수리점"}을 찾아보세요.</p>` : ""}${todo.action ? bigLink(todo.action) : ""}
       ${phoneView ? `<button class="btn btn-secondary big" data-go="callView">전화할 때 보여 줄 화면</button>` : ""}
       ${who.from !== "none" && r.route === "service_center" && !replacing ? `<p class="small">${BRAND_FROM[who.from]}: ${esc(makerById(who.brand).name)}</p>` : ""}</section>
+    ${replacing && item.category === "clothing" ? nearView(BIN_Q, replaceLinks("clothing").filter((l) => l.label.includes(BIN_Q)), danger) : ""}
     ${calling ? nearView((item.category === "appliance" && r.route === "service_center" && who.from !== "none" && makerById(who.brand)?.centerQuery) || (item.id === "bag" ? "가방 수선" : mapLinks(item.id)[0].label.match(/"(.+)"/)?.[1] ?? "수리점"), mapLinks(item.id), danger) : ""}
     ${otherCosts()}
     ${shareSection()}
@@ -846,6 +879,7 @@ function render() {
     : S.step === "error" ? errorView() : S.result && !S.result.candidates.length ? unsureView() : resultView();
   if (S.step === "home" || S.step === "result") wxAuto();
   if (S.step === "s3") aiLeftLoad();
+  drawBinMap();
 }
 
 function openCall() {
@@ -1115,7 +1149,7 @@ main.addEventListener("click", (e) => {
   else if (d.enkind) set({ fridgeKind: d.enkind });
   else if (d.enpick) { const [who, n] = d.enpick.split(":"), b = S.energy[who]; b.pick = b.items[+n] ?? null; enPaint(); }
   else if (d.near) findNear(d.near);
-  else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); searchPlaces(`${v} ${d.dong}`, null).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }
+  else if (d.dong) { const v = document.getElementById("dong")?.value.trim(); if (v) { set({ near: { status: "loading", q: d.dong, places: [] } }); lookupByName(d.dong, v).then((places) => set({ near: { status: "list", q: d.dong, places } }), () => set({ near: { status: "error", q: d.dong, places: [] } })); } }
   else if (d.go === "mic") toggleMic();
   else if (d.go === "share") {
     shareText(S.share).then((how) => set({ shareMsg: how === "share" ? "보냈어요." : how === "copy" ? "복사했어요. 카카오톡이나 문자에 붙여 넣으세요." : how === "cancel" ? "" : "아래 글을 길게 눌러 복사해 보내 주세요.", shareFallback: how === "fail" }));

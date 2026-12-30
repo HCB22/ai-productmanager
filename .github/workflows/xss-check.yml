@@ -22,12 +22,23 @@ jobs:
         run: node --test tests/xss.test.cjs
         env:
           LIVE: "1"
+          SHOT_DIR: ${{ runner.temp }}
+      - name: Real map screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bins-live
+          path: ${{ runner.temp }}/bins-live.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Exception handling
         run: node --test tests/exceptions.test.cjs
       - name: Weather
         run: node --test tests/weather.test.cjs tests/weather-ui.test.cjs
       - name: Energy use
         run: node --test tests/energy.test.cjs tests/energy-ui.test.cjs
+      - name: Clothing bins
+        run: node --test tests/bins.test.cjs tests/bins-ui.test.cjs
       - name: Data collection
         run: node --test tests/collect.test.cjs tests/collect-db.test.cjs tests/collect-ui.test.cjs
       - name: Monitoring agent

@@ -22,7 +22,7 @@ after(async () => { await browser?.close(); });
 
 // opt.store: 미리 넣어 둘 localStorage, opt.ai: 가짜 AI 답, opt.kakao: 가짜 카카오 SDK 코드, opt.live: 바깥 요청을 진짜로 보냄
 async function open(file, opt = {}) {
-  const ctx = await browser.newContext({ permissions: ["geolocation"], geolocation: { latitude: 35.858, longitude: 128.63 }, locale: "ko-KR" });
+  const ctx = await browser.newContext({ permissions: ["geolocation"], geolocation: opt.geo || { latitude: 35.858, longitude: 128.63 }, locale: "ko-KR" });
   const page = await ctx.newPage();
   const log = { evil: [], violations: [], errors: [] };
   page.on("pageerror", (e) => log.errors.push(e.message));
@@ -57,7 +57,7 @@ async function open(file, opt = {}) {
 }
 
 const session = { access: "test-access", refresh: "test-refresh", exp: 4102444800, uid: "00000000-0000-4000-8000-000000000000" };
-const ready = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false }, "fot-loc": { v: "v2", ok: true } };
+const ready = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false }, "fot-loc": { v: "v3", ok: true } };
 
 // 공격 글자가 태그로 살아나지 않고 글자 그대로만 보여야 해요 (CSP가 막아 주기 전에, 화면 코드 자체가 막는지)
 async function assertInert(page) {
@@ -179,5 +179,25 @@ test("진짜 카카오맵 검색과 Turnstile이 CSP에 막히지 않아요", { 
   assert.match(near, /길찾기/, "카카오 검색 결과가 나오지 않았어요");
   assert.ok(log.captcha, "Turnstile 토큰을 받지 못했어요");
   assert.ok(fonts > 0, "글꼴을 불러오지 못했어요");
+  await close();
+});
+
+test("진짜 카카오 지도에 의류수거함 핀이 그려져요", { skip: !process.env.LIVE && "LIVE=1 일 때만" }, async () => {
+  const { page, log, close } = await open("preview/diagnose/index.html", { live: true, store: ready, geo: { latitude: 37.6069, longitude: 127.0491 } });
+  await page.click("[data-go='s1']"); await page.click("[data-cat='clothing']"); await page.click("[data-item='shirt']");
+  await page.click("#s1Next"); await page.click(".next[data-go='s3']"); await page.click("[data-hint='구멍이 났어요·찢어졌어요']");
+  await page.locator("details", { has: page.locator("#priceText") }).evaluate((d) => { d.open = true; });
+  await page.fill("#priceText", "5000"); await page.click("#run");
+  await page.click("[data-near='의류수거함']");
+  await page.waitForSelector("#binMap .pin.me", { timeout: 30000 });
+  // 지도 그림이 실제로 받아졌는지 (CSP가 막으면 naturalWidth가 0)
+  await page.waitForFunction(() => [...document.querySelectorAll("#binMap img")].filter((i) => i.naturalWidth >= 100).length >= 2, null, { timeout: 30000 });
+  // 핀이 지도 칸 안에 있는지
+  const out = await page.evaluate(() => { const b = document.getElementById("binMap").getBoundingClientRect(); return [...document.querySelectorAll("#binMap .pin")].filter((p) => { const r = p.getBoundingClientRect(); return r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom; }).length; });
+  assert.equal(out, 0, "핀이 지도 밖에 있어요");
+  assert.equal(await page.locator("#binMap .pin").count(), 4);
+  assert.deepEqual(log.violations.filter((v) => !(v.startsWith("script-src eval") && !v.includes(BASE))), []);
+  assert.deepEqual(log.errors, []);
+  if (process.env.SHOT_DIR) await page.locator(".near").screenshot({ path: `${process.env.SHOT_DIR}/bins-live.png` });
   await close();
 });
