@@ -103,6 +103,14 @@ test("5명 이상 모인 낸 돈이 수리비가 되고, 못 읽거나 이상한
   assert.equal((await see([{ item: "microwave" }, null].filter(Boolean)))[0], plain);
 });
 
+test("모아 둔 온라인 판매 가격이 예시 가격 자리에 나오고, 못 읽거나 이상하면 예시 가격을 써요", async (t) => {
+  const see = async (json, status) => { const { page } = await open(t, "preview/diagnose/index.html", { store: BASIC, api: userApi(past(), { "/rest/v1/market_prices": { json, status } }) }); await page.waitForTimeout(150); await diagnose(page, "fan", "날개가 안 돌아요"); return [await cells(page), await page.locator("#main").textContent(), page]; };
+  const m = { item: "fan", price_date: "2026-12-18", products: 1312, price_min: 48000, price_max: 133000 };
+  const [cell, text, page] = await see([m]);
+  assert.match(cell, /새로 사는 값 \(온라인 판매가\)/); assert.match(text, /국가데이터처[^·]*12월 18일, 상품 1,312개/); await shot(page, "price");
+  for (const [json, status] of [[{}, 503], [[{ ...m, item: "jeans" }]], [[{ ...m, price_min: 1000, price_max: 2000 }]]]) assert.match((await see(json, status))[0], /예시 가격/);
+});
+
 // ── 관리 화면
 const run = (id, source_id, status, min, o = {}) => ({ id, source_id, trigger: "cron", status, started_at: new Date(Date.parse(NOW) - min * 60000).toISOString(), finished_at: new Date(Date.parse(NOW) - min * 60000 + 2400).toISOString(), retries: 0, rejected: 0, inserted: 0, updated: 0, unchanged: 0, error_code: null, error_message: null, ...o });
 const RUNS = [run(4, "page_samsung", "failed", 53, { error_code: "http", error_message: `HTTP 503 ${X}`, retries: 2 }), run(3, "page_lg", "success", 53, { updated: 1 }), run(2, "page_samsung", "success", 1500, { unchanged: 1 })];

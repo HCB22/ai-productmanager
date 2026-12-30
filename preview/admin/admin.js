@@ -69,12 +69,12 @@ function state(s) {
 function draw() {
   const top = Math.max(1, ...D.days.map((d) => d.ok + d.failed)), px = (v) => (v ? Math.max(3, (v / top) * 112) : 0);
   const list = RUNS.filter((r) => !onlyBad || r.status === "failed" || r.status === "skipped"), name = Object.fromEntries(D.sources.map((s) => [s.id, s.name]));
-  $("board").innerHTML = `<section><h2>요금표가 바뀌었는지</h2><div class="cards">${D.sources.map((s) => {
+  $("board").innerHTML = `<section><h2>요금표와 새 제품 가격</h2><div class="cards">${D.sources.map((s) => {
     const [cls, icon, label] = state(s), all = s.week_ok + s.week_failed, bad = s.last_run && (s.last_run.status === "failed" || s.last_run.status === "skipped");
     return `<article class="card"><h3>${esc(s.name)}</h3><span class="st ${cls}"><i aria-hidden="true">${icon}</i>${label}</span><dl>
       <dt>최근 확인</dt><dd>${ago(s.last_success, D.now)}${s.last_success ? `<br><span class="small">${when(s.last_success)}</span>` : ""}</dd>
       <dt>성공률 (7일)</dt><dd>${all ? `${Math.floor((s.week_ok / all) * 1000) / 10}%<br><span class="small">${n(all)}번 가운데 ${n(s.week_ok)}번</span>` : "-"}</dd>
-      <dt>마지막으로 바뀜</dt><dd>${s.page?.changed_at ? when(s.page.changed_at) : "없음"}</dd></dl>
+      ${s.id === "price_online" ? "" : `<dt>마지막으로 바뀜</dt><dd>${s.page?.changed_at ? when(s.page.changed_at) : "없음"}</dd>`}</dl>
       ${bad ? `<p class="err small">${esc(why(s.last_run))}</p>` : ""}
       ${s.page ? `<p class="small"><a href="${esc(s.page.url)}" target="_blank" rel="noopener noreferrer">요금표 열기</a> (금액 ${n(s.page.amounts)}개)</p>` : ""}
       ${s.page?.to_review ? `<button class="btn main" data-seen="${esc(s.id)}">값을 확인했어요</button>` : ""}
@@ -112,7 +112,7 @@ $("board").addEventListener("click", async (e) => {
   let text = "";
   try {
     const r = (await api("/functions/v1/collect", { action: "recollect", source: busy }, await token(), 150000)).results[0];
-    text = r.status === "success" ? (r.updated ? "요금이 바뀌었어요. 요금표를 열어 확인해 주세요." : r.inserted ? "처음 확인했어요. 이제부터 바뀌면 알려 드려요." : "바뀐 요금이 없어요.") : `확인하지 못했어요. (${CODE[r.error] || r.error})`;
+    text = r.status === "success" ? (busy === "price_online" ? "새 제품 가격을 확인했어요." : r.updated ? "요금이 바뀌었어요. 요금표를 열어 확인해 주세요." : r.inserted ? "처음 확인했어요. 이제부터 바뀌면 알려 드려요." : "바뀐 요금이 없어요.") : `확인하지 못했어요. (${CODE[r.error] || r.error})`;
   } catch (err) { text = REFUSED[err.body?.results?.[0]?.reason] || `확인하지 못했어요. (${err.message})`; }
   busy = ""; say(text); load();
 });

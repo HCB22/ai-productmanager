@@ -175,6 +175,8 @@
     },
     // 여러 사람이 낸 돈의 통계. 로그인 없이 읽는 공개 값이고, 무엇을 진단하는지는 보내지 않아요
     paidStats: () => call("/rest/v1/rpc/repair_stats", { method: "POST", body: "{}" }),
+    // 새 제품의 온라인 판매 가격. 위와 같이 공개 값이고 모든 물건을 한 번에 읽어요
+    marketPrices: () => call("/rest/v1/market_prices?select=item,price_date,products,price_min,price_max", {}),
     // 내 기록 모두 지우기 (피드백도 함께 지워짐)
     async clear() {
       const s = load();

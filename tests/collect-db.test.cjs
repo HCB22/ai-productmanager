@@ -54,6 +54,7 @@ const save = (src, c) => J(`select public.collect_save(${begin(src, "retry").run
 test("마이그레이션 파일과 schema.sql의 수집 부분이 같아요", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "../supabase", f), "utf8").trim();
   assert.ok(read("schema.sql").includes(read("migrations/20261229_data_collection.sql")));
+  assert.ok(read("schema.sql").includes(read("migrations/20261230_market_prices.sql")));
 });
 test("요금표: 한 줄만 두고, 바뀐 때와 확인한 때를 적어요", { skip }, () => {
   clear();
@@ -180,4 +181,14 @@ test("수리 결과: 서로 다른 5명이 모여야 통계가 나오고, 무료
   fails(as("authenticated", uid(1), "select public.repair_report_summary()"), /admin only/);
   sql(as("authenticated", uid(2), `delete from public.diagnoses where id='${did(2)}'`));   // 기록을 지우면 답도 통계도 함께 사라져요
   assert.equal(sql(`select count(*) from public.repair_reports where diagnosis_id='${did(2)}'`), "0"); assert.equal(stats(), "");
+});
+test("새 제품 가격: 물건마다 한 줄만, 오래된 자료로 덮지 않고, 누구나 읽지만 서버만 써요", { skip }, () => {
+  clear();
+  const put = (o = {}) => J(`select public.collect_save(${begin("price_online", "retry").run_id}, '${JSON.stringify([{ item: "fan", price_date: "2026-12-18", products: 1312, price_min: 48000, price_max: 133000, ...o }])}', 1, ${STATS})`);
+  const now = () => sql(as("anon", "", "select price_date, price_min from public.market_prices")).split("\n").pop();
+  assert.deepEqual(put(), { inserted: 1, updated: 0, unchanged: 0 }); assert.deepEqual(put(), { inserted: 0, updated: 0, unchanged: 1 });
+  assert.deepEqual(put({ price_date: "2026-12-19", price_min: 50000 }), { inserted: 0, updated: 1, unchanged: 0 });
+  assert.deepEqual(put({ price_date: "2026-12-01", price_min: 9000 }), { inserted: 0, updated: 0, unchanged: 1 }); assert.equal(now(), "2026-12-19|50000");
+  for (const bad of [{ products: 49 }, { price_min: 500 }, { price_max: 40000 }]) { fails(`select public.collect_save(${begin("price_online", "retry").run_id}, '${JSON.stringify([{ item: "fan", price_date: "2026-12-20", products: 90, price_min: 48000, price_max: 133000, ...bad }])}', 1, ${STATS})`, /check/); clear(); }
+  for (const role of ["anon", "authenticated"]) for (const q of ["update public.market_prices set price_min=1000", "delete from public.market_prices", "insert into public.market_prices values ('x','2026-12-18',90,1000,2000)"]) fails(as(role, USER, q), /permission denied/);
 });
