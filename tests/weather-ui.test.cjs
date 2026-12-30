@@ -82,7 +82,7 @@ test("예전 동의(v1)로는 위치를 쓰지 않아요", async (t) => {
   assert.equal(asked.length, 0);
 });
 test("위치를 막아 두면 지역을 고르게 해요", async (t) => {
-  const { page } = await open(t, { store: { "fot-loc": { v: "v2", ok: true } } });
+  const { page } = await open(t, { store: { "fot-loc": { v: "v3", ok: true } } });
   await page.click("[data-go=wxGps]");
   await page.getByText("위치를 쓸 수 없어요. 지역을 골라 주세요.").waitFor();
   await page.selectOption("#region", "busan");
