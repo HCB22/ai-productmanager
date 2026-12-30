@@ -107,7 +107,7 @@ export async function collectOne(id, trigger, user, deps) {
 async function look({ code, date, page = 1 }, deps) {
   const ctx = { ...deps, stats: { http_calls: 0, retries: 0 }, deadline: deps.now() + BUDGET_MS };
   if (code && !(/^[A-Z]\d{5,6}$/.test(code) && /^\d{8}$/.test(date))) return { status: 400, body: { error: "bad_request" } };
-  try { return { status: 200, body: await priceCall(ctx, code ? "getPriceInfo" : "getPriceItemList", code ? { itemCode: code, startDate: date, endDate: date, pageNo: Number(page) || 1, numOfRows: 1000 } : { pageNo: 1, numOfRows: 500 }) }; }
+  try { return { status: 200, body: await priceCall(ctx, code ? "getPriceInfo" : "getPriceItemList", code ? { itemCode: code, startDate: date, endDate: date, pageNo: Number(page) || 1, numOfRows: 1000 } : { pageNo: Number(page) || 1, numOfRows: 500 }) }; }
   catch (e) { return { status: 502, body: { error: e?.code ?? "bug", message: String(e?.message).slice(0, 200), http: ctx.stats.http_status } }; }
 }
 
