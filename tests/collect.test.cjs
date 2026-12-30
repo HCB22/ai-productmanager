@@ -64,7 +64,7 @@ test("부르는 권한: Vault 값이나 관리자만, 관리자는 한 곳만", 
   assert.deepEqual([r.body.results.length, last(r.f, "collect_begin").p_trigger], [1, "retry"]);
   // 한 곳의 DB 오류가 다른 곳을 막지 않아요
   r = await go({ secret: "good", body: { action: "run" } }, { collect_begin: (a) => { if (a.p_source === "page_lg") throw new Error("x"); return { run_id: 1, page: 1 }; } });
-  assert.deepEqual(r.body.results.filter((x) => x.status !== "success").map((x) => x.source), ["page_lg", "price_online"]); assert.equal(r.body.results.length, 10);   // price_online은 여기 키가 없어서 건너뜀
+  assert.deepEqual(r.body.results.filter((x) => x.status !== "success").map((x) => x.source), ["page_lg", "price_online"]); assert.equal(r.body.results.length, 11);   // price_online은 여기 키가 없어서 건너뜀
 });
 
 // ── 새 제품 가격
