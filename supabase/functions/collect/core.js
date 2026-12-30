@@ -68,9 +68,10 @@ const unxml = (s) => s.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1").replace(/&lt
 const tag = (x, n) => { const m = x.match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`)); return m ? unxml(m[1]) : null; };
 export function readPriceXml(text) {
   const code = tag(text, "resultCode") ?? tag(text, "returnReasonCode"), message = tag(text, "resultMsg") ?? tag(text, "returnAuthMsg") ?? "";
-  if (code === null) throw new CollectError("format", `알 수 없는 답이에요: ${text.replace(/\s+/g, " ").slice(0, 120)}`);
-  if (!/^0+$/.test(code)) throw new CollectError(["20", "30", "31", "32"].includes(code) ? "bad_key" : code === "22" ? "quota" : "api", `${code} ${message}`.slice(0, 200), { again: ["01", "02", "04", "05"].includes(code) });
-  return { total: Number(tag(text, "totalCount") ?? 0), items: [...text.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => Object.fromEntries([...m[1].matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)].map(([, k, v]) => [k, unxml(v)]))) };
+  // 실제 답에는 결과 코드가 없을 때도 있어요. 목록이 있으면 정상으로 봐요
+  if (code === null && !/<items\b/.test(text)) throw new CollectError("format", `알 수 없는 답이에요: ${text.replace(/\s+/g, " ").slice(0, 120)}`);
+  if (code !== null && !/^0+$/.test(code)) throw new CollectError(["20", "30", "31", "32"].includes(code) ? "bad_key" : code === "22" ? "quota" : "api", `${code} ${message}`.slice(0, 200), { again: ["01", "02", "04", "05"].includes(code) });
+  return { total: Number(tag(text, "totalCount") ?? 0), tail: text.replace(/<items>[\s\S]*<\/items>/, "").slice(0, 400), items: [...text.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => Object.fromEntries([...m[1].matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)].map(([, k, v]) => [k, unxml(v)]))) };
 }
 export function priceCall(ctx, op, params) {
   const key = ctx.env("DATA_GO_KR_KEY");
@@ -105,7 +106,7 @@ export async function collectOne(id, trigger, user, deps) {
 // 저장하지 않고 통계청 답만 들여다보기 (Vault 비밀 값으로만). code가 없으면 품목 목록, 있으면 그 품목의 하루 가격
 async function look({ code, date, page = 1 }, deps) {
   const ctx = { ...deps, stats: { http_calls: 0, retries: 0 }, deadline: deps.now() + BUDGET_MS };
-  if (code && !(/^[A-Z]\d{6}$/.test(code) && /^\d{8}$/.test(date))) return { status: 400, body: { error: "bad_request" } };
+  if (code && !(/^[A-Z]\d{5,6}$/.test(code) && /^\d{8}$/.test(date))) return { status: 400, body: { error: "bad_request" } };
   try { return { status: 200, body: await priceCall(ctx, code ? "getPriceInfo" : "getPriceItemList", code ? { itemCode: code, startDate: date, endDate: date, pageNo: Number(page) || 1, numOfRows: 1000 } : { pageNo: 1, numOfRows: 500 }) }; }
   catch (e) { return { status: 502, body: { error: e?.code ?? "bug", message: String(e?.message).slice(0, 200), http: ctx.stats.http_status } }; }
 }
