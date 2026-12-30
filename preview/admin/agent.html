@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- CSP: preview/diagnose와 같은 규칙. HTML 안에 <script>코드</script>나 onclick="…"을 직접 쓰면 막혀요. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data:; connect-src https://mxyagiomvtgwhjmnpfuq.supabase.co; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>고칠지도 모니터링 Agent</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+/* 색과 글꼴은 진단 화면(preview/diagnose)과 같아요 */
+:root{color-scheme:light;--paper:#f2eee5;--ink:#1e211f;--soft:#4a4f4b;--line:#cfc8b9;--card:#e9e3d6;--acc:#e5532d;--ok:#0c7d57;--bad:#c23a17;--mono:"Nanum Gothic Coding",ui-monospace,monospace}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#171917;--ink:#f2eee5;--soft:#c9c5bc;--line:#4a4f4b;--card:#262a27;--ok:#2fae7e;--bad:#f0653a}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:1080px;margin:0 auto;padding:32px max(4vw,18px) 64px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.15;letter-spacing:-.02em;margin:0}h2{font-size:1.25em;margin:0 0 14px}h3{font-size:1.05em;margin:0}
+p{margin:8px 0}a{color:inherit}.small{font-size:.86em;color:var(--soft)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-bottom:24px}header div{display:flex;flex-wrap:wrap;gap:8px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer}.btn.main{background:var(--ink);color:var(--paper)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{border:2px solid var(--acc);border-radius:12px;padding:10px 14px;font-weight:700}
+section{border-top:2px solid var(--ink);padding:24px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--card);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.st{font-weight:800}.st i{font-style:normal;margin-right:6px}.st.ok i{color:var(--ok)}.st.bad i{color:var(--bad)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right}
+.card .btn{margin-top:auto}.card .err{border-left:4px solid var(--bad);padding-left:10px;overflow-wrap:anywhere}
+
+.btn{display:inline-flex;align-items:center;text-decoration:none}
+.level{font-size:1.35em;font-weight:800;margin:0}.st.warn i{color:var(--acc)}.st.danger i{color:var(--bad)}.st.unknown i{color:var(--soft)}
+.items{list-style:none;margin:0;padding:0}.items li{display:grid;grid-template-columns:8em 8em 1fr;gap:4px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.fix{display:grid;gap:16px}.fix .card{gap:8px}.fix ol{margin:0;padding-left:1.4em}.fix li{margin:6px 0}.fix .card .btn{margin-top:6px;align-self:flex-start}
+.steps{margin:0;padding-left:2.2em}.steps li{margin:4px 0}.steps b{margin-right:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+@media(max-width:640px){.items li{grid-template-columns:1fr auto}.items .ev{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>모니터링 Agent</h1><div><a class="btn" href="index.html">수집 관리로</a></div></header>
+  <p>서비스 상태를 확인하고, 이상이 있으면 근거와 대응 순서를 알려 드려요. 점검만으로는 아무것도 바뀌지 않아요.</p>
+  <p id="msg" class="msg" role="alert" hidden></p>
+  <div class="acts"><button class="btn main" id="run" hidden>점검 시작</button><button class="btn" id="stop" hidden>중지</button><button class="btn" id="copy" hidden>결과 복사</button></div>
+  <p id="note" class="small" role="status"></p>
+  <div id="result"></div>
+  <section id="log" hidden><h2>실행 과정</h2><ol class="steps" id="steps" aria-live="polite"></ol></section>
+</main>
+<script src="../diagnose/config.js"></script>
+<script src="agent-core.js"></script>
+<script src="agent-ui.js"></script>
+</body>
+</html>
