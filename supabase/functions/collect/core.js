@@ -61,6 +61,23 @@ export async function pageRow(html, { url, least, word = "" }) {
 }
 const watch = (page) => async (ctx) => ({ ...(await call(ctx, page.url, { "User-Agent": "gochiljido-price-watch/1.0 (once a day)", Accept: "text/html" }, (t) => pageRow(t, page))), nextPage: 1 });
 
+// ── 새 제품 가격: 국가데이터처 온라인 수집 가격 (data.go.kr 15080757, 이용 제한 없음). 답은 XML
+const PRICE_API = "https://apis.data.go.kr/1240000/bpp_openapi";
+const encodeKey = (k) => (/%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k)); // 인코딩된 키를 넣어도 두 번 바꾸지 않아요
+const unxml = (s) => s.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
+const tag = (x, n) => { const m = x.match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`)); return m ? unxml(m[1]) : null; };
+export function readPriceXml(text) {
+  const code = tag(text, "resultCode") ?? tag(text, "returnReasonCode"), message = tag(text, "resultMsg") ?? tag(text, "returnAuthMsg") ?? "";
+  if (code === null) throw new CollectError("format", `알 수 없는 답이에요: ${text.replace(/\s+/g, " ").slice(0, 120)}`);
+  if (!/^0+$/.test(code)) throw new CollectError(["20", "30", "31", "32"].includes(code) ? "bad_key" : code === "22" ? "quota" : "api", `${code} ${message}`.slice(0, 200), { again: ["01", "02", "04", "05"].includes(code) });
+  return { total: Number(tag(text, "totalCount") ?? 0), items: [...text.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => Object.fromEntries([...m[1].matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)].map(([, k, v]) => [k, unxml(v)]))) };
+}
+export function priceCall(ctx, op, params) {
+  const key = ctx.env("DATA_GO_KR_KEY");
+  if (!key) throw new CollectError("no_key", "DATA_GO_KR_KEY가 없어요");
+  return call(ctx, `${PRICE_API}/${op}?serviceKey=${encodeKey(key)}&${new URLSearchParams(params)}`, { Accept: "application/xml" }, readPriceXml);
+}
+
 export const SOURCES = Object.fromEntries(Object.entries(PAGES).map(([id, page]) => [id, watch(page)]));
 
 // 한 곳 수집: 시작 기록 → 받기·검증 → 저장(성공 기록까지 한 번에) 또는 실패 기록
@@ -85,6 +102,14 @@ export async function collectOne(id, trigger, user, deps) {
   }
 }
 
+// 저장하지 않고 통계청 답만 들여다보기 (Vault 비밀 값으로만). code가 없으면 품목 목록, 있으면 그 품목의 하루 가격
+async function look({ code, date, page = 1 }, deps) {
+  const ctx = { ...deps, stats: { http_calls: 0, retries: 0 }, deadline: deps.now() + BUDGET_MS };
+  if (code && !(/^[A-Z]\d{6}$/.test(code) && /^\d{8}$/.test(date))) return { status: 400, body: { error: "bad_request" } };
+  try { return { status: 200, body: await priceCall(ctx, code ? "getPriceInfo" : "getPriceItemList", code ? { itemCode: code, startDate: date, endDate: date, pageNo: Number(page) || 1, numOfRows: 1000 } : { pageNo: 1, numOfRows: 500 }) }; }
+  catch (e) { return { status: 502, body: { error: e?.code ?? "bug", message: String(e?.message).slice(0, 200), http: ctx.stats.http_status } }; }
+}
+
 // 요청 하나: 누가 불렀는지 확인하고 맞는 곳만 수집. { status, body }를 돌려줘요
 //   Cron   : x-collect-secret(Vault 값) → run(켜 둔 곳 모두), retry(실패한 곳만)
 //   관리자 : 로그인 토큰(collect_admins에 있는 계정) → recollect(고른 곳 하나)
@@ -95,6 +120,7 @@ export async function handle({ secret, bearer, body }, deps) {
     if (!(await deps.rpc("collect_secret_ok", { p_secret: secret }))) return { status: 401, body: { error: "bad_secret" } };
     if (action === "run") { ids = Object.keys(SOURCES); trigger = "cron"; }
     else if (action === "retry") { ids = ((await deps.rpc("collect_retry_due", {})) ?? []).filter((x) => Object.hasOwn(SOURCES, x)); trigger = "retry"; }
+    else if (action === "look") return look(body, deps);
     else return { status: 400, body: { error: "bad_request" } };
   } else {
     if (!bearer) return { status: 401, body: { error: "no_auth" } };
