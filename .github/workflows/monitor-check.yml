@@ -1,0 +1,21 @@
+# 서비스 모니터링(preview/monitor) 점검. 가짜 서버와 임시 DB만 써요
+name: Monitor check
+on:
+  pull_request:
+    paths: ["preview/monitor/**", "preview/diagnose/config.js", "supabase/**", "tests/monitor*", ".github/workflows/monitor-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install browser
+        run: npm i --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      - name: Test
+        run: node --test tests/monitor.test.cjs tests/monitor-ui.test.cjs tests/monitor-db.test.cjs
