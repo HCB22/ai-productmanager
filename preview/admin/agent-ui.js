@@ -41,6 +41,18 @@ const QUIZ = [
 ];
 const tools = {
   async check_db(o) { const t = performance.now(); await call("/rest/v1/rpc/mask_contact_info", { t: "agent-check" }, { ...o, headers: { apikey: C.SUPABASE_KEY } }); return { ms: performance.now() - t }; },
+  // 빈 내용을 보내요. 서버는 AI 키를 확인한 뒤 "내용이 없다"(400)고 답하고, AI를 부르거나 하루 횟수를 쓰지 않아요 (ai-diagnose/index.ts)
+  async check_ai(o) {
+    const headers = await auth(o);
+    try { await call("/functions/v1/ai-diagnose", {}, { ...o, headers }); } catch (e) {
+      if (e.status === 400 && e.body?.error === "bad_request") return { ok: true };
+      if (e.status === 503 && e.body?.error === "no_key") return { ok: false };
+      throw e;
+    }
+    throw new Error("unexpected");
+  },
+  // 이상이 있을 때만. 보내는 것은 점검 결과 글뿐이고, 사용자의 진단이나 개인정보는 없어요
+  async advise({ issues, items, ...o }) { return call("/functions/v1/agent-advise", { issues, items }, { ...o, headers: await auth(o) }); },
   // 판정 API는 Content-Type 말고 다른 헤더를 받지 않아요(CORS)
   async check_verdict(o) { const got = await Promise.all(QUIZ.map(([q]) => call("/functions/v1/api-v1/verdict", q, o))); return { ok: got.every((g, i) => g?.verdict === QUIZ[i][1]) }; },
   async read_collect(o) { const headers = await auth(o); return call("/rest/v1/rpc/collect_dashboard", {}, { ...o, headers }); },
@@ -59,6 +71,7 @@ function draw() {
   $("result").innerHTML = `<section><h2>점검 결과 <span class="small">${esc(at)}</span></h2><p class="level">${esc(A.headline(r))}</p>${r.end === "done" ? "" : `<p>${esc(r.endText)}</p>`}
     ${r.recollect ? `<p class="${r.recollect.ok ? "" : "msg"}">${esc(r.recollect.text)}</p>` : ""}
     <ul class="items">${r.items.map((i) => `<li><strong>${esc(i.name)}</strong>${badge(i.level)}<span class="ev">${esc(i.evidence)}</span></li>`).join("")}</ul></section>
+    ${r.advice ? `<section class="ai"><h2>AI 판단</h2><p>가장 그럴듯한 원인: <b>${esc(r.advice.cause)}</b></p><p>먼저 할 일: <b>${esc(r.advice.step)}</b> (아래 ${r.advice.n}번)</p>${r.advice.why ? `<p class="small">까닭: ${esc(r.advice.why)}</p>` : ""}<p class="small">🤖 ${A.AI_NOTICE}</p></section>` : ""}
     ${r.issues.length ? `<section><h2>대응 순서</h2><div class="fix">${r.issues.map((i, k) => `<article class="card"><h3>${k + 1}. ${esc(i.title)}</h3>${badge(i.level)}<p class="small">근거: ${esc(i.evidence)}</p><ol>${i.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
       ${i.link ? `<a class="btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">요금표 열기</a>` : ""}
       ${i.recollect ? `<button class="btn" data-ok="${esc(i.recollect)}">승인하고 다시 확인</button><p class="small">승인하면 이곳의 요금표를 서버가 한 번 더 확인하고 기록을 남겨요. 최대 2분 30초 걸려요.</p>` : ""}</article>`).join("")}</div></section>` : ""}`;

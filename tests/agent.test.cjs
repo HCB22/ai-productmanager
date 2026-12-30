@@ -11,23 +11,23 @@ const err = (o) => Object.assign(new Error("x"), o);
 // 도구마다 답을 차례로 쓰고 마지막 것을 되풀이. 함수면 불러요
 function fake(over = {}) {
   const calls = [], steps = []; let clock = 0;
-  const all = { check_db: [{ ms: 100 }], check_verdict: [{ ok: true }], read_collect: [dash()], recollect: [{ status: "success" }], ...over };
+  const all = { check_db: [{ ms: 100 }], check_ai: [{ ok: true }], check_verdict: [{ ok: true }], read_collect: [dash()], advise: [{ cause: "시험 원인", issue: 0, step: 0, why: "시험 까닭" }], recollect: [{ status: "success" }], ...over };
   const tools = Object.fromEntries(Object.entries(all).map(([k, list]) => [k, async (arg) => { const i = calls.filter((c) => c === k).length; calls.push(k); clock += 10; const r = list[Math.min(i, list.length - 1)]; const v = typeof r === "function" ? r(arg) : r; if (v instanceof Error) throw v; return v; }]));
   return { calls, steps, add: (ms) => { clock += ms; }, go: (o = {}) => A.run({ tools, now: () => clock, onStep: (s) => steps.push(s), ...o }) };
 }
 const levels = (r) => Object.fromEntries(r.items.map((i) => [i.id, i.level]));
 
-test("정상 실행: 5가지 모두 정상이고 단계가 순서대로 남아요", async () => {
+test("정상 실행: 6가지 모두 정상이고 단계가 순서대로 남아요", async () => {
   const f = fake(), r = await f.go();
-  assert.deepEqual(levels(r), { db: "ok", verdict: "ok", collect: "ok", price: "ok", accuracy: "ok" });
+  assert.deepEqual(levels(r), { db: "ok", ai: "ok", verdict: "ok", collect: "ok", price: "ok", accuracy: "ok" });
   assert.equal(r.end, "done"); assert.equal(r.level, "ok"); assert.deepEqual(r.issues, []);
-  assert.deepEqual(f.calls, ["check_db", "check_verdict", "read_collect"]);
+  assert.deepEqual(f.calls, ["check_db", "check_ai", "check_verdict", "read_collect"]);
   assert.equal(f.steps[0].phase, "목표"); assert.equal(f.steps[1].phase, "계획"); assert.equal(f.steps.at(-1).phase, "종료");
   assert.ok(r.items.every((i) => i.evidence));
 });
 test("도구 선택: 이상한 도구만 한 번 더 확인하고, 회복되면 정상이에요", async () => {
   const f = fake({ check_verdict: [{ ok: false, got: "repair" }, { ok: true }] }), r = await f.go();
-  assert.deepEqual(f.calls, ["check_db", "check_verdict", "check_verdict", "read_collect"]);
+  assert.deepEqual(f.calls, ["check_db", "check_ai", "check_verdict", "check_verdict", "read_collect"]);
   assert.equal(levels(r).verdict, "ok"); assert.ok(f.steps.some((s) => s.phase === "재판단"));
 });
 test("판정이 계속 틀리면 위험이고 대응 방안이 있어요", async () => {
@@ -37,7 +37,7 @@ test("판정이 계속 틀리면 위험이고 대응 방안이 있어요", async
 test("DB가 멈추면 수집 기록은 부르지 않고 '확인 못 함'이에요", async () => {
   const f = fake({ check_db: [err({ status: 503 })] }), r = await f.go();
   assert.deepEqual(f.calls, ["check_db", "check_db", "check_verdict"]);
-  assert.deepEqual(levels(r), { db: "danger", verdict: "ok", collect: "unknown", price: "unknown", accuracy: "unknown" });
+  assert.deepEqual(levels(r), { db: "danger", ai: "unknown", verdict: "ok", collect: "unknown", price: "unknown", accuracy: "unknown" });
 });
 test("DB가 5초를 넘으면 주의, 5초까지는 정상이에요", async () => {
   const slow = await fake({ check_db: [{ ms: 5001 }] }).go(), edge = await fake({ check_db: [{ ms: 5000 }] }).go();
@@ -91,19 +91,51 @@ test("승인: 승인 없이는 재수집하지 않고, 승인하면 그 한 곳�
   await assert.rejects(A.use({ recollect: async () => 1 }, "recollect", "page_lg"), /승인/);
 });
 test("종료 조건: 횟수·시간 한도, 중지, 인터넷 끊김이면 부분 결과를 보여 줘요", async () => {
-  let f = fake(), r = await f.go({ maxCalls: 3 });
+  let f = fake(), r = await f.go({ maxCalls: 4 });
   assert.equal(r.end, "calls"); assert.equal(f.calls.length, 2); assert.equal(levels(r).db, "ok"); assert.equal(levels(r).collect, "unknown");
   f = fake({ check_db: [() => { f.add(60000); return { ms: 100 }; }] }); r = await f.go();
   assert.equal(r.end, "time"); assert.deepEqual(f.calls, ["check_db"]);
   const stop = new AbortController(); f = fake({ check_db: [() => { stop.abort(); return { ms: 100 }; }] }); r = await f.go({ signal: stop.signal });
   assert.equal(r.end, "stopped"); assert.deepEqual(f.calls, ["check_db"]);
   f = fake(); r = await f.go({ online: false }); assert.equal(r.end, "offline"); assert.deepEqual(f.calls, []); assert.ok(r.items.every((i) => i.level === "unknown"));
-  // 가장 많이 부르는 경우도 8번 안에서 끝나요
-  f = fake({ check_db: [{ ms: 9000 }], check_verdict: [{ ok: false }], read_collect: [err({ status: 500 })] }); r = await f.go({ approved: "page_lg" });
-  assert.equal(r.end, "done"); assert.equal(r.calls, 8);
+  // 가장 많이 부르는 경우도 11번 안에서 끝나요
+  f = fake({ check_db: [{ ms: 9000 }], check_ai: [{ ok: false }], check_verdict: [{ ok: false }], read_collect: [err({ status: 500 })] }); r = await f.go({ approved: "page_lg" });
+  assert.equal(r.end, "done"); assert.equal(r.calls, 11);
 });
 test("위험이 먼저 오고, 복사할 글에 상태·근거·대응이 모두 있어요", async () => {
   const r = await fake({ check_verdict: [{ ok: false, got: "x" }], read_collect: [dash({ sources: [failed("timeout")] })] }).go();
   assert.deepEqual(r.issues.map((i) => i.level), ["danger", "warn"]);
   const t = A.toText(r); for (const i of r.issues) { assert.ok(t.includes(i.title)); assert.ok(t.includes(i.steps[0])); }
+});
+test("AI 진단 서버: 키가 없거나 답하지 않으면 위험, 로그인이 끝났으면 멈춰요", async () => {
+  const go = (x) => fake({ check_ai: [x] }).go();
+  const key = await go({ ok: false }), down = await go(err({ status: 500 })), out = await go(err({ status: 401 }));
+  assert.equal(levels(key).ai, "danger"); assert.equal(key.issues[0].kind, "ai_no_key"); assert.equal(down.issues[0].kind, "ai_down");
+  assert.equal(out.end, "login"); assert.equal(levels(out).ai, "unknown"); assert.deepEqual(out.issues, []);
+});
+test("Cron이 멈추면 실패한 곳이 섞여 있어도 하나로 묶어 위험, 다시 시도하고 있으면 묶지 않아요", async () => {
+  const go = (sources) => fake({ read_collect: [dash({ sources })] }).go();
+  const old = (id, o = {}) => src(id, { last_success: ago(7200), last_run: { status: "success", started_at: ago(7201) }, ...o });
+  const bad = (min, code = "timeout", o = {}) => ({ last_run: { status: "failed", error_code: code, started_at: ago(min), ...o } });
+  const kinds = async (l) => (await go(l)).issues.map((i) => i.kind);
+  assert.deepEqual(await kinds([old("a"), old("b"), old("c", bad(7000))]), ["all_stale"]);
+  assert.deepEqual(await kinds([old("a"), old("b", bad(5, "timeout", { trigger: "manual" }))]), ["all_stale"]);           // 사람이 누른 것은 Cron이 아님
+  assert.deepEqual(await kinds([old("a", bad(20)), old("b", bad(20, "format"))]), ["retry", "moved"]);                      // Cron은 돌고 까닭이 다름
+  assert.deepEqual(await kinds([src("a", bad(20)), src("b", bad(20))]), ["all_failed"]);
+  assert.deepEqual(await kinds([src("a", bad(20)), src("b")]), ["retry"]);
+});
+test("수집 실패에도 요금표 링크가 있고, 꺼 둔 곳을 알려 줘요", async () => {
+  const r = await fake({ read_collect: [dash({ sources: [failed("timeout"), src("b"), src("c", { enabled: false })] })] }).go();
+  assert.equal(r.issues[0].link, "https://www.lge.co.kr/x"); assert.equal(r.issues[0].recollect, "page_lg");
+  assert.match(r.items.find((i) => i.id === "collect").evidence, /꺼 둔 1곳은 보지 않아요/);
+});
+test("AI 판단: 이상이 있을 때만 한 번 묻고, 목록에 없는 답은 버리고, 실패해도 안내는 남아요", async () => {
+  let f = fake(); await f.go(); assert.ok(!f.calls.includes("advise"));
+  const bad = { check_verdict: [{ ok: false }] };
+  let sent; f = fake({ ...bad, advise: [(x) => { sent = x; return { cause: "배포 실수", issue: 0, step: 1, why: "" }; }] }); let r = await f.go();
+  assert.equal(f.calls.filter((c) => c === "advise").length, 1); assert.equal(r.advice.step, r.issues[0].steps[1]); assert.equal(sent.issues.length, 1); assert.match(A.toText(r), /AI 판단.*틀릴 수[\s\S]*배포 실수/);
+  for (const x of [null, {}, { cause: "x", issue: 5, step: 0 }, { cause: "x", issue: 0, step: 99 }, { cause: "", issue: 0, step: 0 }, { cause: "x", issue: "__proto__", step: 0 }, err({ status: 502 })]) {
+    r = await fake({ ...bad, advise: [x] }).go(); assert.equal(r.advice, null); assert.ok(r.issues[0].steps.length); assert.equal(r.end, "done");
+  }
+  f = fake({ check_db: [err({ status: 503 })] }); r = await f.go(); assert.ok(!f.calls.includes("advise")); assert.equal(r.advice, null);
 });

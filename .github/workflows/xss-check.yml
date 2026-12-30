@@ -31,7 +31,7 @@ jobs:
       - name: Data collection
         run: node --test tests/collect.test.cjs tests/collect-db.test.cjs tests/collect-ui.test.cjs
       - name: Monitoring agent
-        run: node --test tests/agent.test.cjs tests/agent-ui.test.cjs
+        run: node --test tests/agent.test.cjs tests/agent-ui.test.cjs tests/agent-advise.test.cjs
       - name: Build app
         run: npm ci && npm run build
         working-directory: app
