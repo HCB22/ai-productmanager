@@ -70,8 +70,8 @@ export function readPriceXml(text) {
   const code = tag(text, "resultCode") ?? tag(text, "returnReasonCode"), message = tag(text, "resultMsg") ?? tag(text, "returnAuthMsg") ?? "";
   // 실제 답에는 결과 코드가 없을 때도 있어요. 목록이 있으면 정상으로 봐요
   if (code === null && !/<items\b/.test(text)) throw new CollectError("format", `알 수 없는 답이에요: ${text.replace(/\s+/g, " ").slice(0, 120)}`);
-  if (code !== null && !/^0+$/.test(code)) throw new CollectError(["20", "30", "31", "32"].includes(code) ? "bad_key" : code === "22" ? "quota" : "api", `${code} ${message}`.slice(0, 200), { again: ["01", "02", "04", "05"].includes(code) });
-  return { total: Number(tag(text, "totalCount") ?? 0), tail: text.replace(/<items>[\s\S]*<\/items>/, "").slice(0, 400), items: [...text.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => Object.fromEntries([...m[1].matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)].map(([, k, v]) => [k, unxml(v)]))) };
+  if (code !== null && !/^0+$/.test(code)) throw new CollectError(["20", "30", "31", "32"].includes(code) ? "bad_key" : code === "22" ? "quota" : code === "21" ? "no_data" : "api", `${code} ${message}`.slice(0, 200), { again: ["01", "02", "04", "05"].includes(code) });
+  return { total: Number(tag(text, "totalCount") ?? 0), items: [...text.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => Object.fromEntries([...m[1].matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)].map(([, k, v]) => [k, unxml(v)]))) };
 }
 export function priceCall(ctx, op, params) {
   const key = ctx.env("DATA_GO_KR_KEY");
@@ -79,7 +79,47 @@ export function priceCall(ctx, op, params) {
   return call(ctx, `${PRICE_API}/${op}?serviceKey=${encodeKey(key)}&${new URLSearchParams(params)}`, { Accept: "application/xml" }, readPriceXml);
 }
 
-export const SOURCES = Object.fromEntries(Object.entries(PAGES).map(([id, page]) => [id, watch(page)]));
+// 우리 물건과 맞는 품목만. skip: 새 제품 본체가 아니거나 쓰임이 다른 상품을 이름으로 빼요
+// 전자레인지·밥솥·청소기·휴대폰·가방 등은 이 자료에 없고, 셔츠·니트는 스웨터만 있어서 넣지 않았어요 (12-30 확인)
+const NOT_NEW = "대여|렌탈|중고|리퍼|부품|케이스|커버|덮개|키즈|아동|유아|주니어";
+export const PRICE_ITEMS = {
+  hairdryer: { code: "L01202", skip: "거치대|노즐|필터|미니|다이슨" },  // 다이슨이 3분의 1이 넘어 보통 드라이기 값이 크게 부풀어요
+  fan: { code: "E03108", skip: "보호망|휴대용|손선풍기|핸디|목걸이|넥|미니|탁상|차량용|공업용|업소용|산업용" },
+  padding: { code: "C01301" }, jeans: { code: "C01304", skip: "반바지" }, sneakers: { code: "C02103", skip: "깔창" }, dress_shoes: { code: "C02102", skip: "깔창" },
+};
+const PRICE_PAGES = 8, PRICE_ROWS = 1000, PRICE_LEAST = 50;
+const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replaceAll("-", "");
+// 상품 목록 → 가운데 절반(25~75%)의 범위. 같은 상품은 한 번만 세요. 상품이 적으면 null
+export function priceRow(item, day, list) {
+  const skip = new RegExp(PRICE_ITEMS[item].skip ? `${NOT_NEW}|${PRICE_ITEMS[item].skip}` : NOT_NEW), seen = new Map();
+  for (const p of list) { const won = Number(p.dp) || Number(p.sp); if (p.pi && p.pn && won >= 1000 && !skip.test(p.pn)) seen.set(p.pi, won); }
+  const a = [...seen.values()].sort((x, y) => x - y), at = (q) => a[Math.round((a.length - 1) * q)];
+  return a.length < PRICE_LEAST ? null : { item, price_date: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, products: a.length, price_min: Math.floor(at(0.25) / 1000) * 1000, price_max: Math.ceil(at(0.75) / 1000) * 1000 };
+}
+async function prices(ctx) {
+  const ask = (code, day, pageNo, numOfRows) => priceCall(ctx, "getPriceInfo", { itemCode: code, startDate: day, endDate: day, pageNo, numOfRows });
+  // 자료가 열흘쯤 늦게 나와서, 닷새 전부터 거꾸로 가며 자료가 있는 가장 최근 날을 찾아요
+  let day = null;
+  for (let ago = 5; ago <= 40 && !day; ago++) {
+    const d = ymd(ctx.now() - ago * 86_400_000);
+    try { if ((await ask(PRICE_ITEMS.jeans.code, d, 1, 1)).items.length) day = d; } catch (e) { if (e.code !== "no_data") throw e; }
+  }
+  if (!day) throw new CollectError("no_data", "최근 40일 가격이 없어요");
+  // 첫 쪽만 보면 비슷한 상품이 몰려 값이 치우쳐서 끝까지 받아요
+  const got = await Promise.all(Object.entries(PRICE_ITEMS).map(async ([item, { code }]) => {
+    const list = [];
+    try {
+      for (let n = 1; n <= PRICE_PAGES; n++) { const r = await ask(code, day, n, PRICE_ROWS); list.push(...r.items); if (!r.items.length || list.length >= r.total) break; }
+    } catch (e) { if (e.code !== "no_data") throw e; }
+    return { count: list.length, row: priceRow(item, day, list) };
+  }));
+  const rows = got.flatMap((g) => g.row ?? []);
+  ctx.stats.rejected = got.length - rows.length;   // 상품이 모자라 값을 만들지 못한 물건 수
+  if (!rows.length) throw new CollectError("format", "쓸 수 있는 가격이 없어요");
+  return { rows, fetched: got.reduce((s, g) => s + g.count, 0), nextPage: 1 };
+}
+
+export const SOURCES = { ...Object.fromEntries(Object.entries(PAGES).map(([id, page]) => [id, watch(page)])), price_online: prices };
 
 // 한 곳 수집: 시작 기록 → 받기·검증 → 저장(성공 기록까지 한 번에) 또는 실패 기록
 export async function collectOne(id, trigger, user, deps) {
@@ -103,14 +143,6 @@ export async function collectOne(id, trigger, user, deps) {
   }
 }
 
-// 저장하지 않고 통계청 답만 들여다보기 (Vault 비밀 값으로만). code가 없으면 품목 목록, 있으면 그 품목의 하루 가격
-async function look({ code, date, page = 1 }, deps) {
-  const ctx = { ...deps, stats: { http_calls: 0, retries: 0 }, deadline: deps.now() + BUDGET_MS };
-  if (code && !(/^[A-Z]\d{5,6}$/.test(code) && /^\d{8}$/.test(date))) return { status: 400, body: { error: "bad_request" } };
-  try { return { status: 200, body: await priceCall(ctx, code ? "getPriceInfo" : "getPriceItemList", code ? { itemCode: code, startDate: date, endDate: date, pageNo: Number(page) || 1, numOfRows: 1000 } : { pageNo: Number(page) || 1, numOfRows: 500 }) }; }
-  catch (e) { return { status: 502, body: { error: e?.code ?? "bug", message: String(e?.message).slice(0, 200), http: ctx.stats.http_status } }; }
-}
-
 // 요청 하나: 누가 불렀는지 확인하고 맞는 곳만 수집. { status, body }를 돌려줘요
 //   Cron   : x-collect-secret(Vault 값) → run(켜 둔 곳 모두), retry(실패한 곳만)
 //   관리자 : 로그인 토큰(collect_admins에 있는 계정) → recollect(고른 곳 하나)
@@ -121,7 +153,6 @@ export async function handle({ secret, bearer, body }, deps) {
     if (!(await deps.rpc("collect_secret_ok", { p_secret: secret }))) return { status: 401, body: { error: "bad_secret" } };
     if (action === "run") { ids = Object.keys(SOURCES); trigger = "cron"; }
     else if (action === "retry") { ids = ((await deps.rpc("collect_retry_due", {})) ?? []).filter((x) => Object.hasOwn(SOURCES, x)); trigger = "retry"; }
-    else if (action === "look") return look(body, deps);
     else return { status: 400, body: { error: "bad_request" } };
   } else {
     if (!bearer) return { status: 401, body: { error: "no_auth" } };

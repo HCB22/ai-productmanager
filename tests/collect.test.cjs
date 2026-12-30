@@ -64,5 +64,35 @@ test("부르는 권한: Vault 값이나 관리자만, 관리자는 한 곳만", 
   assert.deepEqual([r.body.results.length, last(r.f, "collect_begin").p_trigger], [1, "retry"]);
   // 한 곳의 DB 오류가 다른 곳을 막지 않아요
   r = await go({ secret: "good", body: { action: "run" } }, { collect_begin: (a) => { if (a.p_source === "page_lg") throw new Error("x"); return { run_id: 1, page: 1 }; } });
-  assert.deepEqual(r.body.results.filter((x) => x.status !== "success").map((x) => x.source), ["page_lg"]); assert.equal(r.body.results.length, 10);
+  assert.deepEqual(r.body.results.filter((x) => x.status !== "success").map((x) => x.source), ["page_lg", "price_online"]); assert.equal(r.body.results.length, 10);   // price_online은 여기 키가 없어서 건너뜀
+});
+
+// ── 새 제품 가격
+const goods = (n, f = (i) => ({ pi: `p${i}`, pn: `상품 ${i}`, dp: 10000 + i * 1000, sp: 1 })) => Array.from({ length: n }, (_, i) => f(i));
+const xml = (list, total = list.length) => res(`<?xml version="1.0"?><response><body><items>${list.map((o) => `<item>${Object.entries(o).map(([k, v]) => `<${k}>${v}</${k}>`).join("")}</item>`).join("")}</items><totalCount>${total}</totalCount></body></response>`);
+const none = () => res("<response><header><resultCode>21</resultCode><resultMsg>THERE IS NO MSG IN YOUR REQUEST.</resultMsg></header></response>");
+test("가격: 가운데 절반만 쓰고, 덮개·대여·아동용과 겹친 상품은 빼요", async () => {
+  const { priceRow } = await core, list = goods(101);
+  const want = { item: "fan", price_date: "2026-12-18", products: 101, price_min: 35000, price_max: 85000 };
+  assert.deepEqual(priceRow("fan", "20261218", list), want);
+  const junk = ["선풍기 커버", "선풍기 대여", "휴대용 선풍기", "아동 선풍기"].flatMap((pn, k) => goods(80, (i) => ({ pi: `x${k}-${i}`, pn, dp: 1000000 })));
+  assert.deepEqual(priceRow("fan", "20261218", [...list, ...list, ...junk, { pi: "z", pn: "값 없음", dp: 0, sp: 0 }]), want);
+  assert.equal(priceRow("fan", "20261218", goods(49)), null);
+});
+test("가격: 자료가 있는 가장 최근 날을 찾아 끝까지 받고, 키는 기록에 남기지 않아요", async () => {
+  const { collectOne, PRICE_ITEMS } = await core, now = Date.parse("2026-12-30T06:00:00Z");
+  const f = fake({ replies: [(u) => { const q = u.searchParams; if (q.get("startDate") !== "20261218" || q.get("itemCode") === PRICE_ITEMS.padding.code) return none();
+    return q.get("numOfRows") === "1" ? xml(goods(1), 1500) : xml(goods(q.get("pageNo") === "1" ? 1000 : 500, (i) => ({ pi: `${q.get("pageNo")}-${i}`, pn: "상품", dp: 50000 })), 1500); }] });
+  let t = now; f.deps.now = () => t; f.deps.sleep = async (ms) => { t += ms; }; f.deps.env = (n) => (n === "DATA_GO_KR_KEY" ? "SECRET+KEY==" : undefined);
+  assert.equal((await collectOne("price_online", "cron", null, f.deps)).status, "success");
+  const { p_rows, p_stats } = last(f, "collect_save"), n = Object.keys(PRICE_ITEMS).length;
+  assert.equal(p_rows.length, n - 1); assert.deepEqual(p_rows[0], { item: "hairdryer", price_date: "2026-12-18", products: 1500, price_min: 50000, price_max: 50000 });
+  assert.deepEqual([p_stats.fetched, p_stats.rejected, p_stats.retries, p_stats.http_calls], [1500 * (n - 1), 1, 0, 8 + 2 * (n - 1) + 1]);
+  assert.equal(f.log.urls[0].searchParams.get("serviceKey"), "SECRET+KEY=="); assert.doesNotMatch(JSON.stringify(f.log.rpc), /SECRET/);
+});
+test("가격: 키가 없으면 건너뛰고, 자료가 없거나 키가 틀리면 실패로 적어요", async () => {
+  const { collectOne } = await core, go = async (reply, key = "k") => { const f = fake({ replies: [reply] }); f.deps.now = () => Date.parse("2026-12-30"); f.deps.env = () => key; const r = await collectOne("price_online", "cron", null, f.deps); return [r.status, r.error, f.log.urls.length]; };
+  assert.deepEqual(await go(none, ""), ["skipped", "no_key", 0]);
+  assert.deepEqual(await go(none), ["failed", "no_data", 36]);
+  assert.deepEqual((await go(() => res("<r><returnReasonCode>30</returnReasonCode></r>"))), ["failed", "bad_key", 1]);
 });

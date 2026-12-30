@@ -6,7 +6,7 @@
 ① 공식 요금표   pg_cron (매시 7분) → pg_net + Vault 비밀 값 → Edge Function collect
                 → 요금 안내 화면 (끊김·429·5xx면 최대 3번) → 금액의 지문 → 바뀌었으면 관리 화면에 표시
 ② 낸 돈·실제 원인  지난 진단에서 사용자가 적음 → repair_reports → 5명 이상 모이면 수리비에 반영
-③ 새 제품 가격    통계청 온라인 수집 가격 (준비 중)
+③ 새 제품 가격    국가데이터처 온라인 수집 가격 → 가운데 절반의 범위 → market_prices → 진단 화면의 "예시 가격" 자리
 ```
 
 ## 1. 모으는 자료
@@ -17,7 +17,7 @@
 | 옷·가방 수선 요금표가 바뀌었는지 | [유니클로](https://www.uniqlo.com/kr/ko/special-feature/sustainability/re-uniqlo-studio), [런드리24](https://docs.channel.io/71f561d4/ko/articles/%ED%92%88%EB%AA%A9%EB%B3%84-%EC%88%98%EC%84%A0-%EA%B0%80%EA%B2%A9%ED%91%9C-4e3fb540), [쌤소나이트](https://www.samsonite.co.kr/faq?tag=as-progress) | 위와 같음. 옷·가방 수선비는 `faults.ts`를 고쳐요 | 켬 (유니클로는 꺼 둠) |
 | 애플 수리비 표가 바뀌었는지 | [큐에이드](https://m.q-aid.co.kr/appleService/price) | 위와 같음 | **꺼 둠**: PC에서는 첫 화면으로 넘어가서, 서버에서 열리는지 확인해야 해요 |
 | 실제 고장 원인과 낸 돈 | 고친 사용자 | 진단 화면의 수리비, 진단이 맞은 비율 | 켬 |
-| 새 제품 가격 | [통계청(국가데이터처) 온라인 수집 가격 정보](https://www.data.go.kr/data/15080757/openapi.do) | 예시 가격 대신 실제 파는 가격 | 활용신청 뒤 가전 품목이 있는지 확인하고 만들어요 |
+| 새 제품 가격 | [통계청(국가데이터처) 온라인 수집 가격 정보](https://www.data.go.kr/data/15080757/openapi.do) | 예시 가격 대신 실제 파는 가격 (아래 2-1) | 켬: 드라이기, 선풍기, 패딩·점퍼, 청바지, 운동화, 구두 |
 
 - **요금표는 값을 베끼지 않아요.** 큐에이드 [약관](https://m.q-aid.co.kr/etc/agreement)에는 허락 없는 복사를 막는 내용이 있어요. 금액들을 하나의 지문(SHA-256)으로 바꿔 어제와 같은지만 봐요.
 - Cron은 매시간 돌지만 같은 곳은 성공한 뒤 하루에 한 번만 열어요(`every_hours`). 실패하면 다음 시간에 다시 해요.
@@ -32,10 +32,19 @@
 3. 원래 표와 3배 넘게 다르면 쓰지 않아요. 휴대폰·이어폰은 기종마다 값이 달라 섞이면 틀리므로 기종 값을 그대로 써요. (`app/src/lib/costs.ts`의 `withPaid`)
 4. 못 읽거나 아직 모이지 않았으면 원래 값이 그대로 나와요.
 
+## 2-1. 새 제품 가격을 만드는 규칙
+1. 자료가 열흘쯤 늦게 나와요. 닷새 전부터 거꾸로 가며 자료가 있는 가장 최근 날을 찾아 그날 상품을 모두 받아요(하루 40번 안팎, 한도는 10,000번).
+2. 덮개·부품·대여·중고·아동용처럼 새 제품 본체가 아닌 상품은 이름으로 빼요. 다이슨 드라이기는 3분의 1이 넘어 값이 크게 부풀어서 빼요. (`core.js`의 `PRICE_ITEMS`)
+3. 남은 상품이 50개 이상일 때만 가운데 절반(25~75%)의 범위를 저장해요. 상품 이름은 저장하지 않아요.
+4. 고르는 순서는 직접 적은 가격 > AI가 제품 이름으로 추정한 가격 > 온라인 판매 가격 > 예시 가격이에요. 예시 가격과 4배 넘게 다르면 쓰지 않아요. (`app/src/lib/price.ts`)
+- **자료에 없는 물건 (12-30 확인)**: 전자레인지, 전기밥솥, 청소기, 전기포트, 에어프라이어, 가습기, 전기장판, 휴대폰, 이어폰, 가방, 세탁기, 냉장고. 셔츠·니트는 스웨터만 있어서 넣지 않았어요. 이 물건들은 예시 가격이 그대로 나와요.
+- **결론도 달라져요**: 온라인 판매가가 예시 가격보다 싼 옷·신발은 "고치기"가 "고민"이나 "바꾸기"로 바뀌는 고장이 있어요(예: 구두 밑창 80,000원).
+
 ## 3. 파일
 | 파일 | 하는 일 |
 |---|---|
 | `supabase/migrations/20261229_data_collection.sql` | 표, 권한(RLS), 저장·로그 함수, Vault, Cron, 수리 결과와 통계 (`schema.sql`에도 같은 내용) |
+| `supabase/migrations/20261230_market_prices.sql` | 새 제품 가격 표와 저장 (`schema.sql`에도 같은 내용) |
 | `supabase/functions/collect/core.js`, `index.ts` | 요금표 열기, 검증, 재시도, 권한 확인 |
 | `preview/admin/` | 관리 화면 |
 | `preview/diagnose/ui.js`, `cloud.js` | 수리 결과 칸, 통계 읽기 |
@@ -44,11 +53,11 @@
 - **Cron 비밀 값**: DB가 스스로 만들어 Vault에 넣어요. 사람이 볼 필요도, 옮겨 적을 필요도 없어요.
 - **호출 권한**: `verify_jwt`는 꺼 두고 함수가 직접 확인해요. Vault 비밀 값(Cron)이나 관리자 로그인이 아니면 401·403이에요.
 - **RLS**: 수리 결과는 본인만 보고 고쳐요. 관리자 화면에는 건수만 나와요. 요금표와 확인 기록은 관리자만 읽고, 쓰기는 서버만 해요.
-- **API 키**: 지금은 필요한 키가 없어요. 통계청 가격을 더하면 Secrets에 있는 `DATA_GO_KR_KEY`를 써요.
+- **API 키**: 새 제품 가격만 Secrets에 있는 `DATA_GO_KR_KEY`를 써요. 키는 기록에 남기지 않아요.
 
 ## 5. 배포 순서
 **꼭 이 순서로 해요.** 화면을 먼저 올리면 지난 진단 목록을 읽지 못해요(새 표를 함께 읽어요).
-1. **SQL**: Supabase > SQL Editor에 `20261229_data_collection.sql`을 붙여 넣고 실행해요.
+1. **SQL**: Supabase > SQL Editor에 `20261229_data_collection.sql`, `20261230_market_prices.sql`을 차례로 붙여 넣고 실행해요.
 2. **함수**: `supabase functions deploy collect --no-verify-jwt --project-ref mxyagiomvtgwhjmnpfuq`
 3. **화면**: PR을 합쳐요. 관리 화면은 https://hcb22.github.io/ai-productmanager/preview/admin/ 이에요.
 4. **관리자 만들기**: Authentication > Users > Add user > Create new user에서 이메일과 비밀번호를 정하고 Auto Confirm User를 켜요. 그다음 SQL Editor에서:

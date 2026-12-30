@@ -1066,19 +1066,25 @@ var FX = (() => {
     const won = Math.round((m[1] ? parseFloat(m[1]) * 1e4 : 0) + (m[2] ? parseInt(m[2]) * 1e3 : 0) + (m[3] ? parseInt(m[3]) : 0));
     return won >= 1e3 && won <= 1e8 ? won : null;
   }
-  function pickPrice(table, userPrice, aiGuess) {
+  function pickPrice(table, userPrice, aiGuess, market) {
     if (userPrice) return { min: userPrice, max: userPrice, source: "user" };
     if (aiGuess && aiGuess.min > 0 && aiGuess.min <= aiGuess.max && aiGuess.min >= table.newPriceMin / 3 && aiGuess.max <= table.newPriceMax * 3) {
       return { min: aiGuess.min, max: aiGuess.max, source: "ai" };
+    }
+    const ratio = market ? (market.price_min + market.price_max) / (table.newPriceMin + table.newPriceMax) : 0;
+    if (market && market.price_min > 0 && market.price_max >= market.price_min && ratio >= 1 / 4 && ratio <= 4) {
+      const [, m, d] = market.price_date.split("-").map(Number);
+      return { min: market.price_min, max: market.price_max, source: "market", note: `${m}\uC6D4 ${d}\uC77C, \uC0C1\uD488 ${market.products.toLocaleString("ko-KR")}\uAC1C` };
     }
     return { min: table.newPriceMin, max: table.newPriceMax, source: "table" };
   }
   var PRICE_SOURCE_TEXT = {
     user: "\uC9C1\uC811 \uC801\uC5B4 \uC8FC\uC2E0 \uAC00\uACA9",
     ai: "\uC81C\uD488 \uC774\uB984\uC73C\uB85C AI\uAC00 \uCD94\uC815\uD55C \uAC00\uACA9",
+    market: "\uC628\uB77C\uC778\uC5D0\uC11C \uD30C\uB294 \uAC00\uACA9 (\uAD6D\uAC00\uB370\uC774\uD130\uCC98 \uC790\uB8CC, \uB108\uBB34 \uC2F8\uAC70\uB098 \uBE44\uC2FC \uAC83\uC740 \uBE8C)",
     table: "\uC608\uC2DC \uAC00\uACA9 (\uACF5\uC2DD \uAC00\uACA9\uC774 \uC544\uB2C8\uC5D0\uC694. \uC544\uB294 \uAC00\uACA9\uC744 \uC801\uC73C\uBA74 \uADF8 \uAC00\uACA9\uC73C\uB85C \uBE44\uAD50\uD574\uC694)"
   };
-  var newPriceLabel = (source) => ({ user: "\uC0B0 \uAC12", ai: "\uC0C8\uB85C \uC0AC\uB294 \uAC12 (AI \uCD94\uC815)", table: "\uC0C8\uB85C \uC0AC\uB294 \uAC12 (\uC608\uC2DC \uAC00\uACA9)" })[source];
+  var newPriceLabel = (source) => ({ user: "\uC0B0 \uAC12", ai: "\uC0C8\uB85C \uC0AC\uB294 \uAC12 (AI \uCD94\uC815)", market: "\uC0C8\uB85C \uC0AC\uB294 \uAC12 (\uC628\uB77C\uC778 \uD310\uB9E4\uAC00)", table: "\uC0C8\uB85C \uC0AC\uB294 \uAC12 (\uC608\uC2DC \uAC00\uACA9)" })[source];
 
   // app/src/data/repair-shops.ts
   var PARTNER_SHOPS = [];

@@ -481,7 +481,7 @@ function compute() {
   // 고른 회사와 다른 회사 기종을 적었으면 적은 기종의 회사를 따라요
   const who = from === "name" && hit.group ? { brand: groupById(hit.group).brand, from: "name" } : resolveBrand(S.brand, S.productName, r.productGuess ?? "");
   const cost = withPaid({ ...repairCost(top, who.brand, hit) }, top, PAID);  // 기종을 알면 그 기종 값, 여러 사람이 낸 돈이 모였으면 그 값
-  const price = pickPrice(priceTable(item, who.brand, hit), parsePrice(S.priceText), r.priceGuess);
+  const price = pickPrice(priceTable(item, who.brand, hit), parsePrice(S.priceText), r.priceGuess, MARKET.find((m) => m.item === item.id));
   // 탄 냄새·불꽃 같은 위험한 증상이면 쉬운 고장이어도 직접 고치라고 하지 않아요
   const danger = isDanger(item.category, S.symptom);
   // 위험하면 직접 하는 값 대신 맡길 때 드는 값으로
@@ -496,6 +496,9 @@ function compute() {
 // 고친 사람들이 낸 돈의 통계. 못 읽거나 아직 모이지 않았으면 빈 채로 두고 원래 표의 값을 써요
 let PAID = [];
 if (CLOUD) CLOUD.paidStats().then((l) => { if (Array.isArray(l)) PAID = l; }, () => {});
+// 새 제품의 온라인 판매 가격. 못 읽으면 원래처럼 예시 가격을 써요
+let MARKET = [];
+if (CLOUD) CLOUD.marketPrices().then((l) => { if (Array.isArray(l)) MARKET = l; }, () => {});
 
 const costFrom = (c) => c.source ?? `${COST_SOURCE}, ${COST_DATE}`;
 const onBasis = (c) => (c.basis ? ` (${esc(c.basis)} 기준)` : "");
@@ -679,7 +682,7 @@ function resultView() {
       ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : r.mode === "ai" ? `<p>${r.seen === "text" ? "사진 없이 설명만 보고 짐작해서 제품 이름은 알 수 없어요." : "AI가 사진에서 제품 이름은 알아보지 못했어요."}</p>` : `<p>기본 진단은 사진으로 제품을 알아보지 않아요. "AI 진단"을 켜고 사진을 올리면 알아볼 수 있어요.</p>`}
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
       ${causeList(r)}
-      <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${esc(costFrom(cost))}</p>
+      <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]}${price.note ? `, ${esc(price.note)}` : ""} · 고치는 값: ${esc(costFrom(cost))}</p>
       <p class="small">${r.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
     <p class="warn" id="saveNote" role="status" ${S.saveFail ? "" : "hidden"}>이 진단을 서버에 저장하지 못했어요. 이 기기의 "지난 진단"에는 남아 있어요.</p>
