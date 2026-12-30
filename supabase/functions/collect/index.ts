@@ -1,6 +1,6 @@
 // 고칠지도 자동 수집 (Supabase Edge Function collect). 설명: docs/14_data-collection.md
 // 배포할 때 verify_jwt는 꺼요. 대신 이 함수가 Vault 비밀 값(Cron)이나 관리자 로그인을 직접 확인해요.
-// 지금 모으는 곳은 API 키가 필요 없어요
+// 요금표는 API 키가 필요 없고, 새 제품 가격만 Secrets의 DATA_GO_KR_KEY를 써요
 import { handle } from "./core.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL");

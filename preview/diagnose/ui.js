@@ -2,7 +2,7 @@
 // 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, visitFeeText, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, visitFeeText, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, recommend, partText, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
@@ -481,7 +481,7 @@ function compute() {
   // 고른 회사와 다른 회사 기종을 적었으면 적은 기종의 회사를 따라요
   const who = from === "name" && hit.group ? { brand: groupById(hit.group).brand, from: "name" } : resolveBrand(S.brand, S.productName, r.productGuess ?? "");
   const cost = withPaid({ ...repairCost(top, who.brand, hit) }, top, PAID);  // 기종을 알면 그 기종 값, 여러 사람이 낸 돈이 모였으면 그 값
-  const price = pickPrice(priceTable(item, who.brand, hit), parsePrice(S.priceText), r.priceGuess);
+  const price = pickPrice(priceTable(item, who.brand, hit), parsePrice(S.priceText), r.priceGuess, MARKET.find((m) => m.item === item.id));
   // 탄 냄새·불꽃 같은 위험한 증상이면 쉬운 고장이어도 직접 고치라고 하지 않아요
   const danger = isDanger(item.category, S.symptom);
   // 위험하면 직접 하는 값 대신 맡길 때 드는 값으로
@@ -496,6 +496,9 @@ function compute() {
 // 고친 사람들이 낸 돈의 통계. 못 읽거나 아직 모이지 않았으면 빈 채로 두고 원래 표의 값을 써요
 let PAID = [];
 if (CLOUD) CLOUD.paidStats().then((l) => { if (Array.isArray(l)) PAID = l; }, () => {});
+// 새 제품의 온라인 판매 가격. 못 읽으면 원래처럼 예시 가격을 써요
+let MARKET = [];
+if (CLOUD) CLOUD.marketPrices().then((l) => { if (Array.isArray(l)) MARKET = l; }, () => {});
 
 const costFrom = (c) => c.source ?? `${COST_SOURCE}, ${COST_DATE}`;
 const onBasis = (c) => (c.basis ? ` (${esc(c.basis)} 기준)` : "");
@@ -560,6 +563,9 @@ const causeList = (r) => `<ul class="list">${r.candidates.map((c) => { const f =
 
 // 값이 없는 가전(그 외·세탁기·냉장고)의 결론 한 줄 (값을 몰라서 "고치기/바꾸기"는 계산하지 않음)
 const otherTitle = (top) => (top.diy === "easy" ? (top.itemId === OTHER_ITEM.id ? "먼저 청소해 보세요" : "먼저 직접 확인해 보세요") : "서비스센터에 먼저 물어보세요");
+// 직접 고칠지, 맡길지 추천 한 가지 (결론 바로 아래)
+const recBox = (rec) => (rec ? `<p class="rec" data-who="${rec.who}"><strong>${rec.who === "self" ? "🔧" : "📞"} ${esc(rec.title)}</strong><span>${esc(rec.reason)}</span></p>` : "");
+const recSpeech = (rec) => (rec ? `${rec.title}. ${rec.reason} ` : "");
 function otherView() {
   const r = S.result, name = itemName(), top = faultById(r.candidates[0].faultId), title = isDanger("appliance", S.symptom) ? "바로 끄고 서비스센터에 물어보세요" : otherTitle(top);
   const who = resolveBrand(S.brand, fullName(), r.productGuess ?? "");
@@ -569,8 +575,10 @@ function otherView() {
   const checks = top.diy === "easy" && !danger ? [] : firstChecks({ category: "appliance", itemId: S.itemId, symptom: S.symptom, fault: top });
   S.wxKind = wxKindOf(itemById(S.itemId), top, danger);
   S.wrongValue = wrongValue(who, r);
+  const rec = recommend({ verdict: null, route: top.diy === "easy" && !danger ? "diy" : "service_center", fault: top, itemId: S.itemId, danger });
+  const part = rec.who === "self" ? partText(top, who.brand) : null;
   if (top.diy === "easy" && !danger) todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
-  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
+  S.speech = buildSpeech({ title, detail: `${recSpeech(rec)}${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
     contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   const ref = top.refCost && range(top.refCost.min, top.refCost.max);
   S.share = buildShareText({ ai: r.mode === "ai", itemName: name, symptom: S.symptom, title, cause: top.name, note: ref && `맡기면 드는 값: ${ref} (참고 범위, 공식 가격 아님. 출장비 따로)`, contact: { name: todo.action.label, tel: todo.action.tel } });
@@ -578,10 +586,11 @@ function otherView() {
   return `${speakBtn()}
     <section class="verdict">
       <div class="label">${esc(name)} 진단 결과</div>
-      <h1>${title}</h1><p>짐작한 원인: <b>${top.name}</b></p>
+      <h1>${title}</h1>${recBox(rec)}<p>짐작한 원인: <b>${top.name}</b></p>
       ${aiLine(r)}
       ${ref ? `<div class="compare"><div class="cell">맡기면 드는 값 (참고 범위, 공식 가격 아님): <strong>${ref}</strong></div></div><p class="small">${REF_SOURCE}. ${visitFeeText(who.brand)}</p>`
     : isOther() ? visitNote(who.brand) : `<p>직접 확인해 보는 데는 돈이 들지 않아요. 기사를 부르면 ${visitFeeText(who.brand)}</p>`}
+      ${part ? `<p class="part">${esc(part)} ${link({ label: "공식몰에서 보기", url: top.part.url })}</p>` : ""}
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
     ${wxSlot("hint")}
     ${checkSection(danger ? "먼저 이것부터 하세요" : "맡기기 전에 먼저 확인해 보세요", checks)}
@@ -639,7 +648,8 @@ function resultView() {
   const checks = diy ? [] : allChecks;
   const title = danger ? "바로 끄고 쓰지 마세요" : replacing ? "바꾸기 전에 먼저 확인해 보세요" : VERDICT_TEXT[v].title;
   const likely = r.candidates[0].likelihood;
-  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${allChecks.length ? `먼저 확인해 보세요. ${allChecks.join(" ")}` : ""}`,
+  const rec = recommend({ verdict: v, route: r.route, fault: top, itemId: item.id, danger });
+  S.speech = buildSpeech({ title, detail: `${recSpeech(rec)}${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${allChecks.length ? `먼저 확인해 보세요. ${allChecks.join(" ")}` : ""}`,
     action: replacing ? `${danger ? "그다음" : "그래도 그대로면"}, ${VERDICT_TEXT[v].title}. ${todo.text}` : todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   S.share = buildShareText({ ai: r.mode === "ai", itemName: item.name, symptom: S.symptom, title: VERDICT_TEXT[v].title, repairRange: `${range(cost.min, cost.max)}${cost.more ? ` (${cost.more.label} ${range(cost.more.min, cost.more.max)})` : onBasis(cost)}`,
@@ -658,7 +668,8 @@ function resultView() {
     <section class="verdict">
       <div class="label">${item.name} 진단 결과</div>
       <h1>${title}</h1>
-      ${replacing || danger ? "" : `<p>${VERDICT_TEXT[v].sub}</p>`}
+      ${recBox(rec)}
+      ${replacing || danger || v === "diy" ? "" : `<p>${VERDICT_TEXT[v].sub}</p>`}
       <p>짐작한 원인: <b>${top.name}</b> (${LIKELY[likely]})</p>
       ${likely === "low" ? `<p class="small">확실하지 않아요. 아래 ‘자세히 보기’에서 다른 원인도 확인해 주세요.</p>` : ""}
       ${aiLine(r)}
@@ -679,7 +690,7 @@ function resultView() {
       ${S.productName ? `<p>적어 주신 제품: <strong>${esc(S.productName)}</strong></p>` : r.productGuess ? `<p>AI가 사진에서 알아본 제품: <strong>${esc(r.productGuess)}</strong></p>` : r.mode === "ai" ? `<p>${r.seen === "text" ? "사진 없이 설명만 보고 짐작해서 제품 이름은 알 수 없어요." : "AI가 사진에서 제품 이름은 알아보지 못했어요."}</p>` : `<p>기본 진단은 사진으로 제품을 알아보지 않아요. "AI 진단"을 켜고 사진을 올리면 알아볼 수 있어요.</p>`}
       ${r.observation ? `<p>분석 내용: ${esc(r.observation)}</p>` : ""}
       ${causeList(r)}
-      <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]} · 고치는 값: ${esc(costFrom(cost))}</p>
+      <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]}${price.note ? `, ${esc(price.note)}` : ""} · 고치는 값: ${esc(costFrom(cost))}</p>
       <p class="small">${r.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
     <p class="warn" id="saveNote" role="status" ${S.saveFail ? "" : "hidden"}>이 진단을 서버에 저장하지 못했어요. 이 기기의 "지난 진단"에는 남아 있어요.</p>

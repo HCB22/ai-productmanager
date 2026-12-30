@@ -30,3 +30,14 @@ test("표에서 가져온 새 제품 가격은 예시라고 밝힘", () => {
   assert.equal(newPriceLabel("user"), "산 값");
   assert.match(PRICE_SOURCE_TEXT.table, /예시 가격/);
 });
+const market = { item: "sneakers", price_date: "2026-12-18", products: 2093, price_min: 34000, price_max: 100000 };
+test("모아 둔 온라인 판매 가격은 예시 가격보다 먼저, 적은 가격과 AI 추정보다는 나중", () => {
+  assert.deepEqual(pickPrice(table, null, null, market), { min: 34000, max: 100000, source: "market", note: "12월 18일, 상품 2,093개" });
+  assert.equal(pickPrice(table, 30000, null, market).source, "user");
+  assert.equal(pickPrice(table, null, { min: 90000, max: 120000 }, market).source, "ai");
+  assert.equal(newPriceLabel("market"), "새로 사는 값 (온라인 판매가)");
+  assert.match(PRICE_SOURCE_TEXT.market, /국가데이터처/);
+});
+test("온라인 판매 가격이 이상하면 예시 가격을 씀", () => {
+  for (const bad of [{ price_min: 0 }, { price_min: 5000, price_max: 9000 }, { price_min: 900000, price_max: 2000000 }, { price_min: 200000 }]) assert.equal(pickPrice(table, null, null, { ...market, ...bad }).source, "table");
+});

@@ -4,6 +4,7 @@ import { UNPRICED_ITEMS, anyFaultsForItem, anyItemById, faultById, itemById, pri
 import { brandsFor, eWasteAnswer } from "../data/repair-links.ts";
 import { pickPrice } from "./price.ts";
 import { decide } from "./verdict.ts";
+import { partText } from "./costs.ts";
 import { firstChecks } from "./checks.ts";
 import { withPaid } from "./costs.ts";
 
@@ -61,4 +62,15 @@ test("사용자가 낸 돈: 5명 이상이고 표와 크게 다르지 않을 때
   assert.equal(withPaid(cost, easy, s()), cost); // 직접 하는 값에는 섞지 않음
   const more = withPaid({ min: 0, max: 5000, more: { label: "맡기면", ...cost } }, easy, s());
   assert.deepEqual([more.min, more.max, more.more], [0, 5000, { label: "맡기면", min: 50000, max: 70000 }]);
+});
+test("세탁기에서 직접 고칠 수 있는 고장에만 LG 공식몰 부품값이 있음", () => {
+  for (const f of anyFaultsForItem("washer")) assert.equal(!!f.part, f.diy === "easy", f.id);
+  for (const f of anyFaultsForItem("washer")) if (f.part) assert.ok(f.part.url.startsWith("https://www.lge.co.kr/care-accessories/front-load-washer/") && f.part.member < f.part.price, f.id);
+});
+test("부품값 안내: LG나 회사를 모를 때만. 다른 회사 제품에는 LG 부품을 권하지 않음", () => {
+  const drain = anyFaultsForItem("washer").find((f) => f.id === "washer-drain")!;
+  assert.equal(partText(drain, "lg"), "직접 갈면 배수펌프 거름망 5,400원부터 (회원 5,100원, 배송비 따로). LG전자 공식몰 드럼 세탁기용이에요. 사기 전에 우리 집 모델에 맞는지 확인하세요.");
+  assert.match(partText(drain, "other")!, /^LG 드럼 세탁기라면 직접 갈 때/);
+  assert.equal(partText(drain, "samsung"), null);
+  assert.equal(partText(anyFaultsForItem("washer").find((f) => f.id === "washer-motor")!, "lg"), null);
 });
