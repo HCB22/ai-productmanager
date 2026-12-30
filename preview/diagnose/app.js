@@ -60,10 +60,12 @@ var FX = (() => {
     modelsFor: () => modelsFor,
     newPriceLabel: () => newPriceLabel,
     parsePrice: () => parsePrice,
+    partText: () => partText,
     pickPrice: () => pickPrice,
     preparePhoto: () => preparePhoto,
     prepareVideo: () => prepareVideo,
     priceTable: () => priceTable,
+    recommend: () => recommend,
     repairCost: () => repairCost,
     repairLinks: () => repairLinks,
     replaceLinks: () => replaceLinks,
@@ -522,6 +524,8 @@ var FX = (() => {
   }
 
   // app/src/data/faults.ts
+  var SWAP = { when: "\uC9C1\uC811 \uAC08\uBA74", at: "\uC9C1\uC811 \uAC08 \uB54C" };
+  var lgPart = (code) => `https://www.lge.co.kr/care-accessories/front-load-washer/${code}`;
   var COST_SOURCE = "\uC5B4\uB9BC\uD55C \uAC12 (\uACF5\uC2DD \uAC00\uACA9\uC774 \uC544\uB2C8\uC5D0\uC694)";
   var COST_DATE = "2026-12-29";
   var ITEMS = [
@@ -627,10 +631,10 @@ var FX = (() => {
   var HEAVY = "\uBB34\uAC70\uC6CC\uC11C \uD63C\uC790 \uC62E\uAE30\uBA74 \uB2E4\uCE60 \uC218 \uC788\uC5B4\uC694. \uC62E\uAE30\uC9C0 \uB9D0\uACE0 \uAE30\uC0AC\uB97C \uBD80\uB974\uC138\uC694.";
   var UNPRICED_FAULTS = [
     // 세탁기
-    { id: "washer-drain", itemId: "washer", name: "\uBC30\uC218 \uD544\uD130\xB7\uD638\uC2A4 \uB9C9\uD798", symptoms: ["\uBB3C \uC548 \uBE60\uC9D0", "\uD0C8\uC218 \uC548 \uB428"], check: "\uC804\uC6D0\uC744 \uB044\uACE0, \uBC30\uC218 \uD638\uC2A4\uAC00 \uAEBE\uC600\uB294\uC9C0, \uBC30\uC218 \uD544\uD130\uC5D0 \uCC0C\uAEBC\uAE30\uAC00 \uB07C\uC5C8\uB294\uC9C0 \uD655\uC778", refCost: { min: 4e4, max: 15e4 }, diy: "easy" },
-    { id: "washer-inlet", itemId: "washer", name: "\uBB3C \uB4E4\uC5B4\uC624\uB294 \uAE38 \uB9C9\uD798", symptoms: ["\uBB3C \uC548 \uB098\uC634", "\uBB3C \uC548 \uBC1B\uC544\uC9D0"], check: "\uC218\uB3C4\uAF2D\uC9C0\uAC00 \uC5F4\uB824 \uC788\uB294\uC9C0, \uBB3C \uB4E4\uC5B4\uC624\uB294 \uD638\uC2A4\uAC00 \uAEBE\uC774\uAC70\uB098 \uC5BC\uC5C8\uB294\uC9C0 \uD655\uC778", refCost: { min: 4e4, max: 15e4 }, diy: "easy" },
-    { id: "washer-balance", itemId: "washer", name: "\uBE68\uB798 \uC3E0\uB9BC\xB7\uC218\uD3C9 \uC548 \uB9DE\uC74C", symptoms: ["\uC2EC\uD558\uAC8C \uD754\uB4E4\uB9BC", "\uD0C8\uC218\uD560 \uB54C \uCFF5\uCFF5 \uC18C\uB9AC"], check: "\uBE68\uB798\uB97C \uACE0\uB974\uAC8C \uD3B4\uACE0, \uC138\uD0C1\uAE30\uAC00 \uAE30\uC6B8\uAC70\uB098 \uD754\uB4E4\uB9AC\uC9C0 \uC54A\uB294\uC9C0 \uD655\uC778", diy: "easy" },
-    { id: "washer-dirty", itemId: "washer", name: "\uC138\uD0C1\uC870 \uB54C\xB7\uACF0\uD321\uC774", symptoms: ["\uB0C4\uC0C8", "\uBE68\uB798\uC5D0 \uCC0C\uAEBC\uAE30"], check: "\uC138\uD0C1\uC870 \uCCAD\uC18C \uC138\uC81C\uB85C \uD1B5\uC138\uCC99\uC744 \uD55C \uBC88 \uB3CC\uB824 \uBCF4\uAE30", refCost: { min: 69e3, max: 11e4 }, diy: "easy" },
+    { id: "washer-drain", itemId: "washer", name: "\uBC30\uC218 \uD544\uD130\xB7\uD638\uC2A4 \uB9C9\uD798", symptoms: ["\uBB3C \uC548 \uBE60\uC9D0", "\uD0C8\uC218 \uC548 \uB428"], check: "\uC804\uC6D0\uC744 \uB044\uACE0, \uBC30\uC218 \uD638\uC2A4\uAC00 \uAEBE\uC600\uB294\uC9C0, \uBC30\uC218 \uD544\uD130\uC5D0 \uCC0C\uAEBC\uAE30\uAC00 \uB07C\uC5C8\uB294\uC9C0 \uD655\uC778", refCost: { min: 4e4, max: 15e4 }, diy: "easy", part: { name: "\uBC30\uC218\uD38C\uD504 \uAC70\uB984\uB9DD", price: 5400, member: 5100, from: true, url: lgPart("383EER2001A"), use: SWAP } },
+    { id: "washer-inlet", itemId: "washer", name: "\uBB3C \uB4E4\uC5B4\uC624\uB294 \uAE38 \uB9C9\uD798", symptoms: ["\uBB3C \uC548 \uB098\uC634", "\uBB3C \uC548 \uBC1B\uC544\uC9D0"], check: "\uC218\uB3C4\uAF2D\uC9C0\uAC00 \uC5F4\uB824 \uC788\uB294\uC9C0, \uBB3C \uB4E4\uC5B4\uC624\uB294 \uD638\uC2A4\uAC00 \uAEBE\uC774\uAC70\uB098 \uC5BC\uC5C8\uB294\uC9C0 \uD655\uC778", refCost: { min: 4e4, max: 15e4 }, diy: "easy", part: { name: "\uAE09\uC218\uD638\uC2A4 (\uB0C9\uC218, \uC628\uC218)", price: 30800, member: 29200, url: lgPart("aem73533102"), use: SWAP } },
+    { id: "washer-balance", itemId: "washer", name: "\uBE68\uB798 \uC3E0\uB9BC\xB7\uC218\uD3C9 \uC548 \uB9DE\uC74C", symptoms: ["\uC2EC\uD558\uAC8C \uD754\uB4E4\uB9BC", "\uD0C8\uC218\uD560 \uB54C \uCFF5\uCFF5 \uC18C\uB9AC"], check: "\uBE68\uB798\uB97C \uACE0\uB974\uAC8C \uD3B4\uACE0, \uC138\uD0C1\uAE30\uAC00 \uAE30\uC6B8\uAC70\uB098 \uD754\uB4E4\uB9AC\uC9C0 \uC54A\uB294\uC9C0 \uD655\uC778", diy: "easy", part: { name: "\uC218\uD3C9 \uC870\uC815 \uB2E4\uB9AC", price: 2800, member: 2600, url: lgPart("afc72755404"), use: SWAP } },
+    { id: "washer-dirty", itemId: "washer", name: "\uC138\uD0C1\uC870 \uB54C\xB7\uACF0\uD321\uC774", symptoms: ["\uB0C4\uC0C8", "\uBE68\uB798\uC5D0 \uCC0C\uAEBC\uAE30"], check: "\uC138\uD0C1\uC870 \uCCAD\uC18C \uC138\uC81C\uB85C \uD1B5\uC138\uCC99\uC744 \uD55C \uBC88 \uB3CC\uB824 \uBCF4\uAE30", refCost: { min: 69e3, max: 11e4 }, diy: "easy", part: { name: "\uC138\uD0C1\uAE30 \uAD00\uB9AC\uC81C (500ml)", price: 21500, member: 20400, url: lgPart("aaa31352214"), use: { when: "\uC9C1\uC811 \uCCAD\uC18C\uD558\uBA74", at: "\uC9C1\uC811 \uCCAD\uC18C\uD560 \uB54C" } } },
     { id: "washer-leak", itemId: "washer", name: "\uD638\uC2A4\xB7\uBB38 \uD328\uD0B9\uC5D0\uC11C \uBB3C \uC0D8", symptoms: ["\uBB3C \uC0D8", "\uBC14\uB2E5 \uC816\uC74C"], check: "\uC218\uB3C4\uAF2D\uC9C0\uB97C \uC7A0\uADF8\uACE0, \uC5B4\uB514\uAC00 \uC816\uC5C8\uB294\uC9C0 \uB208\uC73C\uB85C\uB9CC \uD655\uC778", refCost: { min: 4e4, max: 15e4 }, diy: "pro", safety: "\uC816\uC740 \uBC14\uB2E5\uC5D0\uC11C \uCF54\uB4DC\uB97C \uB9CC\uC9C0\uBA74 \uAC10\uC804\uB420 \uC218 \uC788\uC5B4\uC694. \uBB3C\uAE30\uB97C \uD53C\uD558\uACE0 \uC4F0\uC9C0 \uB9C8\uC138\uC694." },
     { id: "washer-door", itemId: "washer", name: "\uBB38 \uC7A0\uAE08\uC7A5\uCE58 \uACE0\uC7A5", symptoms: ["\uBB38 \uC548 \uC5F4\uB9BC", "\uBB38 \uC548 \uC7A0\uAE40"], check: "\uBB38 \uD2C8\uC5D0 \uC637\uC774 \uB07C\uC5C8\uB294\uC9C0, \uD1B5\uC5D0 \uBB3C\uC774 \uB0A8\uC544 \uC788\uB294\uC9C0 \uD655\uC778", refCost: { min: 4e4, max: 15e4 }, diy: "pro", safety: "\uC5B5\uC9C0\uB85C \uC5F4\uBA74 \uB2E4\uCE58\uAC70\uB098 \uBB3C\uC774 \uC3DF\uC544\uC9C8 \uC218 \uC788\uC5B4\uC694." },
     { id: "washer-motor", itemId: "washer", name: "\uBAA8\uD130\xB7\uBCA8\uD2B8 \uACE0\uC7A5", symptoms: ["\uD1B5 \uC548 \uB3CC\uC544\uAC10", "\uC719 \uC18C\uB9AC\uB9CC \uB0A8"], check: "\uBE68\uB798\uB97C \uC904\uC5EC\uB3C4 \uD1B5\uC774 \uC548 \uB3CC\uC544\uAC00\uB294\uC9C0 \uD655\uC778", refCost: { min: 15e4, max: 4e5 }, diy: "pro", safety: ELEC },
@@ -705,6 +709,26 @@ var FX = (() => {
     const from = `\uACE0\uCE60\uC9C0\uB3C4 \uC0AC\uC6A9\uC790 ${s.people}\uBA85\uC774 \uC2E4\uC81C\uB85C \uB0B8 \uB3C8`, paid = { min: s.paid_min, max: s.paid_max };
     return cost.more ? { ...cost, more: { ...cost.more, ...paid }, source: `${cost.source ?? COST_SOURCE} \xB7 ${cost.more.label}: ${from}` } : { ...cost, ...paid, source: from };
   }
+  var won = (n) => `${n.toLocaleString("ko-KR")}\uC6D0`;
+  var FREE_SHIPPING = 2e4;
+  function partText(fault, brand) {
+    const p = fault.part;
+    if (!p || brand !== "lg" && brand !== "other") return null;
+    const head = brand === "lg" ? p.use.when : `LG \uB4DC\uB7FC \uC138\uD0C1\uAE30\uB77C\uBA74 ${p.use.at}`;
+    return `${head} ${p.name} ${won(p.price)}${p.from ? "\uBD80\uD130" : ""} (\uD68C\uC6D0 ${won(p.member)}, ${p.member >= FREE_SHIPPING ? "\uBC30\uC1A1\uBE44 \uBB34\uB8CC" : "\uBC30\uC1A1\uBE44 \uB530\uB85C"}). LG\uC804\uC790 \uACF5\uC2DD\uBAB0 \uB4DC\uB7FC \uC138\uD0C1\uAE30\uC6A9\uC774\uC5D0\uC694. \uC0AC\uAE30 \uC804\uC5D0 \uC6B0\uB9AC \uC9D1 \uBAA8\uB378\uC5D0 \uB9DE\uB294\uC9C0 \uD655\uC778\uD558\uC138\uC694.`;
+  }
+
+  // app/src/lib/recommend.ts
+  function recommend(p) {
+    if (p.verdict === "replace") return null;
+    const clothing = itemById(p.itemId)?.category === "clothing";
+    const shop = !clothing ? p.route === "local_shop" ? "\uADFC\uCC98 \uC218\uB9AC\uC810" : "\uC11C\uBE44\uC2A4\uC13C\uD130(AS)" : /sneakers|shoes/.test(p.itemId) ? "\uAD6C\uB450 \uC218\uC120\uC9D1" : p.itemId === "bag" ? "\uAC00\uBC29 \uC218\uC120\uC9D1" : "\uC218\uC120\uC9D1";
+    const lead = p.verdict === "consider" ? "\uACE0\uCE5C\uB2E4\uBA74 " : "";
+    if (p.route === "diy" && p.fault.diy !== "pro" && !p.fault.safety && !p.danger)
+      return { who: "self", title: `${lead}\uC9C1\uC811 \uACE0\uCE58\uB294 \uAC78 \uCD94\uCC9C\uD574\uC694`, reason: `\uC9D1\uC5D0\uC11C \uD574 \uBCFC \uC218 \uC788\uB294 \uACE0\uC7A5\uC774\uC5D0\uC694. \uD574 \uBCF4\uACE0 \uC548 \uB418\uBA74 ${clothing ? shop : "\uC11C\uBE44\uC2A4\uC13C\uD130(AS)"}\uC5D0 \uB9E1\uAE30\uC138\uC694.` };
+    const reason = p.danger ? "\uC704\uD5D8\uD55C \uC99D\uC0C1\uC774\uC5D0\uC694. \uC9C1\uC811 \uC5F4\uAC70\uB098 \uACE0\uCE58\uC9C0 \uB9C8\uC138\uC694." : p.fault.safety ? "\uC9C1\uC811 \uACE0\uCE58\uBA74 \uB2E4\uCE60 \uC218 \uC788\uC5B4\uC694." : p.fault.diy === "pro" ? "\uC804\uBB38 \uB3C4\uAD6C\uC640 \uAE30\uC220\uC774 \uD544\uC694\uD55C \uACE0\uC7A5\uC774\uC5D0\uC694." : "\uB9E1\uAE30\uB294 \uD3B8\uC774 \uB354 \uC548\uC804\uD558\uACE0 \uAE54\uB054\uD574\uC694.";
+    return { who: "pro", title: `${lead}${shop}\uC5D0 \uB9E1\uAE30\uB294 \uAC78 \uCD94\uCC9C\uD574\uC694`, reason };
+  }
 
   // app/src/lib/verdict.ts
   var RULE_VERSION = "v1";
@@ -724,6 +748,7 @@ var FX = (() => {
   }
   function routeForVerdict(v, route, fault, category) {
     if (v === "diy") return "diy";
+    if (v !== "replace" && fault.diy === "easy" && !fault.safety) return "diy";
     if (route === "diy" && (fault.diy === "pro" || fault.safety)) return category === "clothing" ? "local_shop" : "service_center";
     if (route === "service_center" && category === "clothing") return "local_shop";
     return route;
@@ -1063,8 +1088,8 @@ var FX = (() => {
     if (!s) return null;
     const m = s.match(/^(?:(\d+(?:\.\d+)?)만)?(?:(\d+)천)?(\d+)?$/);
     if (!m || !m[1] && !m[2] && !m[3]) return null;
-    const won = Math.round((m[1] ? parseFloat(m[1]) * 1e4 : 0) + (m[2] ? parseInt(m[2]) * 1e3 : 0) + (m[3] ? parseInt(m[3]) : 0));
-    return won >= 1e3 && won <= 1e8 ? won : null;
+    const won2 = Math.round((m[1] ? parseFloat(m[1]) * 1e4 : 0) + (m[2] ? parseInt(m[2]) * 1e3 : 0) + (m[3] ? parseInt(m[3]) : 0));
+    return won2 >= 1e3 && won2 <= 1e8 ? won2 : null;
   }
   function pickPrice(table, userPrice, aiGuess, market) {
     if (userPrice) return { min: userPrice, max: userPrice, source: "user" };

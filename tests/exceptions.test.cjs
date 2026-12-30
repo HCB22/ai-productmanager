@@ -580,7 +580,7 @@ test("12. 세탁기·냉장고를 바로 고르고, 참고 범위와 할 일, �
   await toSymptom(page, { item: "washer", brand: "lg" });
   await page.click("[data-hint='물이 안 빠져요']"); await page.click("#run"); await page.waitForSelector(".verdict");
   const v = await page.locator(".verdict").innerText();
-  assert.match(v, /세탁기 진단 결과/); assert.match(v, /배수 필터/); assert.match(v, /4만원 ~ 15만원/); assert.match(v, /참고 범위, 공식 가격 아님/); assert.match(v, /출장비/); assert.doesNotMatch(v, /청소해 보세요|이득이에요|추천해요/);
+  assert.match(v, /세탁기 진단 결과/); assert.match(v, /배수 필터/); assert.match(v, /4만원 ~ 15만원/); assert.match(v, /참고 범위, 공식 가격 아님/); assert.match(v, /출장비/); assert.doesNotMatch(v, /청소해 보세요|이득이에요|바꾸는 걸 추천해요/);
   await page.getByRole("heading", { name: "세탁기 전기 사용량 (참고)" }).waitFor();
   assert.equal(count("POST", "diagnoses"), 0);
   await page.click("#brand"); assert.match(await page.locator(".hist-btn").innerText(), /세탁기/);
@@ -591,6 +591,34 @@ test("12. 회사를 고르면 그 회사 출장비를 알려 줘요", async (t) 
   await page.fill("#symptom", "물이 안 빠져요"); await page.click("#run");
   const v = page.locator(".verdict"); await v.getByText("SK매직 출장비는 2.8만원", { exact: false }).waitFor();
   assert.doesNotMatch(await v.innerText(), /삼성·LG 공식 출장비/);
+});
+test("13. 결과 맨 위에서 직접 고칠지 서비스센터(AS)에 맡길지 한 가지만 분명하게 추천해요", async (t) => {
+  const run = async (o, symptom) => {
+    const { page } = await open(t); await toSymptom(page, o);
+    await page.fill("#symptom", symptom); await page.click("#run"); await page.waitForSelector(".verdict");
+    return page;
+  };
+  const self = await run({ item: "washer", brand: "lg" }, "물이 안 빠져요");
+  assert.match(await self.locator(".verdict .rec[data-who=self]").innerText(), /직접 고치는 걸 추천해요/);
+  const pro = await run({ item: "washer", brand: "samsung" }, "통이 안 돌아가고 윙 소리만 나요");
+  assert.match(await pro.locator(".verdict .rec[data-who=pro]").innerText(), /서비스센터\(AS\)에 맡기는 걸 추천해요/);
+  const danger = await run({ item: "washer", brand: "lg" }, "탄 냄새가 나고 물이 안 빠져요");
+  assert.equal(await danger.locator(".rec[data-who=self]").count(), 0, "위험하면 직접 고치라고 하지 않음");
+  assert.equal(await danger.locator(".rec[data-who=pro]").count(), 1);
+  const phone = await run({ item: "smartphone" }, "액정이 깨졌어요");
+  assert.match(await phone.locator(".verdict .rec[data-who=pro]").innerText(), /서비스센터\(AS\)에 맡기는 걸 추천해요/);
+});
+test("12. LG 세탁기에서 직접 고칠 수 있는 고장이면 공식몰 부품값을 한 줄로 보여 주고, 삼성이거나 위험한 증상이면 보여 주지 않아요", async (t) => {
+  const run = async (brand, symptom) => {
+    const { page } = await open(t); await toSymptom(page, { item: "washer", brand });
+    await page.fill("#symptom", symptom); await page.click("#run"); await page.waitForSelector(".verdict");
+    return page.locator(".verdict");
+  };
+  const lg = await run("lg", "물이 안 빠져요"); assert.match(await lg.innerText(), /배수펌프 거름망 5,400원부터/);
+  assert.equal(await lg.locator(".part a").getAttribute("href"), "https://www.lge.co.kr/care-accessories/front-load-washer/383EER2001A");
+  assert.match(await (await run(undefined, "물이 안 빠져요")).innerText(), /LG 드럼 세탁기라면/);
+  assert.equal(await (await run("samsung", "물이 안 빠져요")).locator(".part").count(), 0);
+  assert.equal(await (await run("lg", "탄 냄새가 나고 물이 안 빠져요")).locator(".part").count(), 0);
 });
 test("12. 냉장고는 김치냉장고로 바꿔 전기 사용량을 찾을 수 있어요", async (t) => {
   const { page, calls } = await open(t, (c) => (c.path === "energy-info" ? { json: { exact: false, items: [] } } : null));

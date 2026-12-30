@@ -10,6 +10,7 @@ import { OWNERSHIPS, OWNERSHIP_NOTICE, effectiveOwnership, landlordMessage, rout
 import { buildShareText, shareText } from "@/lib/share";
 import { AI_NOTICE } from "@/lib/ai-notice";
 import { buildSpeech, koreanVoice, speak, stopSpeaking } from "@/lib/speech";
+import { recommend } from "@/lib/recommend";
 import { firstChecks, isDanger } from "@/lib/checks";
 import { SYMPTOM_CHIPS } from "@/data/symptom-words";
 import { decide, routeForVerdict, VERDICT_TEXT, type AgeBand, type Verdict } from "@/lib/verdict";
@@ -320,9 +321,11 @@ export default function Home() {
     : repairLinks("local_shop", who.brand, item.id, item.category)[0];
   const helpLabel = item?.category === "appliance" ? "서비스센터 연결" : "수선집 찾기";
 
+  // 렌탈·월세 옵션은 연락할 곳이 따로 있어서 추천을 보여 주지 않음
+  const rec = item && top && own === "own" ? recommend({ verdict, route, fault: top, itemId: item.id, danger }) : null;
   const speechText = item && result ? buildSpeech({
     title,
-    detail: [top?.safety && `조심하세요. ${top.safety}`, checks.length && `먼저 확인해 보세요. ${checks.join(" ")}`].filter(Boolean).join(" ") || undefined,
+    detail: [rec && `${rec.title}. ${rec.reason}`, top?.safety && `조심하세요. ${top.safety}`, checks.length && `먼저 확인해 보세요. ${checks.join(" ")}`].filter(Boolean).join(" ") || undefined,
     action: replacing ? `그래도 그대로면, ${VERDICT_TEXT.replace.title}. ${todo.text}` : todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined,
   }) : "";
@@ -532,7 +535,8 @@ export default function Home() {
               <section className="verdict">
                 <div className="label">{item.name} 진단 결과</div>
                 <h1>{title}</h1>
-                {(notice || !(replacing || danger)) && <p>{notice ? notice.body : VERDICT_TEXT[shownVerdict].sub}</p>}
+                {rec && <p className="rec"><strong>{rec.who === "self" ? "🔧" : "📞"} {rec.title}</strong><span>{rec.reason}</span></p>}
+                {(notice || !(replacing || danger || verdict === "diy")) && <p>{notice ? notice.body : VERDICT_TEXT[shownVerdict].sub}</p>}
                 <p>짐작한 원인: <strong>{top.name}</strong> ({LIKELY[result.candidates[0].likelihood]})</p>
                 {result.mode === "ai" && <p><strong>🤖 {AI_NOTICE}</strong></p>}
                 <div className="compare">
