@@ -63,7 +63,7 @@ const watch = (page) => async (ctx) => ({ ...(await call(ctx, page.url, { "User-
 
 // ── 새 제품 가격: 국가데이터처 온라인 수집 가격 (data.go.kr 15080757, 이용 제한 없음). 답은 XML
 const PRICE_API = "https://apis.data.go.kr/1240000/bpp_openapi";
-const encodeKey = (k) => (/%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k)); // 인코딩된 키를 넣어도 두 번 바꾸지 않아요
+const encodeKey = (k) => (/%[0-9A-F]{2}/i.test(k) ? k.trim() : encodeURIComponent(k.trim())); // 인코딩된 키를 넣어도 두 번 바꾸지 않아요
 const unxml = (s) => s.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
 const tag = (x, n) => { const m = x.match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`)); return m ? unxml(m[1]) : null; };
 export function readPriceXml(text) {
