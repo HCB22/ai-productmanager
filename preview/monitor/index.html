@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- CSP: preview/admin과 같은 규칙. HTML 안에 <script>코드</script>나 onclick="…"을 직접 쓰면 막혀요. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://mxyagiomvtgwhjmnpfuq.supabase.co; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>고칠지도 서비스 모니터링</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 색과 글꼴은 관리 화면(preview/admin)과 같아요 */
+:root{color-scheme:light;--paper:#f2eee5;--ink:#1e211f;--soft:#4a4f4b;--line:#cfc8b9;--card:#e9e3d6;--acc:#e5532d;--ok:#0c7d57;--bad:#c23a17}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#171917;--ink:#f2eee5;--soft:#c9c5bc;--line:#4a4f4b;--card:#262a27;--ok:#2fae7e;--bad:#f0653a}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1180px;margin:0 auto;padding:32px max(4vw,18px) 64px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;letter-spacing:-.02em;margin:0}h2{font-size:1.2em;margin:0}h3{font-size:1em;margin:0}p{margin:0}.small{font-size:.86em;font-weight:400;color:var(--soft)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-bottom:20px}#tools{display:flex;gap:8px}
+button,input{font:inherit;color:inherit}:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer}.btn.main{background:var(--ink);color:var(--paper)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{border:2px solid var(--acc);border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:16px}
+form{display:grid;gap:14px;max-width:420px}label{display:grid;gap:4px;font-weight:700}input{min-height:48px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:transparent}
+.level{font-size:1.3em;font-weight:800;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.card{background:var(--card);border:2px solid transparent;border-radius:16px;padding:20px;display:grid;gap:12px}.card.warn{border-color:var(--bad)}
+.st{font-weight:800}.st i{font-style:normal;margin-right:6px}.st.ok i{color:var(--ok)}.st.warn{color:var(--bad)}.value{font-size:1.1em;font-weight:700}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:.92em}dt{color:var(--soft)}dd{margin:0}
+.alert{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:14px}.alert ol{margin:0;padding-left:1.4em}.alert li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>서비스 모니터링</h1><div id="tools" hidden><button class="btn main" id="refresh">새로 고침</button><button class="btn" id="logout">로그아웃</button></div></header>
+  <p id="msg" class="msg" role="alert" hidden></p>
+  <form id="login" hidden>
+    <p>관리자 계정으로 로그인해 주세요. 이 탭을 닫으면 로그아웃돼요.</p>
+    <label>이메일<input id="email" type="email" autocomplete="username" required></label>
+    <label>비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="btn main" id="go">로그인</button>
+    <div id="captcha"></div>
+  </form>
+  <div id="board" aria-live="polite"></div>
+</main>
+<script src="../diagnose/config.js"></script>
+<script src="monitor-core.js"></script>
+<script src="monitor-ui.js"></script>
+</body>
+</html>
