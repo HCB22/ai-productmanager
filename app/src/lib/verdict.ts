@@ -37,6 +37,7 @@ export function decide(v: VerdictInput): Verdict {
 // 결론이 직접 고치기면 할 일도 직접 고치기. 전문가만 고칠 고장은 직접 고치기로 보내지 않고, 옷·신발·가방은 서비스센터로 보내지 않음.
 export function routeForVerdict(v: Verdict, route: RepairRoute, fault: { diy: DiyLevel; safety?: string }, category: Category): RepairRoute {
   if (v === "diy") return "diy";
+  if (v !== "replace" && fault.diy === "easy" && !fault.safety) return "diy"; // 쉬운 고장은 AI가 수리처를 어떻게 골라도 직접 먼저
   if (route === "diy" && (fault.diy === "pro" || fault.safety)) return category === "clothing" ? "local_shop" : "service_center";
   if (route === "service_center" && category === "clothing") return "local_shop";
   return route;

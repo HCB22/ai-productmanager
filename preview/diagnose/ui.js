@@ -2,7 +2,7 @@
 // 진단: AI 진단에 동의하면 사진이나 증상 설명을 Supabase Edge Function(ai-diagnose) → Google Gemini 무료 등급(막히면 OpenRouter 무료 모델), 아니면(또는 실패하면) 휴대폰 안 기본 진단(규칙)
 // 세 단계: 1/3 물건 → 2/3 사진(촬영 도우미) → 3/3 증상(고르기·말하기) → 결과
 {
-const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, visitFeeText, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
+const { REPLACE_NOTE, buildShareText, shareText, buildSpeech, eWasteAnswer, mapLinks, E_WASTE_SOURCE, eWasteRules, PURCHASES, contactSteps, makerById, resolveBrand, ITEMS, FAULTS, UNPRICED_ITEMS, hasNoPrice, repairCost, priceTable, COST_SOURCE, COST_DATE, REF_SOURCE, visitFeeText, MODELS, findModel, groupById, modelsFor, costRows, withPaid, OTHER_ITEM, anyFaultById: faultById, anyItemById: itemById, brandsFor, replaceLinks, repairLinks, shoppingLinks, decide, recommend, partText, routeForVerdict, firstChecks, isDanger, SYMPTOM_CHIPS, RULE_VERSION, VERDICT_TEXT, preparePhoto, prepareVideo, demoDiagnose, parsePrice, pickPrice, newPriceLabel, PRICE_SOURCE_TEXT, AI_NOTICE } = window.FX;
 
 const AGES = [["lt1", "1년 미만"], ["1to3", "1~3년"], ["3to5", "3~5년"], ["gt5", "5년 이상"]];
 const RUN_HINT = "증상을 골라 주세요. 잘 모르겠으면 ‘잘 모르겠어요’를 눌러 주세요.";
@@ -560,6 +560,9 @@ const causeList = (r) => `<ul class="list">${r.candidates.map((c) => { const f =
 
 // 값이 없는 가전(그 외·세탁기·냉장고)의 결론 한 줄 (값을 몰라서 "고치기/바꾸기"는 계산하지 않음)
 const otherTitle = (top) => (top.diy === "easy" ? (top.itemId === OTHER_ITEM.id ? "먼저 청소해 보세요" : "먼저 직접 확인해 보세요") : "서비스센터에 먼저 물어보세요");
+// 직접 고칠지, 맡길지 추천 한 가지 (결론 바로 아래)
+const recBox = (rec) => (rec ? `<p class="rec" data-who="${rec.who}"><strong>${rec.who === "self" ? "🔧" : "📞"} ${esc(rec.title)}</strong><span>${esc(rec.reason)}</span></p>` : "");
+const recSpeech = (rec) => (rec ? `${rec.title}. ${rec.reason} ` : "");
 function otherView() {
   const r = S.result, name = itemName(), top = faultById(r.candidates[0].faultId), title = isDanger("appliance", S.symptom) ? "바로 끄고 서비스센터에 물어보세요" : otherTitle(top);
   const who = resolveBrand(S.brand, fullName(), r.productGuess ?? "");
@@ -569,8 +572,10 @@ function otherView() {
   const checks = top.diy === "easy" && !danger ? [] : firstChecks({ category: "appliance", itemId: S.itemId, symptom: S.symptom, fault: top });
   S.wxKind = wxKindOf(itemById(S.itemId), top, danger);
   S.wrongValue = wrongValue(who, r);
+  const rec = recommend({ verdict: null, route: top.diy === "easy" && !danger ? "diy" : "service_center", fault: top, itemId: S.itemId, danger });
+  const part = rec.who === "self" ? partText(top, who.brand) : null;
   if (top.diy === "easy" && !danger) todo.text = `${top.check}. 그래도 같으면 ${steps[0].id === "maker" ? "서비스센터에 전화하세요." : "근처 수리점에 맡기세요."}`;
-  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
+  S.speech = buildSpeech({ title, detail: `${recSpeech(rec)}${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${checks.length ? `먼저 확인해 보세요. ${checks.join(" ")}` : ""}`, action: todo.text,
     contact: todo.action.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   const ref = top.refCost && range(top.refCost.min, top.refCost.max);
   S.share = buildShareText({ ai: r.mode === "ai", itemName: name, symptom: S.symptom, title, cause: top.name, note: ref && `맡기면 드는 값: ${ref} (참고 범위, 공식 가격 아님. 출장비 따로)`, contact: { name: todo.action.label, tel: todo.action.tel } });
@@ -578,10 +583,11 @@ function otherView() {
   return `${speakBtn()}
     <section class="verdict">
       <div class="label">${esc(name)} 진단 결과</div>
-      <h1>${title}</h1><p>짐작한 원인: <b>${top.name}</b></p>
+      <h1>${title}</h1>${recBox(rec)}<p>짐작한 원인: <b>${top.name}</b></p>
       ${aiLine(r)}
       ${ref ? `<div class="compare"><div class="cell">맡기면 드는 값 (참고 범위, 공식 가격 아님): <strong>${ref}</strong></div></div><p class="small">${REF_SOURCE}. ${visitFeeText(who.brand)}</p>`
     : isOther() ? visitNote(who.brand) : `<p>직접 확인해 보는 데는 돈이 들지 않아요. 기사를 부르면 ${visitFeeText(who.brand)}</p>`}
+      ${part ? `<p class="part">${esc(part)} ${link({ label: "공식몰에서 보기", url: top.part.url })}</p>` : ""}
       ${top.safety ? `<p class="warn">⚠️ ${top.safety}</p>` : ""}</section>
     ${wxSlot("hint")}
     ${checkSection(danger ? "먼저 이것부터 하세요" : "맡기기 전에 먼저 확인해 보세요", checks)}
@@ -639,7 +645,8 @@ function resultView() {
   const checks = diy ? [] : allChecks;
   const title = danger ? "바로 끄고 쓰지 마세요" : replacing ? "바꾸기 전에 먼저 확인해 보세요" : VERDICT_TEXT[v].title;
   const likely = r.candidates[0].likelihood;
-  S.speech = buildSpeech({ title, detail: `${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${allChecks.length ? `먼저 확인해 보세요. ${allChecks.join(" ")}` : ""}`,
+  const rec = recommend({ verdict: v, route: r.route, fault: top, itemId: item.id, danger });
+  S.speech = buildSpeech({ title, detail: `${recSpeech(rec)}${top.name}일 수 있어요. ${top.safety ? `조심하세요. ${top.safety} ` : ""}${allChecks.length ? `먼저 확인해 보세요. ${allChecks.join(" ")}` : ""}`,
     action: replacing ? `${danger ? "그다음" : "그래도 그대로면"}, ${VERDICT_TEXT[v].title}. ${todo.text}` : todo.text,
     contact: todo.action?.tel ? `${todo.action.label.replace(/\(.*?\)/g, "")}, 전화 ${todo.action.tel}` : undefined });
   S.share = buildShareText({ ai: r.mode === "ai", itemName: item.name, symptom: S.symptom, title: VERDICT_TEXT[v].title, repairRange: `${range(cost.min, cost.max)}${cost.more ? ` (${cost.more.label} ${range(cost.more.min, cost.more.max)})` : onBasis(cost)}`,
@@ -658,7 +665,8 @@ function resultView() {
     <section class="verdict">
       <div class="label">${item.name} 진단 결과</div>
       <h1>${title}</h1>
-      ${replacing || danger ? "" : `<p>${VERDICT_TEXT[v].sub}</p>`}
+      ${recBox(rec)}
+      ${replacing || danger || v === "diy" ? "" : `<p>${VERDICT_TEXT[v].sub}</p>`}
       <p>짐작한 원인: <b>${top.name}</b> (${LIKELY[likely]})</p>
       ${likely === "low" ? `<p class="small">확실하지 않아요. 아래 ‘자세히 보기’에서 다른 원인도 확인해 주세요.</p>` : ""}
       ${aiLine(r)}
