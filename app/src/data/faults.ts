@@ -17,6 +17,12 @@ export interface Item {
   newPriceMax: number;
 }
 
+// LG전자 공식몰 부품값. 2026-12-30에 확인. 자동으로 바뀌지 않으니 값이 바뀌면 직접 고쳐요.
+// price 정상가, member 로그인한 회원가, from 모델에 따라 더 비싼 부품도 있음, use 문장에 쓸 말
+export interface Part { name: string; price: number; member: number; from?: boolean; url: string; use: { when: string; at: string } }
+const SWAP = { when: "직접 갈면", at: "직접 갈 때" };
+const lgPart = (code: string) => `https://www.lge.co.kr/care-accessories/front-load-washer/${code}`;
+
 // 고장 원인 (값 없음). 값까지 아는 고장은 아래 FaultType
 export interface FaultCause {
   id: string;
@@ -27,6 +33,7 @@ export interface FaultCause {
   diy: DiyLevel;
   safety?: string;
   supplies?: string[]; // 직접 고칠 때 필요한 제품·도구 (쇼핑 검색어로도 사용)
+  part?: Part; // 직접 고칠 때 쓰는 LG전자 공식몰 부품 (드럼 세탁기용)
   refCost?: { min: number; max: number }; // 세탁기·냉장고: 공식 가격이 아닌 참고 범위 (REF_SOURCE). 고치기/바꾸기 결론에는 쓰지 않음
 }
 
@@ -158,10 +165,10 @@ export const UNPRICED_ITEMS: Pick<Item, "id" | "category" | "name">[] = [
 const HEAVY = "무거워서 혼자 옮기면 다칠 수 있어요. 옮기지 말고 기사를 부르세요.";
 export const UNPRICED_FAULTS: FaultCause[] = [
   // 세탁기
-  { id: "washer-drain", itemId: "washer", name: "배수 필터·호스 막힘", symptoms: ["물 안 빠짐", "탈수 안 됨"], check: "전원을 끄고, 배수 호스가 꺾였는지, 배수 필터에 찌꺼기가 끼었는지 확인", refCost: { min: 40000, max: 150000 }, diy: "easy" },
-  { id: "washer-inlet", itemId: "washer", name: "물 들어오는 길 막힘", symptoms: ["물 안 나옴", "물 안 받아짐"], check: "수도꼭지가 열려 있는지, 물 들어오는 호스가 꺾이거나 얼었는지 확인", refCost: { min: 40000, max: 150000 }, diy: "easy" },
-  { id: "washer-balance", itemId: "washer", name: "빨래 쏠림·수평 안 맞음", symptoms: ["심하게 흔들림", "탈수할 때 쿵쿵 소리"], check: "빨래를 고르게 펴고, 세탁기가 기울거나 흔들리지 않는지 확인", diy: "easy" },
-  { id: "washer-dirty", itemId: "washer", name: "세탁조 때·곰팡이", symptoms: ["냄새", "빨래에 찌꺼기"], check: "세탁조 청소 세제로 통세척을 한 번 돌려 보기", refCost: { min: 69000, max: 110000 }, diy: "easy" },
+  { id: "washer-drain", itemId: "washer", name: "배수 필터·호스 막힘", symptoms: ["물 안 빠짐", "탈수 안 됨"], check: "전원을 끄고, 배수 호스가 꺾였는지, 배수 필터에 찌꺼기가 끼었는지 확인", refCost: { min: 40000, max: 150000 }, diy: "easy", part: { name: "배수펌프 거름망", price: 5400, member: 5100, from: true, url: lgPart("383EER2001A"), use: SWAP } },
+  { id: "washer-inlet", itemId: "washer", name: "물 들어오는 길 막힘", symptoms: ["물 안 나옴", "물 안 받아짐"], check: "수도꼭지가 열려 있는지, 물 들어오는 호스가 꺾이거나 얼었는지 확인", refCost: { min: 40000, max: 150000 }, diy: "easy", part: { name: "급수호스 (냉수, 온수)", price: 30800, member: 29200, url: lgPart("aem73533102"), use: SWAP } },
+  { id: "washer-balance", itemId: "washer", name: "빨래 쏠림·수평 안 맞음", symptoms: ["심하게 흔들림", "탈수할 때 쿵쿵 소리"], check: "빨래를 고르게 펴고, 세탁기가 기울거나 흔들리지 않는지 확인", diy: "easy", part: { name: "수평 조정 다리", price: 2800, member: 2600, url: lgPart("afc72755404"), use: SWAP } },
+  { id: "washer-dirty", itemId: "washer", name: "세탁조 때·곰팡이", symptoms: ["냄새", "빨래에 찌꺼기"], check: "세탁조 청소 세제로 통세척을 한 번 돌려 보기", refCost: { min: 69000, max: 110000 }, diy: "easy", part: { name: "세탁기 관리제 (500ml)", price: 21500, member: 20400, url: lgPart("aaa31352214"), use: { when: "직접 청소하면", at: "직접 청소할 때" } } },
   { id: "washer-leak", itemId: "washer", name: "호스·문 패킹에서 물 샘", symptoms: ["물 샘", "바닥 젖음"], check: "수도꼭지를 잠그고, 어디가 젖었는지 눈으로만 확인", refCost: { min: 40000, max: 150000 }, diy: "pro", safety: "젖은 바닥에서 코드를 만지면 감전될 수 있어요. 물기를 피하고 쓰지 마세요." },
   { id: "washer-door", itemId: "washer", name: "문 잠금장치 고장", symptoms: ["문 안 열림", "문 안 잠김"], check: "문 틈에 옷이 끼었는지, 통에 물이 남아 있는지 확인", refCost: { min: 40000, max: 150000 }, diy: "pro", safety: "억지로 열면 다치거나 물이 쏟아질 수 있어요." },
   { id: "washer-motor", itemId: "washer", name: "모터·벨트 고장", symptoms: ["통 안 돌아감", "윙 소리만 남"], check: "빨래를 줄여도 통이 안 돌아가는지 확인", refCost: { min: 150000, max: 400000 }, diy: "pro", safety: ELEC },
