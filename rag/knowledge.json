@@ -1,0 +1,2070 @@
+{
+  "schemaVersion": "1.0",
+  "service": "고칠지도",
+  "language": "ko",
+  "basis": {
+    "branch": "main",
+    "commit": "c90e6c2",
+    "checkedAt": "2026-12-31",
+    "method": "소스코드와 저장소 문서를 읽고 확인. 실제 서비스 화면은 열어 보지 않음"
+  },
+  "accessLevels": {
+    "public": "누구나. 일반 사용자 답변에 써도 됨",
+    "operator": "운영자만. 일반 사용자의 검색에서 반드시 제외"
+  },
+  "statusLevels": {
+    "confirmed": "자료에서 확인함",
+    "partial": "일부는 확인되지 않음. needsCheck의 내용은 단정하지 말 것",
+    "needs_check": "답의 핵심이 확인되지 않음. 확인이 필요하다고 답할 것"
+  },
+  "documents": [
+    {
+      "id": "GCJ-DOC-01",
+      "title": "고칠지도 사용설명서",
+      "source": "진단 화면 코드(preview/diagnose), 판정 규칙(app/src/lib), 처리방침, 위치 이용약관",
+      "version": "1.0.0",
+      "updated": "2026-12-31",
+      "access": "public",
+      "file": "rag/docs/01_user-guide.md",
+      "sourceFiles": [
+        "app/src/data/repair-links.ts",
+        "app/src/lib/media.ts",
+        "app/src/lib/recommend.ts",
+        "app/src/lib/verdict.ts",
+        "preview/README.md",
+        "preview/diagnose/cloud.js",
+        "preview/diagnose/location-terms.html",
+        "preview/diagnose/privacy.html",
+        "preview/diagnose/ui.js"
+      ],
+      "chunkCount": 11
+    },
+    {
+      "id": "GCJ-DOC-02",
+      "title": "고칠지도 자주 묻는 질문",
+      "source": "진단 화면 코드, 고장·수리점 자료(app/src/data), 처리방침, 홈페이지 질문, DB 규칙(supabase/schema.sql)",
+      "version": "1.0.0",
+      "updated": "2026-12-31",
+      "access": "public",
+      "file": "rag/docs/02_faq.md",
+      "sourceFiles": [
+        "app/src/data/faults.ts",
+        "app/src/data/repair-links.ts",
+        "app/src/data/symptom-words.ts",
+        "app/src/lib/ai-notice.ts",
+        "app/src/lib/checks.ts",
+        "app/src/lib/recommend.ts",
+        "docs/11_ai-openrouter.md",
+        "docs/13_api-v1.md",
+        "mobile/README.md",
+        "preview/README.md",
+        "preview/diagnose/cloud.js",
+        "preview/diagnose/location-terms.html",
+        "preview/diagnose/privacy.html",
+        "preview/diagnose/ui.js",
+        "preview/home.js",
+        "preview/src/demo.ts",
+        "supabase/schema.sql"
+      ],
+      "chunkCount": 17
+    },
+    {
+      "id": "GCJ-DOC-03",
+      "title": "고칠지도 주요 기능 설명서",
+      "source": "판정·추천 규칙(app/src/lib), 고장·수리점 자료(app/src/data), docs/11, docs/14, 처리방침",
+      "version": "1.0.0",
+      "updated": "2026-12-31",
+      "access": "public",
+      "file": "rag/docs/03_features.md",
+      "sourceFiles": [
+        "app/src/data/models.ts",
+        "app/src/data/repair-links.ts",
+        "app/src/data/repair-shops.ts",
+        "app/src/data/symptom-words.ts",
+        "app/src/lib/checks.ts",
+        "app/src/lib/contacts.ts",
+        "app/src/lib/costs.ts",
+        "app/src/lib/demo.ts",
+        "app/src/lib/price.ts",
+        "app/src/lib/recommend.ts",
+        "app/src/lib/verdict.ts",
+        "docs/11_ai-openrouter.md",
+        "docs/14_data-collection.md",
+        "preview/README.md",
+        "preview/diagnose/bins.js",
+        "preview/diagnose/bins.json",
+        "preview/diagnose/energy.js",
+        "preview/diagnose/location-terms.html",
+        "preview/diagnose/privacy.html",
+        "preview/diagnose/ui.js",
+        "preview/diagnose/weather.js",
+        "preview/src/demo.ts",
+        "supabase/functions/ai-diagnose/index.ts"
+      ],
+      "chunkCount": 13
+    },
+    {
+      "id": "GCJ-DOC-04",
+      "title": "고칠지도 오류 대응 안내서",
+      "source": "진단 화면 코드의 안내 문구(preview/diagnose/ui.js), app/src/lib/media.ts, docs/11",
+      "version": "1.0.0",
+      "updated": "2026-12-31",
+      "access": "public",
+      "file": "rag/docs/04_troubleshooting.md",
+      "sourceFiles": [
+        "app/src/lib/media.ts",
+        "docs/11_ai-openrouter.md",
+        "docs/15_monitoring.md",
+        "preview/README.md",
+        "preview/diagnose/cloud.js",
+        "preview/diagnose/privacy.html",
+        "preview/diagnose/ui.js",
+        "supabase/schema.sql"
+      ],
+      "chunkCount": 17
+    },
+    {
+      "id": "GCJ-DOC-05",
+      "title": "고칠지도 운영자용 오류 대응 안내서",
+      "source": "docs/09, docs/11, docs/13, docs/14, docs/15, AI 진단 서버 코드",
+      "version": "1.0.0",
+      "updated": "2026-12-31",
+      "access": "operator",
+      "file": "rag/docs/05_operator-troubleshooting.md",
+      "sourceFiles": [
+        "docs/09_privacy-admin.md",
+        "docs/11_ai-openrouter.md",
+        "docs/13_api-v1.md",
+        "docs/14_data-collection.md",
+        "docs/15_monitoring.md",
+        "docs/superpowers/specs/2026-12-30-monitoring-agent-design.md",
+        "preview/admin/agent-core.js",
+        "preview/monitor/monitor-core.js",
+        "supabase/functions/ai-diagnose/index.ts"
+      ],
+      "chunkCount": 7
+    }
+  ],
+  "chunks": [
+    {
+      "id": "GCJ-DOC-01#intro",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "고칠지도는 어떤 서비스인가요",
+      "content": "고칠지도는 고장 난 물건의 사진이나 증상으로 원인을 짐작하고, 고칠지 바꿀지와 맡길 곳을 알려 주는 서비스예요. 가전제품과 옷·가방·신발을 진단할 수 있어요.\n지금은 시험판이고 웹 주소로 열어요. 홈페이지는 https://hcb22.github.io/ai-productmanager/preview/ , 진단 화면은 https://hcb22.github.io/ai-productmanager/preview/diagnose/ 예요. 앱을 설치하거나 회원가입할 필요가 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "소개",
+        "목적",
+        "시험판",
+        "주소",
+        "접속"
+      ],
+      "sources": [
+        {
+          "path": "preview/README.md"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "homeView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#start",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "처음 시작하는 방법",
+      "content": "1. 진단 화면에서 \"비회원으로 시작하기\"를 눌러요.\n2. 화면에서 부를 별명을 2~12자로 적어요. 적기 싫으면 \"건너뛰기\"를 누르면 자동 별명이 정해져요. 실명, 전화번호, 이메일은 넣지 마세요.\n3. 기록 저장을 고르세요. \"동의하고 시작하기\"는 진단 결과를 서버에 1년 보관하고, \"기록 저장 없이 시작하기\"는 이 기기에만 남겨요. 어느 쪽을 골라도 진단은 똑같이 쓸 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "시작",
+        "비회원",
+        "회원가입",
+        "로그인",
+        "닉네임",
+        "별명"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "nickView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "consentView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#step1-item",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "1단계: 고장 난 물건 고르기",
+      "content": "\"가전제품\"이나 \"옷·가방·신발\"을 고르고 물건을 하나 눌러요. 가전은 어느 회사 제품인지도 고를 수 있고, 모르면 \"다른 회사·모름\"으로 두면 돼요.\n목록에 없는 가전은 맨 끝의 \"그 외 (목록에 없어요)\"를 누르고 제품 이름을 적어요. 이름을 적어야 \"다음\"이 눌려요.\n휴대폰과 이어폰은 기종을 고르거나 적으면 그 기종의 수리비를 볼 수 있어요. 모르면 넘어가도 돼요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "물건 고르기",
+        "품목",
+        "회사",
+        "브랜드",
+        "기종",
+        "그 외"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "s1View"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "modelSection"
+        },
+        {
+          "path": "app/src/data/repair-links.ts",
+          "symbol": "BRANDS"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#step2-photo",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "2단계: 사진 찍기",
+      "content": "\"사진 찍기\"를 누르고 밝은 곳에서 물건이 화면에 다 들어오게 찍어요. 옷·가방·신발은 망가진 곳을 가까이 찍어요. 사진이 없으면 \"사진 없이 다음\"을 눌러도 돼요.\n가전은 라벨(명판) 사진을 더 올릴 수 있어요. 라벨은 회사 이름과 모델명이 적힌 작은 스티커이고, 어디에 있는지 화면이 그림으로 알려 줘요.\n이상한 소리가 나면 \"더 정확하게: 소리 동영상 올리기\"를 펼쳐 30초 안의 동영상을 올려요. 200MB까지 되고, 30초보다 길면 앞의 30초만 살펴봐요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "사진",
+        "촬영",
+        "라벨",
+        "명판",
+        "동영상",
+        "소리"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "s2View"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "LABEL_SPOT"
+        },
+        {
+          "path": "app/src/lib/media.ts",
+          "symbol": "MAX_VIDEO_MB"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#step3-symptom",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "3단계: 증상 고르고 진단하기",
+      "content": "보기 중에서 증상을 누르거나, \"말로 설명하기\"로 말하거나, 직접 200자까지 적어요. 산 지 얼마나 됐는지도 골라요.\n제품 이름, 산 가격, 산 곳은 선택이에요. 산 가격을 적으면 그 가격을 기준으로 수리비와 비교해요.\n사진이나 증상 가운데 하나가 있으면 \"진단하기\"를 누를 수 있어요. 처음 진단할 때는 AI에게 맡길지 한 번 여쭤봐요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "증상",
+        "말로 설명하기",
+        "마이크",
+        "음성",
+        "200자",
+        "진단하기"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "s3View"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "SYMPTOM_MAX"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#read-result",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "결과 화면 보는 방법",
+      "content": "결과는 위에서부터 결론, 직접 고칠지 맡길지에 대한 추천, 짐작한 원인과 가능성(높음·보통·낮음), 고치는 값과 새 제품 값, 먼저 확인할 것, 지금 할 일 순서로 나와요.\n결론은 \"직접 고쳐 보세요\", \"고치는 게 이득이에요\", \"고민해 볼 만해요\", \"바꾸는 걸 추천해요\" 네 가지예요. 바꾸기 결론일 때는 \"바꾸기 전에 먼저 확인해 보세요\"가 먼저 나오고 그 아래에 결론이 나와요.\n다른 원인과 확인 방법은 \"자세히 보기\"에 있어요. 결과는 짐작이라 실제와 다를 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "결과",
+        "결론",
+        "가능성",
+        "수리비",
+        "할 일",
+        "자세히 보기"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "resultView"
+        },
+        {
+          "path": "app/src/lib/verdict.ts",
+          "symbol": "VERDICT_TEXT"
+        },
+        {
+          "path": "app/src/lib/recommend.ts"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#easy-mode",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "글씨 크게 보기와 소리로 듣기",
+      "content": "처음에는 큰 글씨로 열려요. 위쪽의 \"글씨 작게\"와 \"글씨 크게\" 버튼으로 바꿀 수 있고, 고른 크기는 이 기기에 기억돼요.\n결과 화면의 \"결과 읽어 주기\"를 누르면 결과를 소리로 들을 수 있어요. 한 번 더 누르면 멈춰요.\n밝은 화면과 어두운 화면은 휴대폰이나 컴퓨터의 설정을 따라가요. 따로 누르는 버튼은 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "큰 글씨",
+        "글씨 크기",
+        "읽어 주기",
+        "음성",
+        "어르신",
+        "시니어",
+        "다크모드"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "applyEasy"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "speakBtn"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#find-shop",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "가까운 수리점 찾는 방법",
+      "content": "맡기라는 결과가 나오면 \"내 위치에서 가까운 곳 찾기\"를 눌러요. 위치 이용에 동의하면 20km 안에서 가까운 순서로 3곳까지 이름, 주소, 거리, 전화번호(있을 때), 길찾기를 보여 줘요.\n위치를 쓰고 싶지 않으면 \"동네 이름으로 찾기\"를 눌러 \"대구 수성구 범어동\"처럼 적어요. 만 14세 미만은 위치 대신 동네 이름으로 찾아 주세요.\n카카오맵 검색 결과라서, 가기 전에 전화로 확인해 주세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "수리점",
+        "서비스센터",
+        "수선집",
+        "위치",
+        "지도",
+        "길찾기",
+        "동네 이름"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "nearView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "searchPlaces"
+        },
+        {
+          "path": "preview/diagnose/location-terms.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#call-share",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "서비스센터에 전화하거나 가족에게 보내는 방법",
+      "content": "가전을 서비스센터에 맡기는 결과에서는 \"전화할 때 보여 줄 화면\"을 누를 수 있어요. 제품, 모델명, 증상, 산 지 얼마나 됐는지가 큰 글씨로 나와서 그대로 읽으면 돼요.\n\"가족에게 결과 보내기\"를 누르면 휴대폰의 공유 창이 열리거나 글이 복사돼요. 복사됐으면 카카오톡이나 문자에 붙여 넣으세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "전화",
+        "서비스센터",
+        "증상 요약",
+        "가족",
+        "공유",
+        "카카오톡",
+        "문자"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "openCall"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "shareSection"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#history",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "지난 진단 다시 보기와 지우기",
+      "content": "첫 화면의 \"지난 진단 다시 보기\"에서 예전 결과를 다시 열 수 있어요. 이 기기에는 최근 10건까지 남고, 서버에서도 최근 10건을 불러와요. 사진과 위치는 남지 않아요.\n\"기록 지우기\"를 누르면 이 기기의 기록과, 서버 저장에 동의했다면 서버의 기록까지 지워져요. 지운 기록은 되살릴 수 없어요.\n세탁기, 냉장고, \"그 외\" 가전의 진단은 서버에 저장하지 않고 이 기기에만 남아요. 로그인이 없어서 다른 기기에서는 내 기록을 볼 수 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "지난 진단",
+        "기록",
+        "삭제",
+        "기록 지우기",
+        "다른 기기"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "histView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "homeView"
+        },
+        {
+          "path": "preview/diagnose/cloud.js",
+          "symbol": "clear"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-01#settings",
+      "documentId": "GCJ-DOC-01",
+      "documentTitle": "고칠지도 사용설명서",
+      "heading": "동의 설정 바꾸는 방법",
+      "content": "첫 화면 맨 아래에서 언제든 바꿀 수 있어요.\n- 기록 저장 설정: \"기록 저장 없이\"로 바꾸면 서버의 기록, 닉네임, 동의 기록과 익명 번호가 지워져요. 이 기기의 기록은 남아요.\n- AI 진단: \"AI 없이\"를 고르면 그때부터 사진과 증상을 AI로 보내지 않아요. 이미 보낸 것은 AI 회사의 방침을 따라요.\n- 위치 이용: 끄면 위치를 쓰지 않고, 다시 찾을 때 새로 여쭤봐요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "동의",
+        "철회",
+        "설정",
+        "AI 끄기",
+        "위치 끄기",
+        "기록 저장"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "homeView"
+        },
+        {
+          "path": "preview/diagnose/cloud.js",
+          "symbol": "withdraw"
+        },
+        {
+          "path": "preview/diagnose/privacy.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#items",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "어떤 물건을 진단할 수 있나요?",
+      "content": "가전은 무선 이어폰, 전기포트, 전자레인지, 드라이기, 무선 청소기, 휴대폰, 전기밥솥, 선풍기, 에어프라이어, 전기장판·전기요, 가습기, 세탁기, 냉장고를 진단해요. 옷·신발·가방은 패딩·점퍼, 청바지·바지, 셔츠·니트, 운동화, 구두, 가방을 진단해요.\n에어컨이나 공기청정기처럼 목록에 없는 가전은 \"그 외\"를 누르고 이름을 적으세요. 원인을 짐작하고 물어볼 곳을 알려 드리지만, 값과 고치기·바꾸기 결론은 알려 드리지 않아요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "품목",
+        "가전",
+        "옷",
+        "신발",
+        "가방",
+        "에어컨",
+        "공기청정기",
+        "그 외"
+      ],
+      "sources": [
+        {
+          "path": "app/src/data/faults.ts",
+          "symbol": "ITEMS"
+        },
+        {
+          "path": "app/src/data/faults.ts",
+          "symbol": "UNPRICED_ITEMS"
+        },
+        {
+          "path": "app/src/data/faults.ts",
+          "symbol": "OTHER_ITEM"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#signup",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "회원가입이나 로그인을 해야 하나요?",
+      "content": "아니요. 회원가입과 로그인 없이 바로 써요. 이름, 전화번호, 주소, 이메일은 받지 않아요. 화면에서 부를 별명만 정하고, 별명도 건너뛸 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "회원가입",
+        "로그인",
+        "비회원",
+        "계정",
+        "개인정보"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "nickView"
+        },
+        {
+          "path": "preview/diagnose/privacy.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#fee",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "돈을 내야 하나요?",
+      "content": "지금 시험판에는 돈을 내는 화면이나 결제 기능이 없어요. 수리비, 출장비, 새 제품 값은 수리점이나 판매처에 따로 내는 돈이에요.\n확인 필요: 정식으로 문을 연 뒤에도 무료인지는 정해진 자료가 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "정식으로 문을 연 뒤에도 무료인지는 정해진 자료가 없어요."
+      ],
+      "tags": [
+        "요금",
+        "무료",
+        "유료",
+        "결제",
+        "비용"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "homeView"
+        },
+        {
+          "path": "preview/diagnose/location-terms.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#ai-accuracy",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "AI 진단은 꼭 맞나요?",
+      "content": "아니요. AI가 만든 답변이며 틀릴 수 있습니다. 그래서 원인마다 가능성을 높음·보통·낮음으로 적고, 직접 확인하는 방법을 함께 알려 드려요. 위험한 고장이면 꼭 전문가에게 맡기세요.\n확인 필요: 실제 사용자의 진단이 몇 퍼센트나 맞는지는 아직 확인된 숫자가 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "실제 사용자의 진단이 몇 퍼센트나 맞는지는 아직 확인된 숫자가 없어요."
+      ],
+      "tags": [
+        "정확도",
+        "AI",
+        "틀림",
+        "신뢰",
+        "가능성"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/ai-notice.ts"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "resultView"
+        },
+        {
+          "path": "preview/README.md"
+        },
+        {
+          "path": "preview/home.js"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#ai-limit",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "AI 진단은 하루에 몇 번 쓸 수 있나요?",
+      "content": "한 사람이 하루 5번이고, 모든 사용자를 합쳐 하루 40번이에요. 둘 중 하나를 다 쓰면 그날은 기본 방식으로 진단해요. 횟수는 한국 시간 자정에 다시 시작해요.\nAI가 붐비거나 오류로 답하지 못한 것은 횟수를 돌려드려요. 돌려드리는 것도 한 사람 하루 5번까지예요. 남은 횟수는 3단계 화면에 나와요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "하루 5번",
+        "횟수",
+        "한도",
+        "제한",
+        "내일"
+      ],
+      "sources": [
+        {
+          "path": "supabase/schema.sql",
+          "symbol": "ai_quota_take"
+        },
+        {
+          "path": "supabase/schema.sql",
+          "symbol": "ai_quota_refund"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "aiLeftHtml"
+        },
+        {
+          "path": "docs/11_ai-openrouter.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#without-ai",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "AI를 쓰지 않고도 진단할 수 있나요?",
+      "content": "네. \"AI 없이 이 휴대폰에서만 살펴보기\"를 고르면 증상을 정해 둔 고장 목록과 맞춰 보는 기본 방식으로 진단해요. 이때 사진은 밖으로 보내지 않아요.\n기본 방식은 사진에서 제품이나 고장 난 곳을 알아보지 못해요. 그래서 증상을 고르거나 적어 주셔야 해요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "AI 없이",
+        "기본 진단",
+        "기본 방식",
+        "동의 거부"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "aiAskView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "runDiagnose"
+        },
+        {
+          "path": "preview/src/demo.ts"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#photo-storage",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "제 사진은 저장되나요?",
+      "content": "고칠지도는 사진과 동영상을 저장하지 않아요. AI 진단에 동의하지 않으면 사진은 기기 밖으로 나가지 않아요.\nAI 진단에 동의하면 진단할 때 사진과 증상 설명을 미국의 무료 AI(먼저 Google Gemini, 막히면 OpenRouter를 거친 무료 모델)로 보내요. 무료 AI라서 보낸 내용이 AI 회사의 학습에 쓰이거나 직원이 볼 수 있고, 고칠지도가 막거나 지울 수 없어요. 얼굴, 서류, 집 주소가 나오지 않게 물건만 찍어 주세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "사진 저장",
+        "개인정보",
+        "AI 학습",
+        "구글",
+        "미국",
+        "국외 이전"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/privacy.html"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "photoNote"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "aiAskView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#retention",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "서버에 저장한 기록은 언제 지워지나요?",
+      "content": "서버 저장에 동의한 진단 기록은 1년 보관하고 자동으로 지워요. 1년 동안 쓰지 않은 익명 번호도 지워져요. 그 전이라도 첫 화면의 \"기록 지우기\"를 누르면 바로 지워져요.\n브라우저 데이터를 지우면 내 기록과 이어 주는 익명 번호가 사라져서 서버 기록을 다시 볼 수 없어요. 그 기록은 1년 뒤 자동으로 지워져요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "보관 기간",
+        "1년",
+        "삭제",
+        "파기",
+        "기록"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/privacy.html"
+        },
+        {
+          "path": "supabase/schema.sql",
+          "symbol": "purge_expired_data"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#cost-accuracy",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "화면에 나온 수리비가 정확한가요?",
+      "content": "참고하는 값이고 견적이 아니에요. 실제 값은 점검한 뒤 달라질 수 있어요. 값 옆에 출처를 적고, 근거가 없는 값에는 \"어림한 값\"이라고, 표에서 가져온 새 제품 가격에는 \"예시 가격\"이라고 적어요.\n세탁기와 냉장고는 공식 가격이 아닌 참고 범위예요. 출장비가 따로 붙을 수 있으니 맡기기 전에 \"고치는 값과 출장비가 모두 얼마예요?\"라고 물어보세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "수리비",
+        "가격",
+        "예시 가격",
+        "어림한 값",
+        "견적",
+        "출장비"
+      ],
+      "sources": [
+        {
+          "path": "preview/README.md"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "costCells"
+        },
+        {
+          "path": "app/src/data/faults.ts",
+          "symbol": "REF_SOURCE"
+        },
+        {
+          "path": "app/src/data/repair-links.ts",
+          "symbol": "visitFeeText"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#washer-fridge",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "세탁기와 냉장고는 왜 고칠지 바꿀지 안 알려 주나요?",
+      "content": "회사들이 고장별 수리비를 공개하지 않아서 비교할 공식 값이 없기 때문이에요. 대신 짐작한 원인, 참고 수리비 범위, 출장비 안내, 서비스센터 연결을 보여 드려요.\n수리점에서 들은 값이 새 제품 값의 60%(5년 넘게 쓴 제품은 30%)를 넘으면 바꾸는 게 나을 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "세탁기",
+        "냉장고",
+        "결론 없음",
+        "참고 범위"
+      ],
+      "sources": [
+        {
+          "path": "preview/README.md"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "otherView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#danger",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "탄 냄새가 나거나 불꽃이 튀어요. 어떻게 해야 하나요?",
+      "content": "바로 전원을 끄고 코드를 뽑으세요. 고칠 때까지 다시 켜지 마세요. 직접 열거나 고치지 말고 서비스센터에 맡기세요.\n휴대폰 배터리가 부풀었으면 바로 쓰지 말고, 누르거나 뜯지 말고 서비스센터에 가져가세요. 전자레인지는 전원을 꺼도 안에 높은 전기가 남아 있으니 절대 분해하지 마세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "탄 냄새",
+        "연기",
+        "불꽃",
+        "스파크",
+        "감전",
+        "배터리 부풀음",
+        "안전",
+        "위험"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/checks.ts",
+          "symbol": "STOP_NOW"
+        },
+        {
+          "path": "app/src/lib/recommend.ts"
+        },
+        {
+          "path": "app/src/data/faults.ts"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#disposal",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "고칠 수 없으면 어떻게 버리나요?",
+      "content": "세탁기와 냉장고 같은 큰 가전은 폐가전 무상 방문수거(1599-0903, 평일 8~18시)를 예약해요. 작은 가전 1개는 가까운 주민센터의 폐가전 수거함에 넣어요.\n옷·신발·가방은 깨끗하면 기부하고, 많이 낡았으면 의류수거함에 넣어요. 바꾸기 결과 화면에서 2km 안의 수거함을 3곳까지 찾아볼 수 있어요. 자료가 있는 시군구에서만 나와요.\n확인 필요: 폐가전 규칙은 서울 강동구청 안내를 바탕으로 했고 지역마다 다를 수 있어요. 사는 곳의 주민센터에 확인해 주세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "폐가전 규칙은 서울 강동구청 안내를 바탕으로 했고 지역마다 다를 수 있어요. 사는 곳의 주민센터에 확인해 주세요."
+      ],
+      "tags": [
+        "버리기",
+        "폐가전",
+        "방문수거",
+        "의류수거함",
+        "기부",
+        "주민센터"
+      ],
+      "sources": [
+        {
+          "path": "app/src/data/repair-links.ts",
+          "symbol": "eWasteAnswer"
+        },
+        {
+          "path": "app/src/data/repair-links.ts",
+          "symbol": "REPLACE_NOTE"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#warranty",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "무상 수리(보증) 기간이 남았는지 알 수 있나요?",
+      "content": "고칠지도에는 제품의 보증 기간을 조회하는 기능이 없어요.\n확인 필요: 제품별 보증 기간은 고칠지도 자료에 없어요. 산 날짜와 모델명을 준비해 만든 회사의 서비스센터에 물어보세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "needs_check",
+      "needsCheck": [
+        "제품별 보증 기간은 고칠지도 자료에 없어요. 산 날짜와 모델명을 준비해 만든 회사의 서비스센터에 물어보세요."
+      ],
+      "tags": [
+        "보증",
+        "무상 수리",
+        "보증 기간",
+        "AS"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "otherView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#error-code",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "세탁기에 OE 같은 오류 코드가 떠요. 무슨 뜻인가요?",
+      "content": "고칠지도의 고장 자료에는 회사별 오류 코드의 뜻이 들어 있지 않아요. 코드만 적으면 기본 방식은 원인을 찾지 못할 수 있으니 \"물이 안 빠져요\"처럼 증상을 함께 적어 주세요.\n확인 필요: 오류 코드의 뜻은 제품 설명서나 만든 회사의 서비스센터에서 확인해 주세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "needs_check",
+      "needsCheck": [
+        "오류 코드의 뜻은 제품 설명서나 만든 회사의 서비스센터에서 확인해 주세요."
+      ],
+      "tags": [
+        "오류 코드",
+        "에러 코드",
+        "OE",
+        "4C",
+        "IE",
+        "세탁기"
+      ],
+      "sources": [
+        {
+          "path": "app/src/data/symptom-words.ts"
+        },
+        {
+          "path": "app/src/data/faults.ts",
+          "symbol": "UNPRICED_FAULTS"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#change-device",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "휴대폰을 바꿔도 지난 진단을 볼 수 있나요?",
+      "content": "아니요. 로그인이 없고 기록은 진단한 기기의 브라우저와만 이어져 있어요. 다른 기기나 다른 브라우저로 기록을 옮기는 기능은 없어요. 남기고 싶은 결과는 \"가족에게 결과 보내기\"로 글을 보내 두세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "기기 변경",
+        "다른 기기",
+        "옮기기",
+        "기록 이전"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/cloud.js",
+          "symbol": "session"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "homeView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#app-store",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "앱스토어에서 앱으로 받을 수 있나요?",
+      "content": "지금은 웹 주소로 여는 시험판이에요. 휴대폰 앱은 준비용 파일만 있고, 자료에는 실제 빌드를 아직 해 보지 못했다고 적혀 있어요.\n확인 필요: 스토어에 올리는 날짜는 정해진 자료가 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "스토어에 올리는 날짜는 정해진 자료가 없어요."
+      ],
+      "tags": [
+        "앱",
+        "앱스토어",
+        "플레이스토어",
+        "설치",
+        "출시"
+      ],
+      "sources": [
+        {
+          "path": "mobile/README.md"
+        },
+        {
+          "path": "docs/13_api-v1.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-02#contact",
+      "documentId": "GCJ-DOC-02",
+      "documentTitle": "고칠지도 자주 묻는 질문",
+      "heading": "궁금한 점이나 문제는 어디에 물어보나요?",
+      "content": "처리방침에 적힌 문의처는 GitHub 문의 게시판(https://github.com/HCB22/ai-productmanager/issues)이에요. 누구나 볼 수 있는 곳이니 이름, 전화번호, 주소는 적지 마세요.\n확인 필요: 고칠지도의 문의 전화, 이메일, 답변까지 걸리는 시간은 자료에 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "고칠지도의 문의 전화, 이메일, 답변까지 걸리는 시간은 자료에 없어요."
+      ],
+      "tags": [
+        "문의",
+        "고객센터",
+        "연락처",
+        "신고"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/privacy.html"
+        },
+        {
+          "path": "preview/diagnose/location-terms.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#ai-diagnosis",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "AI 진단",
+      "content": "사진이나 증상 설명을 AI가 보고 고장 원인을 짐작하는 기능이에요. 따로 동의한 사람만 쓰고, 사진 없이 설명만으로도 돼요.\n보내는 것은 증상, 물건 종류, 적은 제품 이름, 올린 사진(동영상은 장면과 소리 그림)과 라벨 사진이에요. 닉네임과 위치는 보내지 않고, 글 속의 전화번호와 이메일 모양은 가려요.\nAI는 Google Gemini에 먼저 묻고, 막히면 OpenRouter의 무료 모델에 물어요. AI의 답은 고칠지도의 고장 목록에 있는 원인만 받아요. 위험한 고장을 직접 고치라고 하면 서비스센터로 바꿔요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "AI",
+        "Gemini",
+        "OpenRouter",
+        "사진 분석",
+        "원인"
+      ],
+      "sources": [
+        {
+          "path": "docs/11_ai-openrouter.md"
+        },
+        {
+          "path": "supabase/functions/ai-diagnose/index.ts"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "aiPayload"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#basic-diagnosis",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "기본 진단 (AI 없이)",
+      "content": "증상 글자를 정해 둔 고장 목록과 맞춰 원인을 짐작하는 기능이에요. 동의하지 않았거나 AI가 답하지 못할 때 써요.\n맞는 고장이 없으면 원인을 지어내지 않고 \"어디가 고장 났는지 알아보지 못했어요\"라고 알려요. 오류 화면에서 증상만으로 보기를 고르면 인터넷이 끊겨 있어도 쓸 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "기본 진단",
+        "규칙",
+        "오프라인",
+        "인터넷 없이",
+        "증상만으로"
+      ],
+      "sources": [
+        {
+          "path": "preview/src/demo.ts"
+        },
+        {
+          "path": "app/src/lib/demo.ts"
+        },
+        {
+          "path": "app/src/data/symptom-words.ts"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "runDiagnose"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#verdict",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "고칠지 바꿀지 결론",
+      "content": "결론은 AI가 아니라 정해진 규칙이 계산해요. 수리비의 높은 값을 새 제품 가격의 가운데 값과 비교하고, 위에서부터 처음 맞는 줄로 정해요.\n1. 쉬운 고장이고 수리비가 20% 이하이면 직접 고치기\n2. 수리비가 60% 이상이면 바꾸기\n3. 5년 이상 썼고 수리비가 30% 이상이면 바꾸기\n4. 수리비가 40% 이하이면 고치기\n5. 나머지는 고민해 보기\n위험한 증상이면 쉬운 고장으로 보지 않아요. 세탁기, 냉장고, \"그 외\" 가전은 결론을 내지 않아요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "결론",
+        "판정",
+        "기준",
+        "60%",
+        "30%",
+        "40%",
+        "20%",
+        "고치기",
+        "바꾸기"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/verdict.ts",
+          "symbol": "decide"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#recommend",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "직접 고치기와 맡기기 추천",
+      "content": "결론 바로 아래에서 직접 고칠지, 서비스센터나 수선집에 맡길지 한 가지를 까닭과 함께 추천해요. 위험한 증상, 전문가가 고칠 고장, 안전 주의가 있는 고장은 직접 고치라고 하지 않아요. 바꾸기 결론이면 이 추천은 나오지 않아요.\n맡기거나 바꾸기 전에는 콘센트, 멀티탭, 충전선처럼 집에서 먼저 볼 수 있는 확인을 알려 줘요. 탄 냄새나 누수가 있으면 다시 꽂아 보라고 하지 않아요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "추천",
+        "직접 고치기",
+        "AS",
+        "서비스센터",
+        "수선집",
+        "안전"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/recommend.ts"
+        },
+        {
+          "path": "app/src/lib/verdict.ts",
+          "symbol": "routeForVerdict"
+        },
+        {
+          "path": "app/src/lib/checks.ts"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#price-compare",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "수리비와 새 제품 가격 비교",
+      "content": "새 제품 가격은 직접 적은 가격, AI가 추정한 가격, 온라인 판매 가격, 예시 가격 순서로 골라요. 지금 진단 화면은 AI의 가격 추정을 받지 않아요.\n온라인 판매 가격은 국가데이터처 자료에서 하루 한 번 모으고 드라이기, 선풍기, 패딩·점퍼, 청바지, 운동화, 구두에만 있어요. 나머지는 예시 가격이에요.\n휴대폰과 이어폰은 기종별 수리비를 보여 줘요. 표에 없는 기종은 비슷한 기종 묶음의 범위로 알려 줘요. 진단이 안 될 때도 고장별 수리비 표는 볼 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "수리비",
+        "가격 비교",
+        "온라인 판매가",
+        "예시 가격",
+        "기종별"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/price.ts"
+        },
+        {
+          "path": "app/src/lib/costs.ts"
+        },
+        {
+          "path": "app/src/data/models.ts"
+        },
+        {
+          "path": "docs/14_data-collection.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#repair-contact",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "서비스센터와 수리점 연결",
+      "content": "만든 회사를 알면 그 회사의 서비스센터를 먼저 알려 줘요. 번호는 삼성 1588-3366, LG 1544-7777, 쿠쿠 1588-8899(렌탈은 1577-0010), 다이슨 1588-4253, 쿠첸 1577-2797, SK매직 1600-6446, 샤오미 070-8015-1154, 애플 080-333-4000이에요. 전화하기 전에 공식 홈페이지에서 한 번 더 확인해 주세요.\n회사를 모르면 라벨의 제조원, 산 곳, 근처 수리점 순서로 안내해요. 업체가 수리를 거부하면 1372 소비자상담센터에 물어볼 수 있어요.\n확인 필요: 코웨이, 위니아, 필립스는 공식 번호를 확인하지 못해서 번호 대신 홈페이지를 알려 줘요. 고칠지도와 제휴한 수리점은 아직 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "코웨이, 위니아, 필립스는 공식 번호를 확인하지 못해서 번호 대신 홈페이지를 알려 줘요. 고칠지도와 제휴한 수리점은 아직 없어요."
+      ],
+      "tags": [
+        "서비스센터 번호",
+        "전화번호",
+        "삼성",
+        "LG",
+        "쿠쿠",
+        "다이슨",
+        "쿠첸",
+        "SK매직",
+        "샤오미",
+        "애플",
+        "코웨이",
+        "위니아",
+        "필립스",
+        "1372"
+      ],
+      "sources": [
+        {
+          "path": "app/src/data/repair-links.ts",
+          "symbol": "MAKERS"
+        },
+        {
+          "path": "app/src/lib/contacts.ts",
+          "symbol": "contactSteps"
+        },
+        {
+          "path": "app/src/data/repair-shops.ts",
+          "symbol": "PARTNER_SHOPS"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#nearby",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "가까운 수리점 찾기",
+      "content": "카카오맵에서 서비스센터, 수리점, 수선집을 최대 3곳 찾아 이름, 주소, 거리, 전화, 길찾기를 보여 줘요. 현재 위치로 찾으면 20km 안에서 가까운 순서예요.\n위치는 동의하고 버튼을 누를 때만 카카오에 보내고 고칠지도는 저장하지 않아요. 동의하지 않으면 동네 이름으로 찾아요. 예약 기능은 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "카카오맵",
+        "위치",
+        "20km",
+        "거리",
+        "길찾기"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "searchPlaces"
+        },
+        {
+          "path": "preview/diagnose/location-terms.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#clothing-bin",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "가까운 의류수거함 찾기",
+      "content": "옷, 신발, 가방을 바꾸라는 결과에서 2km 안의 의류수거함을 최대 3곳까지 지도와 목록으로 보여 줘요.\n자료는 전국의류수거함표준데이터이고 2026-12-30에 받은 44개 시군구, 약 14,000곳이 들어 있어요. 자료가 없는 지역은 카카오맵과 네이버 지도 검색으로 이어 줘요. 수거함이 옮겨졌거나 없어졌을 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "의류수거함",
+        "옷 버리기",
+        "헌옷",
+        "2km",
+        "지역"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/bins.js"
+        },
+        {
+          "path": "preview/diagnose/bins.json"
+        },
+        {
+          "path": "preview/README.md"
+        },
+        {
+          "path": "preview/diagnose/location-terms.html"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#weather",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "날씨: 수리점 가기 좋은 날",
+      "content": "첫 화면에서 날씨를 보고 수리점에 가기 좋은 날을 알려 줘요. 위치에 동의하거나 17개 시·도 가운데 하나를 고르면 볼 수 있어요.\n추운 날의 배터리나 습한 날의 옷·신발처럼 날씨 때문일 수 있는 증상에는 결과 화면에도 안내가 나와요. 날씨는 고치기·바꾸기 결론을 바꾸지 않아요. 설, 추석, 대체공휴일은 반영하지 못하니 가기 전에 전화로 확인하세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "날씨",
+        "가기 좋은 날",
+        "지역 고르기",
+        "배터리",
+        "습기"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/weather.js"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "wxHtml"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#energy",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "냉장고와 세탁기 전기 사용량",
+      "content": "냉장고, 김치냉장고, 세탁기의 결과 화면에서 모델명으로 등록된 전기 사용량을 찾고 새로 살 제품과 비교할 수 있어요. 버튼을 누를 때만 찾아요.\n새 제품일 때 정해진 방법으로 잰 값이라 실제 사용량과 달라요. 고치기·바꾸기 결론은 바꾸지 않아요. 오래된 제품은 등록돼 있지 않을 수 있고, 위험한 증상이 있으면 보이지 않아요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "전기 사용량",
+        "전기요금",
+        "에너지",
+        "등급",
+        "모델명",
+        "김치냉장고"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/energy.js"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "enHtml"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#feedback",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "의견 보내기와 수리 결과 알려 주기",
+      "content": "결과 아래의 \"도움이 됐나요?\"에서 👍나 👎를 누를 수 있어요. 세탁기, 냉장고, \"그 외\" 가전의 결과에는 없어요.\n서버 저장에 동의한 지난 진단을 열면 실제 고장 원인과 낸 돈을 알려 줄 수 있어요. 서로 다른 5명 이상 모인 값만 이름 없이 수리비 안내에 써요.\n서비스센터 안내의 \"전화번호가 틀렸어요\"를 누르면 물건 종류와 회사 이름만 보내요.\n확인 필요: 신고한 번호를 고치는 데 걸리는 시간은 정해진 자료가 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "신고한 번호를 고치는 데 걸리는 시간은 정해진 자료가 없어요."
+      ],
+      "tags": [
+        "도움이 됐나요",
+        "피드백",
+        "수리 결과",
+        "낸 돈",
+        "전화번호가 틀렸어요",
+        "신고"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "reportForm"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "wrongBody"
+        },
+        {
+          "path": "app/src/lib/costs.ts",
+          "symbol": "withPaid"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#privacy",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "개인정보와 동의",
+      "content": "동의는 기록 저장, AI 진단, 위치 이용 세 가지로 나눠 받고, 모두 거절해도 진단할 수 있어요. 이름, 전화번호, 주소, 이메일은 받지 않아요.\n위치는 만 14세 미만이면 쓸 수 없어요. 자세한 내용은 진단 화면의 \"개인정보 처리방침\"(v11)과 \"위치 이용약관\"(v3)에 있어요. 문서와 다르면 화면의 처리방침과 약관이 맞아요.\n확인 필요: AI 진단을 쓸 수 있는 나이 기준은 화면에 없어요. 정식 공개 전에 정해야 할 일로 남아 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "AI 진단을 쓸 수 있는 나이 기준은 화면에 없어요. 정식 공개 전에 정해야 할 일로 남아 있어요."
+      ],
+      "tags": [
+        "개인정보",
+        "동의",
+        "처리방침",
+        "나이",
+        "만 14세",
+        "익명"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/privacy.html"
+        },
+        {
+          "path": "preview/diagnose/location-terms.html"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "consentView"
+        },
+        {
+          "path": "docs/11_ai-openrouter.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-03#support-browser",
+      "documentId": "GCJ-DOC-03",
+      "documentTitle": "고칠지도 주요 기능 설명서",
+      "heading": "화면과 기기 지원",
+      "content": "웹 브라우저에서 써요. 말로 설명하기는 마이크를 허락해야 하고, 자료에는 크롬, 엣지, 삼성 인터넷에서 된다고 적혀 있어요. 결과 읽어 주기는 휴대폰이나 크롬, 엣지에서 들을 수 있다고 안내해요.\n확인 필요: 지원하는 기기와 브라우저 버전의 정식 목록은 없어요. 아이폰 사파리에서 말로 설명하기가 되는지도 자료로 확인하지 못했어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "지원하는 기기와 브라우저 버전의 정식 목록은 없어요. 아이폰 사파리에서 말로 설명하기가 되는지도 자료로 확인하지 못했어요."
+      ],
+      "tags": [
+        "브라우저",
+        "크롬",
+        "엣지",
+        "삼성 인터넷",
+        "아이폰",
+        "안드로이드",
+        "지원 기기"
+      ],
+      "sources": [
+        {
+          "path": "preview/README.md"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "speakBtn"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#offline",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "인터넷이 끊겨 있어요",
+      "content": "화면: \"인터넷이 끊겨 있어요. 와이파이나 데이터가 켜져 있는지 확인한 뒤 다시 시도해 주세요.\"\n까닭: 진단을 누를 때 기기가 인터넷에 이어져 있지 않았어요.\n할 일: 와이파이나 데이터를 켜고 \"다시 시도\"를 누르세요. 고른 물건, 사진, 증상은 그대로 있어요. 증상을 골랐다면 증상만으로 먼저 볼 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "인터넷 끊김",
+        "와이파이",
+        "데이터",
+        "오프라인",
+        "잠시 후 다시 시도해 주세요"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "errorView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#photo-slow",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "사진 확인이 너무 오래 걸려서 멈췄어요",
+      "content": "화면: \"사진 확인이 너무 오래 걸려서 멈췄어요. 인터넷이 느릴 때 이럴 수 있어요.\"\n까닭: 사진을 확인하는 기능(약 14MB)을 받거나 확인하는 일이 30초 안에 끝나지 않았어요.\n할 일: 와이파이처럼 빠른 인터넷에서 \"다시 시도\"를 누르거나, 증상을 골랐다면 \"사진 확인 없이 증상만으로 보기\"를 누르세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "느림",
+        "오래 걸림",
+        "멈춤",
+        "사진 확인",
+        "30초"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "PHOTO_MS"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#photo-check-fail",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "사진을 확인하는 기능을 불러오지 못했어요",
+      "content": "화면: \"사진을 확인하는 기능을 불러오지 못했어요.\" 또는 \"사진 확인과 AI가 모두 답하지 못했어요.\"\n까닭: 사진 확인 기능이나 AI 서버에서 답을 받지 못했어요.\n할 일: 잠시 후 \"다시 시도\"를 누르세요. 계속 안 되면 증상만으로 보거나, 같은 화면의 고장별 수리비 표와 서비스센터 버튼을 쓰세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "사진 확인",
+        "불러오지 못함",
+        "AI가 모두 답하지 못했어요"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "errorView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "loadPhotoCheck"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#bad-photo",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "사진을 다시 찍어 주세요",
+      "content": "화면: \"사진을 다시 찍어 주세요. 사진에서 고장 난 물건이 보이지 않아요.\"\n까닭: 사진에서 고른 물건을 알아보지 못했어요. 어둡거나 물건이 잘렸을 때, 또는 풍경이나 음식 사진일 때 나와요.\n할 일: 밝은 곳에서 물건이 화면에 다 들어오게 다시 찍으세요. 제대로 찍었는데도 나오면 증상을 고르고 \"사진 확인 없이 증상만으로 보기\"를 누르세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "엉뚱한 사진",
+        "사진 다시",
+        "물건이 안 보임",
+        "재촬영"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "unsureView"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#unsure",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "어디가 고장 났는지 알아보지 못했어요",
+      "content": "까닭: 사진이나 증상이 고장 목록과 맞지 않았어요. 원인을 지어내지 않으려고 결론과 새 제품 값을 보여 주지 않아요.\n할 일: \"다시 시도\"를 누르고 언제, 어떻게 안 되는지 더 자세히 적거나, 고장 난 곳이 잘 보이게 다시 찍으세요. 그래도 모르면 같은 화면의 고장별 수리비 표를 보고 서비스센터나 수선집에 바로 물어보세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "모르겠음",
+        "원인 없음",
+        "진단 실패",
+        "잘 모르겠어요"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "unsureView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#looks-ok",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "사진에서는 고장이 안 보여요",
+      "content": "까닭: AI가 물건은 알아봤지만 겉에서 고장 난 곳을 찾지 못했어요. 전원, 소리, 온도 고장은 사진에 안 보일 수 있어요. 멀쩡하다는 뜻이 아니에요.\n할 일: \"다시 시도\"를 누르고 어떤 점이 이상한지 증상을 고르세요. 소리가 이상하면 30초 안의 동영상을 올려 보세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "멀쩡해 보임",
+        "정상",
+        "겉으로는 멀쩡"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "unsureView"
+        },
+        {
+          "path": "docs/11_ai-openrouter.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#ai-busy",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "AI가 지금 붐벼요 또는 AI 답이 너무 늦어요",
+      "content": "화면: \"AI가 지금 붐벼서 이번에는 기본 방식으로 살펴봤어요.\" 또는 \"AI 답이 너무 늦어서 이번에는 기본 방식으로 살펴봤어요.\"\n까닭: 무료 AI를 여럿이 함께 써서 한도에 걸리거나 답이 늦을 때가 있어요. 이때 나온 결과는 AI가 아니라 기본 방식의 결과예요.\n할 일: 잠시 후 다시 진단하면 AI로 볼 수 있어요. 서버가 AI의 실패를 확인하면 횟수를 돌려드려요(하루 5번까지).",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "AI 붐빔",
+        "AI 지연",
+        "기본 방식으로 살펴봤어요",
+        "시간 초과"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "AI_FAIL"
+        },
+        {
+          "path": "supabase/schema.sql",
+          "symbol": "ai_quota_refund"
+        },
+        {
+          "path": "docs/11_ai-openrouter.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#ai-quota",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "오늘 AI 분석을 다 썼어요",
+      "content": "화면: \"오늘 AI 분석을 다 쓰셨어요(하루 5번).\" 또는 \"오늘 AI 분석이 모두 찼어요.\"\n까닭: 앞의 말은 내가 오늘 5번을 다 쓴 것이고, 뒤의 말은 모든 사용자가 함께 쓰는 하루 40번이 찬 것이에요.\n할 일: 오늘은 기본 방식으로 진단할 수 있어요. AI 진단은 한국 시간 자정이 지나면 다시 쓸 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "하루 5번",
+        "횟수 초과",
+        "모두 찼어요",
+        "한도"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "AI_FAIL"
+        },
+        {
+          "path": "supabase/schema.sql",
+          "symbol": "ai_quota_take"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#slow",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "평소보다 늦어지고 있어요",
+      "content": "까닭: 8초가 넘게 걸리면 나와요. AI 진단은 30초쯤 걸릴 수 있어요.\n할 일: 더 기다리거나, 증상을 골랐다면 \"기다리지 않고 증상만으로 보기\"를 누르세요(사진이 없으면 \"기다리지 않고 AI 없이 보기\"). \"그만두고 앞 화면으로\"를 눌러도 고른 내용은 남아 있어요. 내용을 바꾸지 않고 바로 다시 누르면 새로 보내지 않고 먼저 보낸 AI 요청의 답을 이어서 기다려요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "로딩",
+        "기다림",
+        "늦음",
+        "8초"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "loadingView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "SLOW_MS"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#video",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "동영상이 올라가지 않아요",
+      "content": "화면: \"동영상이 너무 커요(200MB까지)\", \"동영상을 읽는 데 너무 오래 걸려서 멈췄어요\", \"동영상을 열 수 없어요\"\n할 일: 30초 안으로 짧게 다시 찍거나 사진으로 올려 주세요. \"소리를 읽지 못했어요\"라고 나오면 장면만으로 살펴본 것이니, 어떤 소리인지 증상에 적어 주세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "동영상",
+        "용량",
+        "200MB",
+        "30초",
+        "열 수 없어요"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/media.ts",
+          "symbol": "MAX_VIDEO_MB"
+        },
+        {
+          "path": "app/src/lib/media.ts",
+          "symbol": "SLOW_VIDEO"
+        },
+        {
+          "path": "preview/diagnose/ui.js"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#mic",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "말로 설명하기가 안 돼요",
+      "content": "화면: \"말소리가 안 들렸어요. 다시 눌러 말해 주세요.\" 또는 \"이 화면에서는 말하기를 쓸 수 없어요. 아래에 적어 주세요.\"\n까닭: 마이크를 허락하지 않았거나 브라우저가 말하기를 지원하지 않아요. 지원하지 않으면 버튼이 아예 보이지 않아요.\n할 일: 브라우저 설정에서 마이크를 허락하거나 크롬, 엣지, 삼성 인터넷으로 여세요. 증상은 글로 적거나 보기에서 골라도 돼요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "마이크",
+        "음성 입력",
+        "말소리",
+        "권한"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "toggleMic"
+        },
+        {
+          "path": "preview/README.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#tts",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "결과 읽어 주기에서 소리가 안 나요",
+      "content": "화면: \"이 화면에서는 소리가 나오지 않아요.\"\n할 일: 휴대폰이나 크롬, 엣지 브라우저에서 열어 보세요. 그래도 안 되면 기기 설정의 \"텍스트 음성 변환\"에 한국어를 추가해 주세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "읽어 주기",
+        "소리 안 남",
+        "음성",
+        "한국어 음성"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "speakBtn"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#location",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "위치를 쓸 수 없거나 가까운 곳을 못 찾아요",
+      "content": "\"위치를 쓸 수 없어요\"가 나오면 동네 이름을 적고 \"이 동네에서 찾기\"를 누르세요. 위치를 쓰려면 휴대폰이나 브라우저 설정에서 이 사이트의 위치 권한을 켜야 해요.\n\"지금은 찾을 수 없어요\"나 \"가까운 곳을 못 찾았어요\"가 나오면 함께 나온 지도 버튼으로 찾아보세요.\n\"이 근처는 수거함 자료가 아직 없어요\"는 그 지역의 의류수거함 자료가 없다는 뜻이에요. 지도 버튼으로 찾아보세요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "위치 오류",
+        "위치 권한",
+        "지도",
+        "못 찾음",
+        "수거함 자료 없음"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "nearView"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#weather-energy",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "날씨나 전기 사용량을 불러오지 못했어요",
+      "content": "날씨가 안 나와도 진단은 그대로 쓸 수 있어요. \"다시 불러오기\"를 누르거나 지역을 바꿔 보세요.\n\"지금은 전기 사용량을 불러오지 못했어요\"라고 나오면 잠시 후 다시 누르세요. \"등록된 제품에서 찾지 못했어요\"가 나오면 라벨의 모델명을 영문과 숫자까지 똑같이 적었는지 보세요. 오래된 제품은 자료에 없을 수 있어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "날씨 오류",
+        "전기 사용량 오류",
+        "모델명",
+        "등록된 제품"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "wxHtml"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "enFind"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#save-fail",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "서버에 저장하지 못했거나 지난 기록이 안 보여요",
+      "content": "\"이 진단을 서버에 저장하지 못했어요\"가 나와도 이 기기의 지난 진단에는 남아 있어요.\n\"서버에 저장된 기록을 지금 불러오지 못했어요\"가 나오면 인터넷을 확인하고 나중에 다시 여세요. 그동안은 이 기기의 기록만 보여요.\n\"서버 기록은 아직 지우지 못했어요\"가 나오면 인터넷을 확인하고 \"서버 기록 다시 지우기\"를 꼭 눌러 주세요.\n브라우저 데이터를 지웠거나 다른 기기로 열었다면 예전 기록을 다시 볼 수 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "저장 실패",
+        "기록 안 보임",
+        "기록 삭제 실패",
+        "의견 저장"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "homeView"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "saveNote"
+        },
+        {
+          "path": "preview/diagnose/cloud.js"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#price-input",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "산 가격이나 낸 돈을 읽지 못했어요",
+      "content": "까닭: 적은 글에서 금액을 알아보지 못했어요.\n할 일: \"3만원\"이나 \"30000\"처럼 적어 주세요. 산 가격은 선택이라 비워 두어도 진단할 수 있어요. 수리 결과의 낸 돈은 300만원까지 적을 수 있고, 무상 수리였다면 \"무료\"라고 적으면 돼요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "가격 입력",
+        "숫자",
+        "만원",
+        "금액 오류"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "priceNote"
+        },
+        {
+          "path": "preview/diagnose/ui.js",
+          "symbol": "sendReport"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-04#other-problem",
+      "documentId": "GCJ-DOC-04",
+      "documentTitle": "고칠지도 오류 대응 안내서",
+      "heading": "안내서에 없는 문제가 생겼어요",
+      "content": "화면을 새로 고치고, 안 되면 다른 브라우저로 열어 보세요. 그래도 안 되면 GitHub 문의 게시판(https://github.com/HCB22/ai-productmanager/issues)에 어떤 화면에서 무슨 말이 나왔는지 적어 주세요. 이름, 전화번호, 주소는 적지 마세요.\n급하게 고쳐야 하는 물건은 고칠지도를 기다리지 말고 만든 회사의 서비스센터에 바로 전화하세요.\n확인 필요: 서비스 장애나 점검을 미리 알리는 곳은 자료에 없어요.",
+      "version": "1.0.0",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "서비스 장애나 점검을 미리 알리는 곳은 자료에 없어요."
+      ],
+      "tags": [
+        "그 밖의 오류",
+        "접속 안 됨",
+        "장애",
+        "점검",
+        "문의"
+      ],
+      "sources": [
+        {
+          "path": "preview/diagnose/privacy.html"
+        },
+        {
+          "path": "docs/15_monitoring.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#ai-codes",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "AI 진단 서버의 오류 코드",
+      "content": "- 400 bad_request: 물건 번호가 없거나, 사진과 설명이 모두 없거나, 사진이 너무 큼\n- 401 no_user: 익명 로그인 토큰이 없거나 만료됨\n- 403 no_consent: AI 진단 동의가 없거나 철회됨\n- 405 method: POST가 아닌 방법으로 부름\n- 429 user_limit, global_limit: 한 사람 하루 5번, 전체 하루 40번을 넘음\n- 429 busy: 무료 AI의 한도나 혼잡\n- 502 upstream, timeout, bad_answer: AI 회사 오류, 늦음, 읽을 수 없는 답\n- 503 no_key: 서버에 AI 키가 하나도 없음\n사용자 화면은 이 오류들이 나면 기본 진단으로 넘어가요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "no_user",
+        "no_consent",
+        "user_limit",
+        "global_limit",
+        "busy",
+        "upstream",
+        "timeout",
+        "bad_answer",
+        "no_key",
+        "bad_request",
+        "429",
+        "502",
+        "503"
+      ],
+      "sources": [
+        {
+          "path": "docs/11_ai-openrouter.md"
+        },
+        {
+          "path": "supabase/functions/ai-diagnose/index.ts"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#ai-fail-steps",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "AI 진단이 계속 실패할 때 확인 순서",
+      "content": "1. 오류 코드를 봐요. no_key면 Supabase의 Edge Functions Secrets에 GEMINI_API_KEY나 OPENROUTER_API_KEY가 있는지 확인해요. 키 값은 채팅, 문서, GitHub에 적지 않아요.\n2. busy면 Google AI Studio의 사용 한도를 봐요. 시간이 지나야 풀리는 경우가 있어요.\n3. upstream이면 응답의 detail에서 모델마다 실패한 까닭을 봐요. 없어진 모델이면 비밀 값 GEMINI_MODELS로 바꿀 수 있어요.\n4. OpenRouter에서 404 \"ZDR violation\"이 나오면 계정의 Privacy 설정에서 무료 모델 허용과 ZDR 전용 설정을 확인해요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "AI 장애",
+        "키",
+        "한도",
+        "모델",
+        "OpenRouter 설정"
+      ],
+      "sources": [
+        {
+          "path": "docs/11_ai-openrouter.md"
+        },
+        {
+          "path": "docs/15_monitoring.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#monitor",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "서비스 모니터링 화면의 경고",
+      "content": "관리자 계정으로 로그인해서 보는 화면이에요. 세 가지를 기준과 비교해요.\n- AI 사용량: 하루 한도의 80%(32번) 이상이면 경고\n- AI 답변 실패율: 지난 7일에 20% 이상이면 경고. 물어본 것이 10번이 안 되면 \"확인 못 함\"\n- 새 제품 가격: 14일을 넘었거나 가격이 없는 물건이 있으면 경고\n화면을 열 때와 \"새로 고침\"을 누를 때만 확인하고, 경고를 알림으로 보내지는 않아요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "모니터링",
+        "경고",
+        "80%",
+        "20%",
+        "14일",
+        "사용량",
+        "실패율"
+      ],
+      "sources": [
+        {
+          "path": "docs/15_monitoring.md"
+        },
+        {
+          "path": "preview/monitor/monitor-core.js"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#agent",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "모니터링 에이전트의 이상 감지",
+      "content": "관리자가 버튼을 누르면 DB, AI 진단 서버, 판정 API, 요금표 수집, 요금 변경, 진단이 맞은 비율 6가지를 확인하고 대응 방안을 보여 줘요. 문제가 있을 때만 AI에게 한 번 물어요. 요금표를 다시 수집하는 일은 사람이 승인해야 해요.\n진단이 맞은 비율은 실제 원인을 아는 수리 결과가 10건 모일 때까지 \"확인 못 함\"으로 나와요. 고장이 아니에요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "에이전트",
+        "이상 감지",
+        "대응 방안",
+        "상태 확인"
+      ],
+      "sources": [
+        {
+          "path": "preview/admin/agent-core.js"
+        },
+        {
+          "path": "docs/15_monitoring.md"
+        },
+        {
+          "path": "docs/superpowers/specs/2026-12-30-monitoring-agent-design.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#collect",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "자동 수집이 멈추거나 막혔을 때",
+      "content": "- \"25시간 넘게 멈춤\": 데이터베이스의 cron.job_run_details와 net._http_response 기록에서 마지막 실행 결과를 봐요.\n- \"저쪽에서 막음\": 그 사이트가 서버 접속을 막은 것이에요. 피해 가지 말고 그 수집을 끄고 사람이 직접 확인해요.\n- \"답의 모양이 다름\": 금액이 거의 없는 화면이 온 것이에요. 주소가 바뀌었는지 보고 core.js의 PAGES를 고쳐요.\n요금이 바뀌었다는 표시는 알림일 뿐이고, 수리비 값은 사람이 확인해서 app/src/data에서 고쳐요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "confirmed",
+      "needsCheck": [],
+      "tags": [
+        "수집",
+        "요금표",
+        "25시간",
+        "403",
+        "답의 모양이 다름",
+        "Cron"
+      ],
+      "sources": [
+        {
+          "path": "docs/14_data-collection.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#api-v1",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "다른 팀용 API v1의 실패 응답",
+      "content": "- 400 INVALID_INPUT, INVALID_JSON: 빠지거나 틀린 항목, 깨진 JSON\n- 401 UNAUTHORIZED: 접근 키가 없거나 틀림(진단, 수리점 검색)\n- 413 BODY_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE: 요청이 크거나 형식이 다름\n- 429 RATE_LIMITED: 모든 팀을 합친 하루 횟수를 다 씀(진단 20번, 수리점 검색 200번)\n- 502 AI_FAILED, SEARCH_FAILED: Gemini나 카카오가 실패함\n- 503 NOT_CONFIGURED: 서버에 필요한 키가 없음\n판정 API는 접근 키 없이 쓸 수 있어요.\n확인 필요: 다른 팀이 접근 키를 신청하고 받는 절차는 자료에 없어요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "partial",
+      "needsCheck": [
+        "다른 팀이 접근 키를 신청하고 받는 절차는 자료에 없어요."
+      ],
+      "tags": [
+        "API",
+        "INVALID_INPUT",
+        "UNAUTHORIZED",
+        "RATE_LIMITED",
+        "AI_FAILED",
+        "SEARCH_FAILED",
+        "NOT_CONFIGURED"
+      ],
+      "sources": [
+        {
+          "path": "docs/13_api-v1.md"
+        }
+      ]
+    },
+    {
+      "id": "GCJ-DOC-05#incident",
+      "documentId": "GCJ-DOC-05",
+      "documentTitle": "고칠지도 운영자용 오류 대응 안내서",
+      "heading": "개인정보 유출이 의심될 때",
+      "content": "관리 문서에 적힌 순서는 이래요.\n1. \"캡차·익명 가입 끄기\"라고 적혀 있어요. 새 익명 가입을 막는 단계예요.\n2. 키를 새것으로 바꿔요.\n3. 어떤 정보가 얼마나 영향을 받았는지 확인해요.\n4. 처리방침 화면에 알려요.\n확인 필요: 관계 기관 신고와 사용자 통지의 기한은 이 자료에 없어요. 실제 사고라면 개인정보보호위원회의 안내를 바로 확인하세요.",
+      "version": "1.0.0",
+      "access": "operator",
+      "status": "partial",
+      "needsCheck": [
+        "관계 기관 신고와 사용자 통지의 기한은 이 자료에 없어요. 실제 사고라면 개인정보보호위원회의 안내를 바로 확인하세요."
+      ],
+      "tags": [
+        "유출",
+        "사고 대응",
+        "키 교체",
+        "공지"
+      ],
+      "sources": [
+        {
+          "path": "docs/09_privacy-admin.md"
+        }
+      ]
+    }
+  ]
+}
