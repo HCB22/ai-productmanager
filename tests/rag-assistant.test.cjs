@@ -109,3 +109,19 @@ test("출처의 문서 ID는 지식베이스에 실제로 있는 공개 문서�
   const r = await go({ reply: { ...good, sources: ["GCJ-DOC-99"], documentId: "GCJ-DOC-05" } });
   assert.ok(r.body.sources.length && r.body.sources.every((s) => open.has(s.documentId)));
 });
+test("실패 기록: 검색·생성·권한·통신을 구분하고, 질문·답·토큰·비밀 값은 남기지 않아요", async () => {
+  const body = { question: "홍길동인데 사진 저장돼요?" }, rows = [row(PHOTO, 0.8)];
+  for (const [o, stage, cause] of [
+    [{ rows: [row(PHOTO, 0.5)] }, "search", "no_docs"], [{ reply: { found: false, answer: "", used: [] } }, "generate", "not_in_docs"], [{ reply: { ...good, used: [9] } }, "generate", "bad_sources"], [{ reply: { ...good, answer: "수리비는 35,000원이에요." } }, "generate", "ungrounded"],
+    [{ quota: "no_consent" }, "auth", "no_consent"], [{ quota: "user_limit" }, "auth", "user_limit"], [{ bearer: "" }, "auth", "no_auth"], [{ secret: "시험비밀" }, "auth", "bad_secret"],
+    [{ embed: [500, 500] }, "network", "embedding"], [{ gemini: [503, 503, 503, 503] }, "network", "llm"], [{ key: "" }, "network", "no_key"]]) {
+    const r = await go({ body, rows, bearer: "사용자토큰", ...o }), last = r.logs.at(-1);
+    assert.deepEqual([last.stage, last.cause], [stage, cause]); assert.ok(!/홍길동|사진|저장|35,000|사용자토큰|시험비밀|비밀키/.test(JSON.stringify(r.logs))); assert.ok(!("trace" in r.body));
+  }
+  const ok = (await go({ body })).logs.at(-1); assert.equal(ok.kind, "answer"); assert.ok(!("stage" in ok));
+});
+test("운영자 시험에만 찾은 문서와 걸린 시간을 함께 돌려줘요", async () => {
+  const r = await go({ bearer: "", secret: "s", secretOk: true, reply: { found: false } });
+  assert.deepEqual(r.body.trace.found, [PHOTO]); assert.equal(r.body.trace.stage, "generate"); assert.equal(typeof r.body.trace.ms, "number");
+  assert.ok(!("trace" in (await go()).body));
+});
