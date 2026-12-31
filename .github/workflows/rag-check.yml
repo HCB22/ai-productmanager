@@ -1,0 +1,22 @@
+# RAG 지식베이스와 검색 모듈 점검. 진짜 Gemini와 Supabase에는 요청을 보내지 않아요
+name: RAG check
+on:
+  pull_request:
+    paths: ["rag/**", "supabase/functions/rag-search/**", "supabase/migrations/*rag*", "tests/rag-*", ".github/workflows/rag-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node rag/build-knowledge.mjs --check
+      - run: node rag/search-check.mjs
+      - name: pgvector
+        run: sudo apt-get update && sudo apt-get install -y postgresql-16-pgvector
+      - run: node --test tests/rag-search.test.cjs tests/rag-search-db.test.cjs
