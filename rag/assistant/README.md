@@ -39,7 +39,7 @@
 - 서버가 로그인, AI 동의(v5부터), 하루 횟수(한 사람 10번, 전체 40번)를 DB에서 확인해요. AI 진단 횟수와는 따로 세요.
 - 운영자용 문서는 찾지 않아요. 화면에서 요청을 바꿔도 마찬가지예요.
 - 이메일, 전화번호, 주민등록번호, 카드번호 모양은 가린 뒤 AI에 보내요. 이름이나 주소는 자동으로 가리지 못해서 화면에서 적지 말라고 알려요.
-- 질문과 답은 저장하거나 기록하지 않아요. 기록에는 답의 종류와 걸린 시간만 남아요.
+- 질문과 답은 저장하거나 기록하지 않아요. 기록에는 답의 종류, 모델, 찾은 글 수와 점수, 걸린 시간, 실패 이유(검색·생성·권한·통신)만 남아요. 운영자 경로로 부를 때만 찾은 글 번호와 시간을 답에 함께 돌려줘요.
 - 키는 Supabase Edge Function Secrets의 `GEMINI_API_KEY`에만 있어요.
 - 무료 Gemini라서 보낸 질문이 Google의 AI 학습에 쓰일 수 있어요. 동의 화면과 처리방침 6번에 적었어요.
 
@@ -52,6 +52,7 @@
     body := '{"question":"OE가 떠요","itemId":"washer","brand":"lg"}'::jsonb, timeout_milliseconds := 60000,
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-rag-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'rag_secret')));
   ```
+- **질문 10개로 검증하기**: [rag/eval](../eval/README.md)
 - **서버에 올리기**: 마이그레이션 → `rag-search`와 `rag-assistant`를 새 커밋 번호로 배포(둘 다 verify_jwt 끔, 함수가 직접 확인) → `select public.rag_invoke('{"action":"index"}');` → 화면 합치기 순서예요.
 - **화면을 고친 뒤**: `node tools/build-preview.mjs`
 
