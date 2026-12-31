@@ -6,7 +6,7 @@ const load = () => import("../rag/search/core.js");
 const VEC = Array.from({ length: 768 }, (_, i) => (i ? 0 : 1));
 const HIT = (id, score) => ({ chunk_id: id, document_id: id.split("#")[0], document_title: "자주 묻는 질문", heading: "제목", content: "본문", source: "코드", sources: [{ path: "a.ts" }], status: "confirmed", needs_check: [], score });
 // 가짜 Gemini: 받은 글 수만큼 벡터를 돌려줘요. replies로 실패를 흉내 내요
-async function setup({ rows = [HIT("GCJ-DOC-02#fee", 0.9)], hashes = {}, key = "비밀키", replies = [], secretOk = true, admin = null, dim = 768 } = {}) {
+async function setup({ rows = [HIT("GCJ-DOC-02#fee", 0.9)], hashes = {}, key = "비밀키", replies = [], secretOk = true, admin = null, dim = 768, info = [{ model: "gemini-embedding-2", dimensions: 768, chunks: 113 }] } = {}) {
   const core = await load(), sent = [], calls = [], logs = [];
   const deps = {
     env: (n) => (n === "GEMINI_API_KEY" ? key : undefined), sleep: async () => {}, log: (x) => logs.push(x), adminId: async () => admin, knowledge,
@@ -15,7 +15,7 @@ async function setup({ rows = [HIT("GCJ-DOC-02#fee", 0.9)], hashes = {}, key = "
       const r = replies.shift(); if (r instanceof Error) throw r; if (r) return { ok: false, status: r, json: async () => ({}) };
       return { ok: true, status: 200, json: async () => ({ embeddings: JSON.parse(o.body).requests.map(() => ({ values: VEC.slice(0, dim) })) }) };
     },
-    rpc: async (name, args) => { calls.push({ name, args }); return { rag_secret_ok: secretOk, rag_hashes: hashes, rag_search: rows, rag_save: { saved: args?.p_chunks?.length, removed: 0 } }[name]; },
+    rpc: async (name, args) => { calls.push({ name, args }); return { rag_secret_ok: secretOk, rag_hashes: hashes, rag_search: rows, rag_index_info: info, rag_save: { saved: args?.p_chunks?.length, removed: 0 } }[name]; },
   };
   return { core, deps, sent, calls, logs, ask: (body, o = { secret: "s" }) => core.handle({ secret: "", bearer: "", ...o, body }, deps) };
 }
@@ -70,7 +70,7 @@ test("결과 없음: 점수가 기준보다 낮으면 빈 목록과 안내를 �
   assert.equal(status, 200); assert.deepEqual(body.results, []); assert.equal(body.reason, "no_match"); assert.match(body.message, /찾지 못했어요/);
 });
 test("결과 없음: 자료를 아직 넣지 않았으면 따로 알려요", async () => {
-  const { status, body } = await (await setup({ rows: [] })).ask({ question: "무료예요?" });
+  const { status, body } = await (await setup({ rows: [], info: [] })).ask({ question: "무료예요?" });
   assert.equal(status, 503); assert.equal(body.error, "not_indexed");
 });
 test("잘못된 질문은 AI를 부르지 않고 거절해요", async () => {
@@ -97,4 +97,15 @@ test("키: 환경변수에서만 읽고, 주소·기록·답에 남기지 않아
 test("Gemini가 잠깐 붐비면 한 번 더 물어요", async () => {
   const s = await setup({ replies: [429] }); assert.equal((await s.ask({ question: "무료예요?" })).status, 200); assert.equal(s.sent.length, 2);
   const late = await setup({ replies: [new Error("timeout")] }); assert.equal((await late.ask({ question: "무료예요?" })).status, 200);
+});
+test("개수: topK로 1~20개를 고르고, 안 적으면 3개예요", async () => {
+  for (const [topK, limit] of [[undefined, 3], [1, 1], [20, 20]]) { const s = await setup(); await s.ask({ question: "무료예요?", topK }); assert.equal(s.calls.find((c) => c.name === "rag_search").args.p_limit, limit); }
+  for (const topK of [0, 21, 1.5, "3", null]) { const s = await setup(), r = await s.ask({ question: "무료예요?", topK }); assert.equal(r.status, 400); assert.equal(r.body.error, "bad_top_k"); assert.equal(s.sent.length, 0); }
+});
+test("모델 ID나 차원이 저장된 벡터와 다르면 AI를 부르지 않고 멈춰요", async () => {
+  const ok = { model: "gemini-embedding-2", dimensions: 768, chunks: 1 };
+  for (const info of [[{ ...ok, model: "other" }], [{ ...ok, dimensions: 1536 }], [ok, { ...ok, model: "other" }]]) {
+    const s = await setup({ info }), r = await s.ask({ question: "무료예요?" });
+    assert.equal(r.status, 503); assert.equal(r.body.error, "index_mismatch"); assert.equal(s.sent.length, 0);
+  }
 });

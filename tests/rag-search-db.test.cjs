@@ -29,7 +29,7 @@ before(() => {
     grant usage on schema auth to authenticated; create table public.consents (user_id uuid, purpose text, version text, withdrawn_at timestamptz);
     create table net.sent (url text, body jsonb, headers jsonb);
     create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as $$ insert into net.sent values (url, body, headers); select 7::bigint $$;`);
-  for (const f of ["20261231_rag_search.sql", "20261231_rag_assistant.sql"]) sql(fs.readFileSync(path.join(__dirname, "../supabase/migrations", f), "utf8"));
+  for (const f of ["20261231_rag_search.sql", "20261231_rag_assistant.sql", "20261231_rag_index_info.sql"]) sql(fs.readFileSync(path.join(__dirname, "../supabase/migrations", f), "utf8"));
 });
 after(() => { if (dir) { try { run(`${BIN}pg_ctl`, ["-D", `${dir}/d`, "-m", "immediate", "stop"]); } catch {} fs.rmSync(dir, { recursive: true, force: true }); } });
 
@@ -70,9 +70,25 @@ test("다른 모델의 벡터와는 비교하지 않고, 768차원이 아니면 
   fails(`select public.rag_save('${M}', '[]', '[]')`, /비어/);
   assert.equal(search(vec([0, 1])).length, 3);
 });
+test("저장된 벡터의 모델 ID와 차원을 알려 줘요", { skip }, () => {
+  save(DOCS, ALL);
+  assert.deepEqual(J("set role service_role; select public.rag_index_info()"), [{ model: M, dimensions: 768, chunks: 5 }]);
+  sql("begin; delete from public.rag_chunks; commit"); assert.deepEqual(J("select public.rag_index_info()"), []);
+});
+test("로컬 JSON 검색은 pgvector와 같은 순서와 점수를 돌려줘요", { skip }, async () => {
+  const { localStore } = await import("../rag/search/local.js"), rpc = localStore(path.join(dir, "local.json"));
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5, rv = () => JSON.stringify(Array.from({ length: 768 }, () => +rnd().toFixed(4)));
+  const many = Array.from({ length: 30 }, (_, i) => chunk(`${i % 5 ? "A" : "B"}#${i}`, rv())); save(DOCS, many);
+  await rpc("rag_save", { p_model: M, p_documents: DOCS, p_chunks: many });
+  for (const access of [["public"], ["public", "operator"]]) for (const n of [1, 3, 20]) {
+    const q = rv(), db = search(q, `{${access}}`, n), local = await rpc("rag_search", { p_model: M, p_embedding: q, p_access: access, p_limit: n });
+    assert.deepEqual(local.map(({ score, ...r }) => r), db.map(({ score, ...r }) => r));
+    local.forEach((r, i) => assert.ok(Math.abs(r.score - db[i].score) < 1e-5));
+  }
+});
 test("화면에서는 표와 함수를 쓸 수 없고 서버만 써요", { skip }, () => {
   for (const role of ["anon", "authenticated"]) {
-    for (const q of ["select * from public.rag_chunks", "select * from public.rag_documents", `select public.rag_hashes('${M}')`, "select public.rag_secret_ok('x')", "select public.rag_invoke('{}')", `select public.rag_save('${M}','[]','[]')`, `select * from public.rag_search('${M}','${vec([0, 1])}','{public}',3)`])
+    for (const q of ["select * from public.rag_chunks", "select * from public.rag_documents", `select public.rag_hashes('${M}')`, "select public.rag_secret_ok('x')", "select public.rag_index_info()", "select public.rag_invoke('{}')", `select public.rag_save('${M}','[]','[]')`, `select * from public.rag_search('${M}','${vec([0, 1])}','{public}',3)`])
       fails(`set role ${role}; ${q}`, /permission denied/);
   }
   assert.equal(J(`set role service_role; select count(*) from public.rag_search('${M}','${vec([0, 1])}','{public}',3)`), 3);
