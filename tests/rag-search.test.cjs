@@ -40,7 +40,7 @@ test("임베딩: 문서와 질문 모두 같은 모델과 768차원으로 요청
 });
 test("임베딩: 차원이 다른 벡터가 오면 저장하지 않고 멈춰요", async () => {
   const s = await setup({ dim: 256 });
-  assert.deepEqual((await s.ask({ action: "index" })).body, { error: "embedding_failed" });
+  assert.equal((await s.ask({ action: "index" })).body.error, "embedding_failed");
   assert.ok(!s.calls.some((c) => c.name === "rag_save"));
 });
 test("색인: 바뀌지 않은 청크는 임베딩을 다시 만들지 않아요", async () => {
@@ -61,8 +61,12 @@ test("검색: 상위 3개에 문서 ID, 출처, 유사도 점수를 붙여 돌�
   const r = body.results[0];
   assert.equal(r.documentId, "GCJ-DOC-02"); assert.equal(r.chunkId, "GCJ-DOC-02#fee"); assert.equal(r.source, "코드"); assert.deepEqual(r.sourceFiles, [{ path: "a.ts" }]); assert.equal(r.score, 0.912);
 });
+test("첫째가 기준을 넘으면 나머지 점수가 낮아도 3개를 모두 돌려줘요", async () => {
+  const s = await setup({ rows: [HIT("A#1", 0.7), HIT("A#2", 0.6), HIT("A#3", 0.5)] });
+  assert.equal((await s.ask({ question: "무료예요?" })).body.results.length, 3);
+});
 test("결과 없음: 점수가 기준보다 낮으면 빈 목록과 안내를 돌려줘요", async () => {
-  const s = await setup({ rows: [HIT("GCJ-DOC-02#fee", 0.1)] }), { status, body } = await s.ask({ question: "오늘 점심 뭐 먹지" });
+  const s = await setup({ rows: [HIT("GCJ-DOC-02#fee", 0.66)] }), { status, body } = await s.ask({ question: "오늘 점심 뭐 먹지" });
   assert.equal(status, 200); assert.deepEqual(body.results, []); assert.equal(body.reason, "no_match"); assert.match(body.message, /찾지 못했어요/);
 });
 test("결과 없음: 자료를 아직 넣지 않았으면 따로 알려요", async () => {

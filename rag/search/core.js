@@ -1,7 +1,7 @@
 // RAG 검색 모듈의 규칙. 인터넷·DB·키는 deps로 받아서 node로 시험해요 (tests/rag-search.test.cjs).
 // 모델과 차원은 여기 한 곳에서만 정해요. 바꾸면 DB의 vector(768)도 함께 바꾸고 다시 색인해야 해요.
 export const MODEL = "gemini-embedding-2", DIM = 768, TOP_K = 3;
-export const MIN_SCORE = 0.5;  // 이보다 낮으면 관련 없는 것으로 봐요
+export const MIN_SCORE = 0.68;  // 첫째 점수가 이보다 낮으면 "결과 없음". 실제 질문으로 정한 값이라 모델이나 자료를 크게 바꾸면 다시 재요 (README)
 const MAX_QUESTION = 300, BATCH = 50, ONE_MS = 20_000;
 
 // 청크는 build-knowledge.mjs가 문서의 "## 제목"마다 나눠 둔 것을 써요. input이 임베딩할 글이에요 (모델이 권하는 문서 형식)
@@ -57,7 +57,7 @@ export async function search(question, access, deps) {
   const [v] = await embedBatch([`task: search result | query: ${question}`], deps);
   const rows = await deps.rpc("rag_search", { p_model: MODEL, p_embedding: v, p_access: access, p_limit: TOP_K });
   if (!rows.length) throw Object.assign(new Error("empty index"), { code: "not_indexed" });
-  const results = rows.filter((r) => r.score >= MIN_SCORE).map((r) => ({
+  const results = (rows[0].score >= MIN_SCORE ? rows : []).map((r) => ({
     documentId: r.document_id, chunkId: r.chunk_id, title: r.document_title, heading: r.heading, score: Math.round(r.score * 1000) / 1000,
     source: r.source, sourceFiles: r.sources, status: r.status, needsCheck: r.needs_check, content: r.content,
   }));
@@ -76,9 +76,9 @@ export async function handle({ secret, bearer, body }, deps) {
   try {
     return { status: 200, body: indexing ? await index(deps) : await search(q, body.access === "operator" ? ["public", "operator"] : ["public"], deps) };
   } catch (e) {
-    const status = { no_key: 503, not_indexed: 503, embedding_failed: 502 }[e.code];
+    const [status, message] = { no_key: [503, "서버에 GEMINI_API_KEY가 없어요."], not_indexed: [503, "자료를 아직 넣지 않았어요. 색인을 먼저 해 주세요."], embedding_failed: [502, "AI 서버가 답하지 않았어요. 1분 뒤에 다시 해 주세요."] }[e.code] ?? [];
     if (!status) throw e;
     deps.log({ at: "rag_failed", code: e.code, why: e.message });  // 질문은 기록하지 않아요
-    return no(status, e.code);
+    return no(status, e.code, message);
   }
 }

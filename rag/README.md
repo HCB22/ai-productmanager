@@ -17,7 +17,7 @@ RAG를 어디에 어떻게 쓸지 분석한 7가지는 [PLAN.md](PLAN.md)에 있
 ## 청크
 - 문서의 `## 제목` 하나가 청크 하나예요. 한 가지 질문에 답할 만큼만 담았어요(본문 900자까지).
 - 항목: `id`, `documentId`, `documentTitle`, `heading`, `content`, `version`, `access`, `status`, `needsCheck`, `tags`, `sources`
-- 임베딩할 때는 `documentTitle`, `heading`, `tags`, `content`를 이어 붙이세요. 벡터는 아직 넣지 않았어요.
+- 임베딩할 때는 `documentTitle`, `heading`, `tags`, `content`를 이어 붙이세요. 벡터는 이 파일에 넣지 않고 Supabase에 저장해요([검색 모듈](search/README.md)).
 
 | `status` | 뜻 | 답할 때 |
 |---|---|---|
@@ -32,4 +32,5 @@ RAG를 어디에 어떻게 쓸지 분석한 7가지는 [PLAN.md](PLAN.md)에 있
 ## 고치는 방법
 1. `docs/`의 글을 고치고 그 문서의 `version`과 `updated`를 올려요. 확인되지 않은 것은 `확인 필요: `로 시작하는 줄에 적어요.
 2. `node rag/build-knowledge.mjs`로 `knowledge.json`을 다시 만들어요. 겹친 ID, 없는 출처, 키·이메일·휴대폰 번호·운영자 이름이 있으면 멈춰요.
-3. `node rag/search-check.mjs`로 질문 21개가 맞는 청크를 찾는지 봐요. 질문과 문서를 같은 사람이 만들어서 실제 검색 정확도와는 달라요.
+3. 서버의 검색에도 반영하려면 [검색 모듈](search/README.md)의 "자료를 고쳤을 때"를 따라요.
+4. `node rag/search-check.mjs`로 질문 21개가 맞는 청크를 찾는지 봐요. 질문과 문서를 같은 사람이 만들어서 실제 검색 정확도와는 달라요.
