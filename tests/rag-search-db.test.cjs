@@ -21,13 +21,15 @@ before(() => {
   run(`${BIN}initdb`, ["-D", `${dir}/d`, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C.UTF-8"]);
   run(`${BIN}pg_ctl`, ["-D", `${dir}/d`, "-w", "-l", `${dir}/log`, "-o", `-k ${dir} -c listen_addresses=''`, "start"]);
   sql(`create role anon; create role authenticated; create role service_role bypassrls;
-    create schema extensions; create schema vault; create schema net; grant usage on schema public, extensions to anon, authenticated, service_role;
+    create schema auth; create schema extensions; create schema vault; create schema net; grant usage on schema public, extensions to anon, authenticated, service_role;
     create table vault.secrets (name text unique, secret text);
     create view vault.decrypted_secrets as select name, secret as decrypted_secret from vault.secrets;
     create function vault.create_secret(s text, n text, d text default '') returns void language sql as $$ insert into vault.secrets values (n, s) $$;
+    create table auth.users (id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    grant usage on schema auth to authenticated; create table public.consents (user_id uuid, purpose text, version text, withdrawn_at timestamptz);
     create table net.sent (url text, body jsonb, headers jsonb);
     create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as $$ insert into net.sent values (url, body, headers); select 7::bigint $$;`);
-  sql(fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261231_rag_search.sql"), "utf8"));
+  for (const f of ["20261231_rag_search.sql", "20261231_rag_assistant.sql"]) sql(fs.readFileSync(path.join(__dirname, "../supabase/migrations", f), "utf8"));
 });
 after(() => { if (dir) { try { run(`${BIN}pg_ctl`, ["-D", `${dir}/d`, "-m", "immediate", "stop"]); } catch {} fs.rmSync(dir, { recursive: true, force: true }); } });
 
@@ -80,4 +82,23 @@ test("비밀 값은 DB가 만들고, 맞을 때만 통과해요", { skip }, () =
   assert.equal(sql(`select public.rag_secret_ok('${s}'), public.rag_secret_ok('x'), public.rag_secret_ok(null)`), "t|f|f");
   assert.equal(sql(`select public.rag_invoke('{"question":"무료예요?"}')`), "7");
   assert.equal(sql("select headers->>'x-rag-secret' from net.sent"), s);
+});
+
+const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const take = (n) => sql(`begin; select set_config('request.uid','${n ? uid(n) : ""}',true); set local role authenticated; select public.ask_quota_take(); commit;`).split("\n").pop();
+const user = (n, version = "v5", withdrawn = "null") => sql(`insert into auth.users values ('${uid(n)}') on conflict do nothing; insert into public.consents values ('${uid(n)}','ai_analysis','${version}',${withdrawn})`);
+test("도우미: 로그인과 새 동의(v5부터)가 있어야 하고, 철회하면 막아요", { skip }, () => {
+  user(1); user(2, "v4"); user(3, "v5", "now()"); user(4, "v12");
+  assert.deepEqual([0, 1, 2, 3, 4].map(take), ["no_user", "ok", "no_consent", "no_consent", "ok"]);
+});
+test("도우미: 한 사람 하루 10번, 전체 40번까지. 실패하면 서버만 돌려줄 수 있어요", { skip }, () => {
+  sql("delete from public.ask_usage"); for (let i = 10; i < 15; i++) user(i);
+  for (let i = 0; i < 10; i++) assert.equal(take(10), "ok");
+  assert.equal(take(10), "user_limit");
+  assert.equal(sql(`set role service_role; select public.ask_quota_refund('${uid(10)}')`), "t"); assert.equal(take(10), "ok"); assert.equal(take(10), "user_limit");
+  for (const u of [11, 12, 13]) for (let i = 0; i < 10; i++) assert.equal(take(u), "ok");
+  assert.equal(take(14), "global_limit");
+  for (const role of ["anon", "authenticated"]) { fails(`set role ${role}; select public.ask_quota_refund('${uid(10)}')`, /permission denied/); fails(`set role ${role}; select * from public.ask_usage`, /permission denied/); }
+  fails("set role anon; select public.ask_quota_take()", /permission denied/);
+  sql(`delete from auth.users where id='${uid(10)}'`); assert.equal(sql(`select count(*) from public.ask_usage where user_id='${uid(10)}'`), "0");
 });

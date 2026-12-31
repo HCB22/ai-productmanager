@@ -13,7 +13,7 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const session = { access: "a", refresh: "r", exp: 4102444800, uid: "00000000-0000-4000-8000-000000000000" };
-const stored = (ai = false) => ({ "fot-nick": "시험이", "fot-consent": { v: "v2", save: true }, "fot-ai": { v: "v4", on: ai }, "fot-sb-session": session });
+const stored = (ai = false) => ({ "fot-nick": "시험이", "fot-consent": { v: "v2", save: true }, "fot-ai": { v: "v5", on: ai }, "fot-sb-session": session });
 const AI_OK = { candidates: [{ faultId: "kettle-switch", likelihood: "high", reason: "시험" }], unsure: false, route: "service_center", observation: "시험 관찰", productGuess: null, label: null, model: "test" };
 
 // 가짜 카카오 SDK: 무엇을 검색했는지(검색어, 위치를 보냈는지)를 window.__searches에 남겨요

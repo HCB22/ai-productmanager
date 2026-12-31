@@ -52,6 +52,7 @@
 - "진단 결과"와 "지금 할 일"은 늘 같은 결론이에요(`app/src/lib/verdict.ts` `routeForVerdict`).
 - 결론 바로 아래에서 **직접 고치기 / 서비스센터(AS)·수선집에 맡기기** 중 한 가지를 까닭과 함께 추천해요(`app/src/lib/recommend.ts`). 위험한 증상, 전문가 고장, 안전 주의가 있는 고장은 직접 고치라고 하지 않고, 바꾸기 결론이면 추천을 보여 주지 않아요. 쉬운 고장은 AI가 수리처를 다르게 골라도 직접 고치기예요.
 - 맡기거나 바꾸라고 하기 전에 짐작한 원인과 간단한 확인(콘센트·멀티탭·충전선 → 원인 확인 방법)을 먼저 보여 줘요(`app/src/lib/checks.ts`). 탄 냄새·불꽃·누수면 콘센트에 다시 꽂아 보라고 하지 않아요.
+- 결과 화면 아래쪽 **AI 도우미에게 물어보기**(접혀 있음)는 `rag` 폴더의 자료에서 찾아 답하고 출처를 보여 줘요. 설명: [rag/assistant](../rag/assistant/README.md)
 - 증상 버튼은 물건마다 달라요(`app/src/data/symptom-words.ts`). 기본 진단이 얼마나 맞는지는 `node --experimental-strip-types tests/accuracy.mjs`로 재요. 시험 문장은 직접 만든 것이라 실제 사용자 정확도와는 다를 수 있어요.
 
 ## 익명 가입 봇 막기 (Cloudflare Turnstile 캡차)

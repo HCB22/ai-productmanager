@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, "..");
-const BASIS = { branch: "main", commit: "c90e6c2", checkedAt: "2026-12-31", method: "소스코드와 저장소 문서를 읽고 확인. 실제 서비스 화면은 열어 보지 않음" };
+const BASIS = { branch: "main", commit: "c4ffa54", checkedAt: "2026-12-31", method: "소스코드와 저장소 문서를 읽고 확인. 오류 코드와 보증은 제조사 공식 안내를 읽고 요약함. 실제 서비스 화면은 열어 보지 않음" };
 const ACCESS = { public: "누구나. 일반 사용자 답변에 써도 됨", operator: "운영자만. 일반 사용자의 검색에서 반드시 제외" };
 const STATUS = { "확인됨": "confirmed", "일부 확인 필요": "partial", "확인 필요": "needs_check" };
 const MAX = 900;  // 청크 본문 글자 수 상한
@@ -33,25 +33,30 @@ for (const name of readdirSync(join(here, "docs")).filter((f) => f.endsWith(".md
   const mine = [];
   for (const part of text.slice(front[0].length).split(/^## /m).slice(1)) {
     const heading = part.slice(0, part.indexOf("\n")).trim();
-    const m = part.match(/<!-- id: ([a-z0-9-]+) \| status: (.+?) \| tags: (.+?) \| src: (.+?) -->\n/);
+    const m = part.match(/<!-- id: ([a-z0-9-]+) \| status: (.+?) \| tags: (.+?) \| src: (.+?)(?: \| for: (.+?))? -->\n/);
     if (!m) { bad(`"${heading}"의 청크 정보가 없어요`); continue; }
-    const [all, key, status, tags, src] = m, id = `${meta.id}#${key}`, content = part.slice(part.indexOf(all) + all.length).trim();
+    const [all, key, status, tags, src, scope] = m, id = `${meta.id}#${key}`, content = part.slice(part.indexOf(all) + all.length).trim();
     const lines = content.split("\n"), open = lines.filter((l) => l.startsWith("확인 필요: ")).map((l) => l.slice(7));
     if (!STATUS[status]) bad(`${key}: 모르는 확인 상태 ${status}`);
     if ((status === "확인됨") !== (open.length === 0)) bad(`${key}: 확인 상태와 "확인 필요:" 줄이 맞지 않아요`);
     if (!content || content.length > MAX) bad(`${key}: 본문이 비었거나 ${MAX}자를 넘어요 (${content.length})`);
     if ([...chunks, ...mine].some((c) => c.id === id)) bad(`청크 ID가 겹쳐요: ${id}`);
     const sources = src.split(",").map((s) => s.trim()).map((s) => {
+      const web = s.match(/^(.+?)=(https:\/\/\S+)$/);  // 바깥 자료는 "이름=주소"로 적어요
+      if (web) return { title: web[1], url: web[2] };
       const [path, symbol] = s.split("#");
       if (!existsSync(join(root, path))) bad(`${key}: 출처 파일이 없어요 ${path}`);
       else if (symbol && !read(path).includes(symbol)) bad(`${key}: ${path}에 ${symbol}이 없어요`);
       return symbol ? { path, symbol } : { path };
     });
-    mine.push({ id, documentId: meta.id, documentTitle: meta.title, heading, content, version: meta.version, access: meta.access, status: STATUS[status], needsCheck: open, tags: tags.split(",").map((t) => t.trim()), sources });
+    // 어느 물건·회사의 글인지와 오류 코드 (없으면 모두에게 해당)
+    const { item, brand, codes, ...rest } = Object.fromEntries((scope ?? "").split(" ").filter(Boolean).map((x) => x.split("=")));
+    if (Object.keys(rest).length) bad(`${key}: 모르는 for 항목 ${Object.keys(rest)}`);
+    mine.push({ id, documentId: meta.id, documentTitle: meta.title, heading, content, version: meta.version, access: meta.access, status: STATUS[status], needsCheck: open, tags: tags.split(",").map((t) => t.trim()), sources, ...(item ? { item } : {}), ...(brand ? { brand } : {}), ...(codes ? { codes: codes.split(",") } : {}) });
   }
   chunks.push(...mine);
   documents.push({ id: meta.id, title: meta.title, source: meta.source, version: meta.version, updated: meta.updated, access: meta.access, file: `rag/docs/${name}`,
-    sourceFiles: [...new Set(mine.flatMap((c) => c.sources.map((s) => s.path)))].sort(), chunkCount: mine.length });
+    sourceFiles: [...new Set(mine.flatMap((c) => c.sources.map((s) => s.path ?? s.url)))].sort(), chunkCount: mine.length });
 }
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
 

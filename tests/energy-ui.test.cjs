@@ -7,7 +7,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, ".."), BASE = "https://hcb22.github.io/ai-productmanager/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json" };
-const STORE = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false } };
+const STORE = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v5", on: false } };
 const item = (model, use, grade, size = 800) => ({ type: "냉장고", model, company: "시험", grade, use, unit: "kWh_month", size, sizeUnit: "L" });
 let browser;
 before(async () => { browser = await chromium.launch(); });

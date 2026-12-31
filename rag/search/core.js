@@ -53,9 +53,15 @@ export async function index(deps) {
   return { model: MODEL, dimensions: DIM, total: rows.length, embedded: changed.length, removed: done.removed };
 }
 
+// 질문(여러 개면 가장 높은 점수로 합침)과 가까운 청크를 점수순으로
+export async function nearest(questions, access, limit, deps) {
+  const vectors = await embedBatch(questions.map((q) => `task: search result | query: ${q}`), deps), best = new Map();
+  const found = await Promise.all(vectors.map((v) => deps.rpc("rag_search", { p_model: MODEL, p_embedding: v, p_access: access, p_limit: limit })));
+  for (const r of found.flat()) if (!(best.get(r.chunk_id)?.score >= r.score)) best.set(r.chunk_id, r);
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+}
 export async function search(question, access, deps) {
-  const [v] = await embedBatch([`task: search result | query: ${question}`], deps);
-  const rows = await deps.rpc("rag_search", { p_model: MODEL, p_embedding: v, p_access: access, p_limit: TOP_K });
+  const rows = await nearest([question], access, TOP_K, deps);
   if (!rows.length) throw Object.assign(new Error("empty index"), { code: "not_indexed" });
   const results = (rows[0].score >= MIN_SCORE ? rows : []).map((r) => ({
     documentId: r.document_id, chunkId: r.chunk_id, title: r.document_title, heading: r.heading, score: Math.round(r.score * 1000) / 1000,

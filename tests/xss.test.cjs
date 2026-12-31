@@ -57,7 +57,7 @@ async function open(file, opt = {}) {
 }
 
 const session = { access: "test-access", refresh: "test-refresh", exp: 4102444800, uid: "00000000-0000-4000-8000-000000000000" };
-const ready = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false }, "fot-loc": { v: "v3", ok: true } };
+const ready = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v5", on: false }, "fot-loc": { v: "v3", ok: true } };
 
 // 공격 글자가 태그로 살아나지 않고 글자 그대로만 보여야 해요 (CSP가 막아 주기 전에, 화면 코드 자체가 막는지)
 async function assertInert(page) {
@@ -117,7 +117,7 @@ test("지난 진단·닉네임에 든 공격 글자는 글자로만 보여요", 
 
 test("사진 진단: AI 답에 든 공격 글자는 글자로만 보이고, 사진 확인도 그대로 돼요", async () => {
   const ai = { ...aiEvil, candidates: [{ ...aiEvil.candidates[0], faultId: kettleFault() }] };
-  const { page, log, close } = await open("preview/diagnose/index.html", { ai, store: { ...ready, "fot-ai": { v: "v4", on: true }, "fot-sb-session": session } });
+  const { page, log, close } = await open("preview/diagnose/index.html", { ai, store: { ...ready, "fot-ai": { v: "v5", on: true }, "fot-sb-session": session } });
   await page.click("[data-go='s1']");
   await page.click("[data-cat='appliance']");
   await page.click("[data-item='kettle']");

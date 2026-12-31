@@ -18,9 +18,10 @@ const CASES = [
   ["가입 안 하고 써도 돼요?", /#(signup|start)$/], ["사진 찍은 거 어디 저장돼요?", /#photo-storage$/], ["AI 하루에 몇 번까지 돼요?", /#(ai-limit|ai-quota)$/],
   ["밥솥에서 타는 냄새가 나는데 써도 되나요?", /#danger$/], ["글씨가 너무 작아요", /#easy-mode$/], ["세탁기는 왜 고칠지 바꿀지 결론이 없어요?", /#washer-fridge$/],
   ["에어컨도 진단할 수 있어요?", /#(items|step1-item)$/], ["헌옷 버릴 데 찾아줘", /#(disposal|clothing-bin)$/], ["삼성 서비스센터 번호 알려줘", /#repair-contact$/],
-  ["무료인가요 유료인가요", /#fee$/], ["세탁기에 4C가 떠요", /#error-code$/], ["보증 기간 남았는지 알려줘", /#warranty$/],
+  ["무료인가요 유료인가요", /#fee$/], ["세탁기에 4C가 떠요", /#(error-code|samsung-washer-4c)$/], ["보증 기간 남았는지 알려줘", /#(warranty|warranty-period)$/],
   ["마이크가 안 돼요", /#mic$/], ["동영상이 안 올라가요", /#video$/], ["인터넷이 끊겼대요", /#offline$/], ["예전 기록 지우고 싶어요", /#(history|save-fail|retention)$/],
   ["바꾸라는 기준이 뭐예요? 몇 퍼센트?", /#verdict$/], ["AI가 붐빈다고 나와요", /#ai-busy$/], ["위치 동의 끄고 싶어요", /#settings$/], ["고객센터 이메일이 뭐예요?", /#contact$/],
+  ["OE가 떠요", /#(lg-washer-oe|error-code)$/], ["산 지 8개월인데 무료로 고칠 수 있어요?", /#warranty-/], ["8년 된 냉장고 부품이 있을까요?", /#parts-keep$/], ["월세 집 세탁기인데 제가 고쳐야 해요?", /#rent-option$/],
   ["no_consent 403 오류", /#ai-codes$/, "operator"],
 ];
 const ask = process.argv.slice(2).join(" ");

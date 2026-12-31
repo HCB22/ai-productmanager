@@ -2,7 +2,7 @@
 id: GCJ-DOC-02
 title: 고칠지도 자주 묻는 질문
 source: 진단 화면 코드, 고장·수리점 자료(app/src/data), 처리방침, 홈페이지 질문, DB 규칙(supabase/schema.sql)
-version: 1.0.0
+version: 1.1.0
 updated: 2026-12-31
 access: public
 ---
@@ -70,13 +70,17 @@ AI 진단에 동의하면 진단할 때 사진과 증상 설명을 미국의 무
 
 ## 무상 수리(보증) 기간이 남았는지 알 수 있나요?
 <!-- id: warranty | status: 확인 필요 | tags: 보증, 무상 수리, 보증 기간, AS | src: preview/diagnose/ui.js#otherView -->
-고칠지도에는 제품의 보증 기간을 조회하는 기능이 없어요.
-확인 필요: 제품별 보증 기간은 고칠지도 자료에 없어요. 산 날짜와 모델명을 준비해 만든 회사의 서비스센터에 물어보세요.
+고칠지도에는 내 제품의 보증 기간을 조회하는 기능이 없어요. LG전자와 삼성전자 세탁기·냉장고의 일반적인 보증 기간은 "보증·부품·빌린 제품 안내"에 있어요.
+확인 필요: 내 제품에 남은 보증 기간은 산 날짜와 모델명을 준비해 만든 회사의 서비스센터에 물어보세요.
 
 ## 세탁기에 OE 같은 오류 코드가 떠요. 무슨 뜻인가요?
 <!-- id: error-code | status: 확인 필요 | tags: 오류 코드, 에러 코드, OE, 4C, IE, 세탁기 | src: app/src/data/symptom-words.ts, app/src/data/faults.ts#UNPRICED_FAULTS -->
-고칠지도의 고장 자료에는 회사별 오류 코드의 뜻이 들어 있지 않아요. 코드만 적으면 기본 방식은 원인을 찾지 못할 수 있으니 "물이 안 빠져요"처럼 증상을 함께 적어 주세요.
-확인 필요: 오류 코드의 뜻은 제품 설명서나 만든 회사의 서비스센터에서 확인해 주세요.
+결과 화면의 "AI 도우미에게 물어보기"에 코드를 적으면 LG와 삼성 세탁기·냉장고의 주요 코드를 찾아 드려요. 진단할 때는 코드만 적으면 기본 방식은 원인을 찾지 못할 수 있으니 "물이 안 빠져요"처럼 증상을 함께 적어 주세요.
+확인 필요: 다른 회사나 다른 제품의 오류 코드는 자료에 없어요. 제품 설명서나 만든 회사의 서비스센터에서 확인해 주세요.
+
+## 결과를 보고 궁금한 점을 물어볼 수 있나요?
+<!-- id: assistant | status: 확인됨 | tags: AI 도우미, 질문, 물어보기, 채팅, 하루 10번 | src: preview/diagnose/ui.js#askSection, rag/assistant/core.js#NO_EVIDENCE, supabase/migrations/20261231_rag_assistant.sql#ask_quota_take -->
+네. 진단 결과 화면 아래쪽 "AI 도우미에게 물어보기"를 펼쳐 적으면 돼요. 고칠지도가 모아 둔 자료에서만 찾아 답하고, 답에 쓴 문서와 출처를 함께 보여 줘요. 자료에 없으면 확인할 수 없다고 말해요. AI 진단에 동의한 분만 쓸 수 있고, 한 사람이 하루 10번, 모두 합쳐 하루 40번까지예요. 질문은 저장하지 않아요.
 
 ## 휴대폰을 바꿔도 지난 진단을 볼 수 있나요?
 <!-- id: change-device | status: 확인됨 | tags: 기기 변경, 다른 기기, 옮기기, 기록 이전 | src: preview/diagnose/cloud.js#session, preview/diagnose/ui.js#homeView -->

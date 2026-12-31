@@ -280,7 +280,7 @@ const S = { step: "home", category: "", itemId: "", otherName: "", brand: "other
 const main = document.getElementById("main");
 const callView = document.getElementById("callView");
 const set = (patch) => { const stepChanged = patch.step && patch.step !== S.step; Object.assign(S, patch); render(); if (stepChanged) window.scrollTo({ top: 0 }); };
-const fresh = { report: null, repFault: "", repPaid: "", repMsg: "", at: 0, noGuess: false, energy: null, fridgeKind: "", past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
+const fresh = { ask: null, report: null, repFault: "", repPaid: "", repMsg: "", at: 0, noGuess: false, energy: null, fridgeKind: "", past: false, wxKind: "", ai: null, aiNote: "", category: "", itemId: "", otherName: "", brand: "other", media: null, labelPhoto: null, symptom: "", age: "1to3", productName: "", priceText: "", purchase: "unknown", result: null, near: null, voted: "", error: "", reported: false, shareMsg: "", shareFallback: "", diagId: "", savePromise: null, saveFail: false, tries: 0 };
 
 // 그 외 가전: 목록에 없는 제품. 이름을 직접 적고, 값·결론 없이 원인 짐작과 물어볼 곳만 알려 줘요.
 const isOther = () => S.itemId === OTHER_ITEM.id;
@@ -304,8 +304,8 @@ const CONSENT_KEY = "fot-consent", CONSENT_VERSION = "v2";  // v2: 닉네임 추
 const loadConsent = () => { try { const c = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null"); return c && c.v === CONSENT_VERSION ? c : null; } catch (_) { return null; } };
 const keepConsent = (save) => { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, save, at: new Date().toISOString() })); } catch (_) {} };
 const cloudOn = () => !!CLOUD && loadConsent()?.save === true;  // 서버 기록은 동의한 기기에서만
-// AI 진단 동의 (국외 이전 동의, 기록 저장 동의와 따로). 처음 사진이나 설명으로 진단할 때 한 번 여쭤봐요. v4: 사진 없이 설명만으로도 AI가 진단
-const AI_KEY = "fot-ai", AI_VERSION = "v4";  // cloud.js AI_V와 같게
+// AI 진단 동의 (국외 이전 동의, 기록 저장 동의와 따로). 처음 사진이나 설명으로 진단할 때 한 번 여쭤봐요. v5: 결과 화면에서 적은 질문도 AI로 보냄
+const AI_KEY = "fot-ai", AI_VERSION = "v5";  // cloud.js AI_V와 같게
 const loadAi = () => { try { const c = JSON.parse(localStorage.getItem(AI_KEY) || "null"); return c && c.v === AI_VERSION ? c : null; } catch (_) { return null; } };
 // 버전과 상관없이 전에 켠 적이 있는지: 끌 때 서버에 남은 예전 동의도 함께 철회하려고 봐요
 const aiWasOn = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || "null")?.on === true; } catch (_) { return false; } };
@@ -643,7 +643,35 @@ function otherView() {
       ${causeList(r)}
       <p class="small">${r.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
+    ${askSection()}
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
+}
+
+// AI 도우미: 결과 화면에서 궁금한 점을 물으면 고칠지도 자료에서 찾아 근거와 함께 답해요 (rag/assistant). 접어 두고, 답은 [data-ask] 자리만 바꿔 그려요
+const ASK_FAIL = { user_limit: "오늘은 도우미에게 다 물어보셨어요(하루 10번). 내일 다시 물어봐 주세요.", global_limit: "오늘은 도우미가 받을 수 있는 질문이 모두 찼어요. 내일 다시 물어봐 주세요." };
+const askPaint = () => document.querySelectorAll("[data-ask]").forEach((n) => { n.innerHTML = askHtml(); });
+const askSource = (s) => `<li><div><strong>${esc(s.title)}</strong></div><div>${esc(s.heading)}</div>${s.content ? `<div>${esc(s.content)}</div>` : ""}${(s.links ?? []).filter((l) => /^https:\/\//.test(l.url)).map((l) => `<div class="small">출처: ${link({ label: l.title, url: l.url })}</div>`).join("")}</li>`;
+function askHtml() {
+  const a = S.ask ?? {}, r = a.res, busy = a.status === "loading";
+  return `<button class="btn btn-secondary big" data-go="ask" ${busy ? "disabled" : ""}>${busy ? "자료를 찾고 있어요…" : "물어보기"}</button>
+    ${a.note ? `<p role="alert">${esc(a.note)}</p>` : ""}
+    ${a.needAi ? `<p>질문에 답하려면 AI 진단을 켜야 해요.</p><button class="btn btn-primary big" data-go="askConsent">AI 진단 켜기</button>` : ""}
+    ${r?.kind === "answer" ? `<p class="ask-answer">${esc(r.answer)}</p>${aiNotice()}` : r ? `<p class="${r.kind === "danger" ? "warn" : ""}"><b>${esc(r.message)}</b></p>` : ""}
+    ${r?.sources?.length ? `<h3>${r.kind === "answer" ? "답에 쓴 자료" : "찾은 자료"}</h3><ul class="list">${r.sources.map(askSource).join("")}</ul>` : ""}`;
+}
+const askSection = () => (aiReady() ? `<details class="section ask" ${S.ask ? "open" : ""}><summary>AI 도우미에게 물어보기</summary>
+      <label class="field">궁금한 점<input id="askQ" type="text" maxlength="200" autocomplete="off" placeholder="예: OE가 떠요, 보증 기간이 얼마예요?" value="${esc(S.ask?.q ?? "")}"></label>
+      <div data-ask role="status">${askHtml()}</div>
+      <p class="small">고칠지도가 모아 둔 자료에서만 찾아 답해요. 질문은 AI(Google, 미국)로 보내고 고칠지도는 저장하지 않아요. 이름, 전화번호, 주소는 적지 마세요.</p></details>` : "");
+async function askSend() {
+  const q = (S.ask?.q ?? "").trim(), a = (S.ask = { q: S.ask?.q ?? "" }), show = (o) => { Object.assign(a, { status: "", ...o }); if (S.ask === a) askPaint(); };
+  if (!q) return show({ note: "궁금한 점을 적어 주세요." });
+  const item = itemById(S.itemId);
+  if (isDanger(item?.category ?? "appliance", q)) return show({ res: { kind: "danger", message: "바로 전원을 끄고 코드를 뽑으세요. 고칠 때까지 다시 켜지 마세요. 뜯어보지 말고 서비스센터에 맡기세요." } });
+  if (!loadAi()?.on) return show({ needAi: true });
+  show({ status: "loading" });
+  try { show({ res: await CLOUD.ask({ question: q, itemId: S.itemId, brand: resolveBrand(S.brand, fullName(), S.result?.productGuess ?? "").brand }) }); }
+  catch (e) { show({ note: navigator.onLine === false ? "인터넷이 끊겨 있어요. 연결한 뒤 다시 물어봐 주세요." : ASK_FAIL[e?.code] ?? "지금은 답하지 못했어요. 잠시 후 다시 물어봐 주세요." }); }
 }
 
 // 먼저 해 볼 간단한 확인 (콘센트·충전선, 원인 확인 방법)
@@ -726,6 +754,7 @@ function resultView() {
       <p class="small">값 근거: ${PRICE_SOURCE_TEXT[price.source]}${price.note ? `, ${esc(price.note)}` : ""} · 고치는 값: ${esc(costFrom(cost))}</p>
       <p class="small">${r.mode === "ai" ? "AI 추정이라" : "짐작한 결과라"} 실제와 다를 수 있어요. 전화번호는 공식 홈페이지에서 다시 확인해 주세요.</p>
       <button class="btn btn-secondary" data-go="retry">고쳐서 다시 진단</button></details>
+    ${askSection()}
     <p class="warn" id="saveNote" role="status" ${S.saveFail ? "" : "hidden"}>이 진단을 서버에 저장하지 못했어요. 이 기기의 "지난 진단"에는 남아 있어요.</p>
     <div class="section"><div>도움이 됐나요?</div><div class="feedback">${["👍", "👎"].map((x) => `<button class="chip big-chip" data-vote="${x}" aria-pressed="${S.voted === x}">${x}</button>`).join("")}</div>
     ${S.voted ? `<p class="small">${S.voteFail ? "의견을 저장하지 못했어요. 잠시 후 다시 눌러 주세요." : "의견 고마워요! 바꾸려면 다른 쪽을 누르세요."}</p>` : ""}${reportForm()}</div>
@@ -788,6 +817,7 @@ function unsureView() {
     <button class="btn btn-primary big" data-go="${photo ? "retake" : "retry"}">다시 시도</button>
     ${S.media && canSkipPhoto() ? `<button class="btn btn-secondary big" data-go="basic">사진 확인 없이 증상만으로 보기</button>` : ""}
     ${checkSection(isDanger(category, S.symptom) ? "먼저 이것부터 하세요" : "그동안 먼저 확인해 보세요", checks)}
+    ${askSection()}
     ${costSection()}
     ${helpView()}
     <button class="btn btn-secondary big" data-go="restart">다른 물건 진단하기</button>`;
@@ -862,10 +892,10 @@ function aiAskView() {
     <p><b>🤖 AI 진단 결과는 ${AI_NOTICE}.</b></p>
     <p class="warn"><b>꼭 알아 두세요.</b> 무료 AI라서 보낸 사진과 글이 <b>AI 회사의 AI 학습(훈련)에 쓰일 수 있고</b>, <b>AI 회사 직원이 직접 볼 수도 있고</b>, 회사에 따라 <b>다른 사람에게 공개될 수도 있어요.</b> 고칠지도는 이것을 막을 수 없어요. 그러니 사진은 얼굴이나 서류가 나오지 않게 물건만 찍고, 설명에는 이름, 전화번호, 집 주소를 적지 마세요.</p>
     <ul class="list">
-      <li><b>보내는 것:</b> 고르거나 적어 주신 증상, 물건 종류, 적어 주신 제품 이름, 그리고 사진을 올렸으면 그 사진(동영상이면 장면 몇 장과 소리 그림, 라벨 사진). 닉네임과 위치는 보내지 않아요.</li>
+      <li><b>보내는 것:</b> 고르거나 적어 주신 증상, 물건 종류, 적어 주신 제품 이름, 결과 화면에서 적은 질문(AI 도우미), 그리고 사진을 올렸으면 그 사진(동영상이면 장면 몇 장과 소리 그림, 라벨 사진). 닉네임과 위치는 보내지 않아요.</li>
       <li><b>받는 곳:</b> Google의 Gemini AI(Google LLC, 미국)로 진단할 때마다 암호화해서 보내요. Google이 바쁘면 OpenRouter(미국)를 거쳐 다른 무료 AI(Google Gemma 또는 NVIDIA Nemotron, 미국)로 보내요.</li>
       <li><b>고칠지도는</b> AI에 보낸 사진을 저장하지 않아요. AI 회사 쪽 기록은 그 회사 방침을 따라요.</li>
-      <li>하루 5번까지 쓸 수 있어요. 횟수를 세려고 이 기기에 익명 번호를 만들어요(이름·전화번호 없음).</li>
+      <li>진단은 하루 5번, 질문은 하루 10번까지 쓸 수 있어요. 횟수를 세려고 이 기기에 익명 번호를 만들어요(이름·전화번호 없음).</li>
       <li>동의하지 않아도 진단은 이 휴대폰 안에서 기본 방식으로 똑같이 쓸 수 있어요. 처음 화면에서 언제든 끌 수 있어요.</li>
     </ul>
     <button class="btn btn-primary big" data-go="aiYes">동의하고 AI로 살펴보기</button>
@@ -1111,13 +1141,15 @@ main.addEventListener("click", (e) => {
   else if (d.go === "wxChange") { keepRegion(""); wxReset(); document.getElementById("region")?.focus(); }
   else if (d.locyes) { keepLoc(true); findNear(d.locyes); }
   else if (d.byname) { set({ near: { status: "denied", q: d.byname, places: [], byName: true } }); document.getElementById("dong")?.focus(); }
+  else if (d.go === "ask") askSend();
+  else if (d.go === "askConsent") set({ step: "aiAsk", afterAi: "ask" });
   else if (d.go === "aiSet") set({ step: "aiAsk", afterAi: "home" });
   else if (d.go === "aiYes" || d.go === "aiNo") {
     const was = aiWasOn();
     keepAi(d.go === "aiYes");
     if (d.go === "aiNo") dropAi();
     if (d.go === "aiNo" && was && CLOUD) CLOUD.aiWithdraw().catch(() => {});  // 서버 동의 기록에 철회 시각 남김
-    if (S.afterAi === "run") runDiagnose(true); else set({ step: "home" });
+    if (S.afterAi === "run") runDiagnose(true); else if (S.afterAi === "ask") { set({ step: "result" }); askSend(); } else set({ step: "home" });
   }
   else if (d.go === "agree") {
     keepConsent(true); set({ step: S.afterConsent || "s1" });
@@ -1175,6 +1207,7 @@ main.addEventListener("click", (e) => {
   else if (b.id === "run") runDiagnose(true);
 });
 main.addEventListener("input", (e) => {
+  if (e.target.id === "askQ") { (S.ask ??= {}).q = e.target.value; return; }
   if (e.target.dataset.model) { S.energy[e.target.dataset.model].model = e.target.value; return; }
   if (e.target.id === "productName") {
     S.productName = e.target.value; S.noGuess = false;

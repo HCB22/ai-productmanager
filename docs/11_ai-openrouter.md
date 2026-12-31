@@ -110,7 +110,7 @@ sequenceDiagram
 ## 3. 개인정보 (국외 이전)
 
 - 동의 화면: 처음 사진이나 설명으로 진단할 때 한 번 "AI에게 진단을 맡길까요?" — 보내는 것, 받는 곳(먼저 Google Gemini API, 막히면 OpenRouter·Google Gemma·NVIDIA, 모두 미국), 사람 검토 가능, 무료 모델이라 제공사가 기록·학습에 쓸 수 있음, 얼굴·주소 찍지 않기, 하루 5번, 거부해도 진단 가능.
-- 동의 기록: `consents` 표 `purpose = 'ai_analysis'`, `version = 'v4'` (12-23: 사진 없이 설명만으로도 AI에 보내게 되어 v3에서 올림 → 모두 다시 동의. v3, 12-22: 받는 곳에 Google Gemini API를 더해 v2에서 올림 → 모두 다시 동의. v2: AI 학습·공개 가능성을 더 분명히 적음). 끄면 `withdrawn_at`이 남고 함수가 거절함.
+- 동의 기록: `consents` 표 `purpose = 'ai_analysis'`, `version = 'v5'` (12-31: 결과 화면의 AI 도우미에 적은 질문도 AI에 보내게 되어 v4에서 올림 → 모두 다시 동의, [rag/assistant](../rag/assistant/README.md). v4, 12-23: 사진 없이 설명만으로도 AI에 보내게 되어 v3에서 올림 → 모두 다시 동의. v3, 12-22: 받는 곳에 Google Gemini API를 더해 v2에서 올림 → 모두 다시 동의. v2: AI 학습·공개 가능성을 더 분명히 적음). 끄면 `withdrawn_at`이 남고 함수가 거절함.
 - 처리방침 v7 6장: 이전 항목·나라·받는 곳·시기와 방법·목적·보관·거부 방법.
 - 사진·증상 원문은 DB에도, 함수 로그에도 남기지 않음 (로그는 모델 이름·걸린 시간·성공 여부만).
 - 새 표 `ai_usage`(날짜·익명 번호·횟수)는 30일 뒤 자동 삭제, 화면에서는 읽기·쓰기 불가.

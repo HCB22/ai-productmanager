@@ -2,7 +2,7 @@
 name: RAG check
 on:
   pull_request:
-    paths: ["rag/**", "supabase/functions/rag-search/**", "supabase/migrations/*rag*", "tests/rag-*", ".github/workflows/rag-check.yml"]
+    paths: ["rag/**", "supabase/functions/rag-*/**", "app/src/lib/checks.ts", "app/src/data/faults.ts", "supabase/migrations/*rag*", "tests/rag-*", ".github/workflows/rag-check.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,4 +19,4 @@ jobs:
       - run: node rag/search-check.mjs
       - name: pgvector
         run: sudo apt-get update && sudo apt-get install -y postgresql-16-pgvector
-      - run: node --test tests/rag-search.test.cjs tests/rag-search-db.test.cjs
+      - run: node --test tests/rag-search.test.cjs tests/rag-search-db.test.cjs tests/rag-assistant.test.cjs
