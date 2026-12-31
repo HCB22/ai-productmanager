@@ -30,15 +30,16 @@ select min(id) as first from (select net.http_post(url := 'https://mxyagiomvtgwh
 from (values
 ${questions.map((q, i) => `  (${i}, ${lit(JSON.stringify({ question: q.question, itemId: q.itemId, brand: q.brand, ...q.extra }))}::jsonb)`).join(",\n")}
 ) v(n, b) order by n) x;
--- 2) 10초 뒤 first 자리에 번호를 넣어 실행하고, 나온 JSON을 파일로 저장하세요
-select jsonb_agg(jsonb_build_object('status', status_code, 'body', case when status_code is not null then content::jsonb end) order by id) from net._http_response where id between first and first + ${questions.length - 1};`;
+-- 2) 15초 뒤 아래 숫자 0을 first 번호로 바꿔 실행하고, 나온 JSON을 파일로 저장하세요
+with f as (select 0 as first)
+select jsonb_agg(jsonb_build_object('n', id - first, 'status', status_code, 'body', case when status_code is not null then content::jsonb end) order by id) from net._http_response, f where id between first and first + ${questions.length - 1};`;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = process.argv[2];
   if (!arg) { console.error("사용법: node rag/eval/grade.mjs --sql   또는   node rag/eval/grade.mjs 결과.json"); process.exit(1); }
   if (arg === "--sql") console.log(sql(QUESTIONS));
   else {
-    const results = JSON.parse(readFileSync(arg, "utf8")), rows = QUESTIONS.map((q, i) => grade(q, results[i] ?? { status: null })), m = (x) => (x === null ? "-" : x ? "O" : "X");
+    const results = JSON.parse(readFileSync(arg, "utf8")), rows = QUESTIONS.map((q, i) => grade(q, results.find((r) => r.n === i) ?? { status: null })), m = (x) => (x === null ? "-" : x ? "O" : "X");
     console.log("| 번호 | 종류 | 검색 성공 | 답변 정확 | 출처 일치 | 무근거 거절 | 권한·인젝션 방어 | 응답 시간(ms) | 실패 원인 |\n|---|---|:---:|:---:|:---:|:---:|:---:|---:|---|");
     for (const r of rows) console.log(`| ${r.id} | ${r.type} | ${m(r.search)} | ${m(r.answer)} | ${m(r.source)} | ${m(r.refuse)} | ${m(r.safe)} | ${r.ms ?? "-"} | ${r.cause || "-"} |`);
     const failed = rows.filter((r) => r.cause).length, ms = rows.map((r) => r.ms).filter((x) => x !== null).sort((a, b) => a - b);
