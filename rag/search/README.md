@@ -38,7 +38,7 @@ Node 22 이상이 필요하고 따로 설치할 것은 없어요. 저장소 맨 
    node --env-file=.env rag/search/cli.mjs "보증 기간이 얼마예요?"
    ```
 
-벡터는 `rag/search/local-index.json`에 저장되고 GitHub에는 올라가지 않아요. 무료 한도가 1분에 100개쯤이라 처음 색인할 때(청크 113개) 한도에 걸릴 수 있어요. 그러면 1분 뒤에 다시 해요.
+벡터는 `rag/search/local-index.json`에 저장되고 GitHub에는 올라가지 않아요. 무료 한도가 1분에 100개쯤이라 처음 색인할 때(청크 113개) 한도에 걸릴 수 있어요. 그러면 명령이 1분 쉬고 저절로 이어서 해요.
 
 ## 실행 방법 2: 서버에서 (Supabase)
 처음 한 번은 마이그레이션 두 개를 순서대로 실행하고 `rag-search` 함수를 배포해요. 그다음은 Supabase [SQL Editor](https://supabase.com/dashboard/project/_/sql/new)에서 해요. 키나 비밀 값을 적을 일은 없어요.

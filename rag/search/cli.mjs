@@ -14,10 +14,15 @@ try { args = parseArgs({ allowPositionals: true, options: { top: { type: "string
 const { values, positionals: [first] } = args;
 if (!first) stop('사용법: node --env-file=.env rag/search/cli.mjs index   또는   node --env-file=.env rag/search/cli.mjs "질문" [--top 5] [--operator]');
 
+// 처음 색인할 때는 청크가 무료 한도(1분에 100개쯤)보다 많아서, 막히면 1분 쉬고 이어서 해요
+const sleep = (ms) => {
+  if (first === "index") { ms = 61_000; console.error("Gemini가 잠깐 막혔어요. 1분 쉬고 이어서 할게요."); }
+  return new Promise((ok) => setTimeout(ok, ms));
+};
 const { status, body } = await run(
   first === "index" ? { action: "index" } : { question: first, topK: values.top === undefined ? undefined : Number(values.top), access: values.operator ? "operator" : "public" },
   {
-    fetch, env: (n) => process.env[n], sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), log: (x) => console.error(JSON.stringify(x)),
+    fetch, env: (n) => process.env[n], sleep, log: (x) => console.error(JSON.stringify(x)),
     knowledge: JSON.parse(readFileSync(at("../knowledge.json"), "utf8")), rpc: localStore(process.env.RAG_INDEX_FILE || at("local-index.json")),
   });
 if (status !== 200) stop(body.message ?? body.error);
