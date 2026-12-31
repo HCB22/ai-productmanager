@@ -37,7 +37,13 @@
 ## 실행 방법
 - **써 보기**: [진단 화면](https://hcb22.github.io/ai-productmanager/preview/diagnose/)에서 진단한 뒤 "AI 도우미에게 물어보기"를 펼쳐요. 예: 세탁기에서 "OE가 떠요".
 - **테스트**: `node --test tests/rag-assistant.test.cjs tests/rag-search.test.cjs tests/rag-search-db.test.cjs`(서버와 DB), `node --test tests/assistant-ui.test.cjs`(화면, playwright 필요). 진짜 서버에는 보내지 않아요.
-- **서버에 올리기**: 마이그레이션 → `rag-search`와 `rag-assistant`를 새 커밋 번호로 배포(`rag-assistant`는 verify_jwt 켬) → `select public.rag_invoke('{"action":"index"}');` → 화면 합치기 순서예요.
+- **서버에 직접 물어보기**(운영자, 횟수를 쓰지 않음): Supabase SQL Editor에서 실행하고, 몇 초 뒤 나온 번호로 `select content from net._http_response where id = 번호;`
+  ```sql
+  select net.http_post(url := 'https://mxyagiomvtgwhjmnpfuq.supabase.co/functions/v1/rag-assistant',
+    body := '{"question":"OE가 떠요","itemId":"washer","brand":"lg"}'::jsonb, timeout_milliseconds := 60000,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-rag-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'rag_secret')));
+  ```
+- **서버에 올리기**: 마이그레이션 → `rag-search`와 `rag-assistant`를 새 커밋 번호로 배포(둘 다 verify_jwt 끔, 함수가 직접 확인) → `select public.rag_invoke('{"action":"index"}');` → 화면 합치기 순서예요.
 - **화면을 고친 뒤**: `node tools/build-preview.mjs`
 
 ## 한계

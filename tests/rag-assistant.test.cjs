@@ -6,12 +6,12 @@ const VEC = Array.from({ length: 768 }, (_, i) => (i ? 0 : 1));
 const row = (id, score) => { const c = knowledge.chunks.find((x) => x.id === id); return { chunk_id: id, document_id: c.documentId, document_title: c.documentTitle, heading: c.heading, content: c.content, sources: c.sources, status: c.status, score }; };
 const PHOTO = "GCJ-DOC-02#photo-storage", OE = "GCJ-DOC-06#lg-washer-oe", LEAK = "GCJ-DOC-06#samsung-washer-lc", LE = "GCJ-DOC-06#lg-washer-le";
 const good = { found: true, answer: "배수 필터를 청소해 보세요.", used: [1] };
-async function go({ body = { question: "사진은 어디에 저장돼요?" }, bearer = "t", quota = "ok", rows = [row(PHOTO, 0.8)], reply = good, key = "비밀키", gemini = [], embed = [] } = {}) {
+async function go({ body = { question: "사진은 어디에 저장돼요?" }, bearer = "t", secret = "", secretOk = false, quota = "ok", rows = [row(PHOTO, 0.8)], reply = good, key = "비밀키", gemini = [], embed = [] } = {}) {
   const { handle } = await import("../rag/assistant/core.js"), { isDanger } = await import("../app/src/lib/checks.ts");
   const llm = [], emb = [], calls = [], logs = [];
-  const r = await handle({ bearer, body }, {
+  const r = await handle({ bearer, secret, body }, {
     knowledge, isDanger, env: (n) => (n === "GEMINI_API_KEY" ? key : undefined), sleep: async () => {}, log: (x) => logs.push(x),
-    takeQuota: async () => { calls.push("take"); return quota; }, refund: async () => calls.push("refund"),
+    secretOk: async () => secretOk, takeQuota: async () => { calls.push("take"); return quota; }, refund: async () => calls.push("refund"),
     rpc: async (name, args) => { calls.push({ name, args }); return rows; },
     fetch: async (url, o) => {
       const b = JSON.parse(o.body), isEmb = url.includes("batchEmbed"); (isEmb ? emb : llm).push({ url, headers: o.headers, body: b });
@@ -64,6 +64,11 @@ test("권한: 로그인, AI 동의, 하루 횟수를 서버에서 확인하고 �
   for (const [o, status, error] of [[{ bearer: "" }, 401, "no_auth"], [{ quota: "no_user" }, 401, "no_user"], [{ quota: null }, 401, "no_user"], [{ quota: "no_consent" }, 403, "no_consent"], [{ quota: "user_limit" }, 429, "user_limit"], [{ quota: "global_limit" }, 429, "global_limit"], [{ key: "" }, 503, "no_key"]]) {
     const r = await go(o); assert.equal(r.status, status); assert.equal(r.body.error, error); assert.equal(r.llm.length + r.emb.length, 0);
   }
+});
+test("운영자 시험: 비밀 값이 맞으면 횟수를 쓰지 않고 답하고, 틀리면 거절해요", async () => {
+  const r = await go({ bearer: "", secret: "s", secretOk: true }); assert.equal(r.body.kind, "answer"); assert.ok(!r.calls.includes("take"));
+  assert.equal(refunds(await go({ bearer: "", secret: "s", secretOk: true, gemini: [503, 503, 503, 503] })), 0);
+  const bad = await go({ secret: "x" }); assert.equal(bad.status, 401); assert.equal(bad.body.error, "bad_secret"); assert.equal(bad.llm.length + bad.emb.length, 0);
 });
 test("운영자 문서는 화면에서 어떻게 요청해도 찾지 않아요", async () => {
   const r = await go({ body: { question: "no_consent 오류", access: "operator", role: "admin" }, rows: [row("GCJ-DOC-05#ai-codes", 0.9)] });

@@ -1,5 +1,5 @@
 // AI 도우미 (Supabase Edge Function rag-assistant). 설명과 실행 방법: rag/assistant/README.md
-// 배포할 때 verify_jwt는 켜요. 로그인·AI 동의·하루 횟수는 DB 함수 ask_quota_take가 사용자 토큰으로 확인해요.
+// 배포할 때 verify_jwt는 꺼요. 대신 이 함수가 직접 확인해요: 로그인·AI 동의·하루 횟수는 DB 함수 ask_quota_take가 사용자 토큰으로 확인해요 (틀린 토큰은 DB가 거절). 운영자 시험은 Vault 비밀 값으로 해요.
 // Gemini 키는 Edge Function Secrets의 GEMINI_API_KEY만 써요. 질문과 답은 저장하거나 기록하지 않아요
 import { handle } from "../../../rag/assistant/core.js";
 import knowledge from "../../../rag/knowledge.json" with { type: "json" };
@@ -34,11 +34,12 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("authorization") ?? "", apikey = req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   try {
     const { status, body } = await handle(
-      { bearer: auth.startsWith("Bearer ") ? auth.slice(7) : "", body: await req.json().catch(() => null) },
+      { secret: req.headers.get("x-rag-secret"), bearer: auth.startsWith("Bearer ") ? auth.slice(7) : "", body: await req.json().catch(() => null) },
       {
         fetch, rpc, knowledge, isDanger, item: anyItemById, env: (n: string) => Deno.env.get(n), sleep: (ms: number) => new Promise((ok) => setTimeout(ok, ms)),
         // 토큰이 틀리면 DB가 401로 거절해요 → no_user
         takeQuota: (token: string) => rpc("ask_quota_take", {}, { apikey, Authorization: `Bearer ${token}` }).catch((e) => { if (/HTTP 40[13]/.test(e.message)) return "no_user"; throw e; }),
+        secretOk: (s: string) => rpc("rag_secret_ok", { p_secret: s }),
         refund: (token: string) => rpc("ask_quota_refund", { p_user: userOf(token) }).catch((e) => console.error(JSON.stringify({ at: "ask_refund_failed", error: String(e.message).slice(0, 200) }))),
         log: (x: unknown) => console.log(JSON.stringify(x)),
       });

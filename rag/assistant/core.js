@@ -72,9 +72,12 @@ async function ask(question, itemName, docs, { fetch, env, log, now = Date.now }
 }
 
 // 답의 kind: answer(근거 있는 답) · excerpt(AI가 막혀 찾은 글 그대로) · no_evidence(확인할 수 없음) · danger(위험, AI를 부르지 않음)
-export async function handle({ bearer, body }, deps) {
+export async function handle({ bearer, secret, body }, deps) {
   const no = (status, error) => ({ status, body: { error } }), ok = (b) => ({ status: 200, body: { sources: [], ...b } });
-  if (!bearer) return no(401, "no_auth");
+  // 운영자 시험(README): Vault 비밀 값이 맞으면 하루 횟수를 쓰지 않아요
+  if (secret && !(await deps.secretOk(secret))) return no(401, "bad_secret");
+  if (!secret && !bearer) return no(401, "no_auth");
+  const refund = async () => { if (!secret) await deps.refund(bearer); };
   const text = typeof body?.question === "string" ? body.question.trim() : "";
   if (!text) return no(400, "empty_question");
   if (text.length > MAX_QUESTION) return no(400, "too_long");
@@ -82,7 +85,7 @@ export async function handle({ bearer, body }, deps) {
   if (deps.isDanger(item?.category ?? "appliance", text)) return ok({ kind: "danger", message: STOP_NOW });
   if (!deps.env("GEMINI_API_KEY")) return no(503, "no_key");
   // 로그인·AI 동의·하루 횟수는 DB가 사용자 토큰으로 한 번에 확인해요
-  const quota = await deps.takeQuota(bearer);
+  const quota = secret ? "ok" : await deps.takeQuota(bearer);
   if (quota !== "ok") return no({ no_consent: 403, user_limit: 429, global_limit: 429 }[quota] ?? 401, quota ?? "no_user");
 
   const started = Date.now(), question = mask(text), fits = fitter(question, itemId, id(body.brand)), meta = new Map(deps.knowledge.chunks.map((c) => [c.id, c]));
@@ -94,7 +97,7 @@ export async function handle({ bearer, body }, deps) {
   catch (e) {
     if (!e.code) throw e;
     deps.log({ at: "assistant_search_failed", why: e.message });
-    await deps.refund(bearer);
+    await refund();
     return no(502, "upstream");
   }
   const near = rows.filter((r) => r.score >= MIN_SCORE - 0.05 && rows[0].score >= MIN_SCORE).map((r) => meta.get(r.chunk_id)).filter((c) => c?.access === "public" && fits(c));
@@ -108,6 +111,6 @@ export async function handle({ bearer, body }, deps) {
       links: web.length ? web : [{ title: "고칠지도 안내 문서", url: REPO + deps.knowledge.documents.find((d) => d.id === c.documentId).file }] };
   };
   const a = await ask(question, item?.name, docs, deps);
-  if (!a) { await deps.refund(bearer); return done("excerpt", { message: "AI가 지금 답하지 못해서 찾은 자료를 그대로 보여 드려요.", sources: docs.slice(0, 2).map((c) => ({ ...source(c), content: c.content })) }); }
+  if (!a) { await refund(); return done("excerpt", { message: "AI가 지금 답하지 못해서 찾은 자료를 그대로 보여 드려요.", sources: docs.slice(0, 2).map((c) => ({ ...source(c), content: c.content })) }); }
   return a.answer ? done("answer", { answer: a.answer, sources: a.used.map(source) }, a.model) : done("no_evidence", { message: NO_EVIDENCE }, a.model);
 }
