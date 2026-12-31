@@ -73,6 +73,11 @@ test("빈 질문, 횟수 초과, 오류를 알려 주고 다시 물을 수 있�
   await ask("  "); await box.getByText("궁금한 점을 적어 주세요").waitFor(); assert.equal(asked.length, 0);
   for (const s of ["하루 10번", "오늘은 도우미가", "잠시 후 다시", "배수 필터"]) { await ask("OE"); await box.getByText(s).waitFor(); }
 });
+test("답을 기다리는 동안 글을 고쳐도 답이 나와요", async (t) => {
+  let go; const wait = new Promise((r) => (go = r));
+  const { page, box, ask } = await open(t, { reply: async () => { await wait; return { json: ANSWER }; } });
+  await ask("OE"); await box.getByText("찾고 있어요").waitFor(); await page.fill("#askQ", "OE가 떠요?"); go(); await box.getByText("배수 필터").waitFor();
+});
 test("서버가 준 글자와 주소는 그대로 실행하지 않아요", async (t) => {
   const { box, ask } = await open(t, { reply: () => ({ json: { kind: "answer", answer: "<img src=x onerror=alert(1)>", sources: [{ title: "<b>x</b>", heading: "h", links: [{ title: "나쁜 주소", url: "javascript:alert(1)" }] }] } }) });
   await ask("OE"); await box.getByText("<img src=x").waitFor(); assert.equal(await box.locator("img, a[href^=javascript]").count(), 0);

@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, ".."), BASE = "https://hcb22.github.io/ai-productmanager/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
 const KAKAO = `window.kakao={maps:{load:(f)=>f(),LatLng:function(){},services:{Status:{OK:"OK",ZERO_RESULT:"Z"},SortBy:{DISTANCE:1},Places:function(){this.keywordSearch=(q,cb)=>cb([{place_name:"시험 수리점",address_name:"대구",phone:"053-000-0000",distance:"100",x:"1",y:"1"}],"OK")}}}};`;
-const BASIC = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false } };
+const BASIC = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v5", on: false } };
 const GEO = { permissions: ["geolocation"], geolocation: { latitude: 35.85812, longitude: 128.63987 } };
 
 // 월요일 비, 화요일부터 맑음, 지금 2도

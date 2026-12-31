@@ -7,7 +7,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, ".."), BASE = "https://hcb22.github.io/ai-productmanager/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json" };
-const STORE = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v4", on: false }, "fot-loc": { v: "v3", ok: true } };
+const STORE = { "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-ai": { v: "v5", on: false }, "fot-loc": { v: "v3", ok: true } };
 const SEONGBUK = { latitude: 37.6069, longitude: 127.0491 }, SUSEONG = { latitude: 35.8562, longitude: 128.6305 };
 // 가짜 카카오: 지도를 만든 횟수와 찾은 말을 남기고, 핀을 범위에 맞춰 놓아요
 function fakeKakao() {

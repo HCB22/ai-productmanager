@@ -2,7 +2,7 @@
 id: GCJ-DOC-03
 title: 고칠지도 주요 기능 설명서
 source: 판정·추천 규칙(app/src/lib), 고장·수리점 자료(app/src/data), docs/11, docs/14, 처리방침
-version: 1.0.0
+version: 1.0.1
 updated: 2026-12-31
 access: public
 ---
@@ -76,7 +76,7 @@ AI는 Google Gemini에 먼저 묻고, 막히면 OpenRouter의 무료 모델에 �
 ## 개인정보와 동의
 <!-- id: privacy | status: 일부 확인 필요 | tags: 개인정보, 동의, 처리방침, 나이, 만 14세, 익명 | src: preview/diagnose/privacy.html, preview/diagnose/location-terms.html, preview/diagnose/ui.js#consentView, docs/11_ai-openrouter.md -->
 동의는 기록 저장, AI 진단, 위치 이용 세 가지로 나눠 받고, 모두 거절해도 진단할 수 있어요. 이름, 전화번호, 주소, 이메일은 받지 않아요.
-위치는 만 14세 미만이면 쓸 수 없어요. 자세한 내용은 진단 화면의 "개인정보 처리방침"(v11)과 "위치 이용약관"(v3)에 있어요. 문서와 다르면 화면의 처리방침과 약관이 맞아요.
+위치는 만 14세 미만이면 쓸 수 없어요. 자세한 내용은 진단 화면의 "개인정보 처리방침"(v12)과 "위치 이용약관"(v3)에 있어요. 문서와 다르면 화면의 처리방침과 약관이 맞아요.
 확인 필요: AI 진단을 쓸 수 있는 나이 기준은 화면에 없어요. 정식 공개 전에 정해야 할 일로 남아 있어요.
 
 ## 화면과 기기 지원

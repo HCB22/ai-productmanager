@@ -121,7 +121,7 @@
     try { localStorage.setItem(NKEY, s.uid + ":" + nickname); } catch (_) {}
   }
   // AI 진단 동의(국외 이전 동의)도 서버 consents 표에 남겨요. Edge Function은 이 동의가 살아 있을 때만 AI를 불러요.
-  const AKEY = "fot-ai-db", AI_V = "v4";  // ui.js AI_VERSION과 같게
+  const AKEY = "fot-ai-db", AI_V = "v5";  // ui.js AI_VERSION과 같게
   async function ensureAiConsent(s) {
     if (localStorage.getItem(AKEY) === s.uid + ":" + AI_V) return;
     await call("/rest/v1/consents?on_conflict=user_id,purpose,version", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -202,6 +202,12 @@
       const s = await session();
       await ensureAiConsent(s);
       return call("/functions/v1/ai-diagnose", { method: "POST", body: JSON.stringify(payload), timeout: 50000, signal }, s.access);
+    },
+    // AI 도우미: 질문과 물건·회사 ID만 보내고, 자료에서 찾은 답과 출처를 받아요. 실패하면 throw (e.code: no_consent·user_limit·global_limit·upstream…)
+    async ask(payload) {
+      const s = await session();
+      await ensureAiConsent(s);
+      return call("/functions/v1/rag-assistant", { method: "POST", body: JSON.stringify(payload), timeout: 40000 }, s.access);
     },
     // 오늘 남은 AI 진단 횟수. 아직 익명 계정이 없으면(동의 직후 처음) 계정을 만들지 않고 null. 서버가 모르면 throw
     async aiLeft() {
