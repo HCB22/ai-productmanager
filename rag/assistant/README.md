@@ -1,0 +1,46 @@
+# AI 도우미
+
+진단 결과 화면의 **"AI 도우미에게 물어보기"**(접혀 있음)에 질문을 적으면, `rag` 폴더의 자료에서 찾아 그 내용만으로 답하고 **답에 쓴 문서 제목과 출처**를 보여 줘요.
+
+```
+질문 → (위험한 증상이면 정해 둔 안내, 끝)
+     → 로그인·AI 동의·하루 횟수 확인 → 개인정보 모양 가리기
+     → 자료 찾기: 오류 코드는 글자 그대로, 나머지는 pgvector (rag/search)
+     → 찾은 글 최대 4개만 Gemini에 보냄 → 답과 쓴 글 번호를 받음
+     → 근거 확인 → 답 + 문서 제목 + 출처
+```
+
+| 파일 | 하는 일 |
+|---|---|
+| `rag/assistant/core.js` | 찾기, AI에 보내는 지시, 근거 확인, 개인정보 가리기 |
+| `supabase/functions/rag-assistant/index.ts` | 위 코드를 서버(Edge Function)에서 실행 |
+| `supabase/migrations/20261231_rag_assistant.sql` | 하루 횟수 표와 권한 확인 함수 |
+| `preview/diagnose/ui.js`, `cloud.js`, `index.html` | 질문 칸(`askSection`)과 서버 호출(`ask`) |
+| `rag/docs/06~08` | 세탁기·냉장고 오류 코드, 보증, 고장별 확인 자료 |
+
+## 답의 종류
+| `kind` | 언제 | 화면 |
+|---|---|---|
+| `answer` | 근거가 있음 | 답, "AI가 만든 답변이며 틀릴 수 있습니다", 문서 제목과 출처 |
+| `no_evidence` | 찾은 자료가 없음, AI가 자료에 답이 없다고 함, 쓴 글 번호가 없음, 답에 자료에 없는 숫자나 주소가 있음 | "가지고 있는 자료에서는 확인할 수 없어요" |
+| `excerpt` | AI가 붐비거나 막힘 | 찾은 자료를 그대로. 횟수는 돌려줌 |
+| `danger` | 탄 냄새, 연기, 불꽃 등 | 전원을 끄라는 정해 둔 안내. AI와 횟수를 쓰지 않음 |
+
+## 권한과 개인정보
+- 서버가 로그인, AI 동의(v5부터), 하루 횟수(한 사람 10번, 전체 40번)를 DB에서 확인해요. AI 진단 횟수와는 따로 세요.
+- 운영자용 문서는 찾지 않아요. 화면에서 요청을 바꿔도 마찬가지예요.
+- 이메일, 전화번호, 주민등록번호, 카드번호 모양은 가린 뒤 AI에 보내요. 이름이나 주소는 자동으로 가리지 못해서 화면에서 적지 말라고 알려요.
+- 질문과 답은 저장하거나 기록하지 않아요. 기록에는 답의 종류와 걸린 시간만 남아요.
+- 키는 Supabase Edge Function Secrets의 `GEMINI_API_KEY`에만 있어요.
+- 무료 Gemini라서 보낸 질문이 Google의 AI 학습에 쓰일 수 있어요. 동의 화면과 처리방침 6번에 적었어요.
+
+## 실행 방법
+- **써 보기**: [진단 화면](https://hcb22.github.io/ai-productmanager/preview/diagnose/)에서 진단한 뒤 "AI 도우미에게 물어보기"를 펼쳐요. 예: 세탁기에서 "OE가 떠요".
+- **테스트**: `node --test tests/rag-assistant.test.cjs tests/rag-search.test.cjs tests/rag-search-db.test.cjs`(서버와 DB), `node --test tests/assistant-ui.test.cjs`(화면, playwright 필요). 진짜 서버에는 보내지 않아요.
+- **서버에 올리기**: 마이그레이션 → `rag-search`와 `rag-assistant`를 새 커밋 번호로 배포(`rag-assistant`는 verify_jwt 켬) → `select public.rag_invoke('{"action":"index"}');` → 화면 합치기 순서예요.
+- **화면을 고친 뒤**: `node tools/build-preview.mjs`
+
+## 한계
+- 숫자와 주소는 자동으로 대조하지만, 글의 뜻이 자료와 다른지까지는 확인하지 못해요. 그래서 출처를 함께 보여 줘요.
+- 오류 코드는 LG와 삼성 세탁기·냉장고의 주요 코드만 있어요. 삼성 냉장고의 숫자 코드는 공식 한국어 안내를 찾지 못해 넣지 않았어요.
+- 수리비와 새 제품 값은 답하지 않아요. 화면의 표를 봐 주세요.
