@@ -1687,9 +1687,6 @@
         },
         {
           "path": "preview/diagnose/ui.js"
-        },
-        {
-          "path": "preview/diagnose/ui.js"
         }
       ]
     },

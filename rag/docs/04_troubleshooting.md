@@ -60,7 +60,7 @@ access: public
 할 일: 더 기다리거나, 증상을 골랐다면 "기다리지 않고 증상만으로 보기"를 누르세요(사진이 없으면 "기다리지 않고 AI 없이 보기"). "그만두고 앞 화면으로"를 눌러도 고른 내용은 남아 있어요. 내용을 바꾸지 않고 바로 다시 누르면 새로 보내지 않고 먼저 보낸 AI 요청의 답을 이어서 기다려요.
 
 ## 동영상이 올라가지 않아요
-<!-- id: video | status: 확인됨 | tags: 동영상, 용량, 200MB, 30초, 열 수 없어요 | src: app/src/lib/media.ts#MAX_VIDEO_MB, app/src/lib/media.ts#SLOW_VIDEO, preview/diagnose/ui.js, preview/diagnose/ui.js -->
+<!-- id: video | status: 확인됨 | tags: 동영상, 용량, 200MB, 30초, 열 수 없어요 | src: app/src/lib/media.ts#MAX_VIDEO_MB, app/src/lib/media.ts#SLOW_VIDEO, preview/diagnose/ui.js -->
 화면: "동영상이 너무 커요(200MB까지)", "동영상을 읽는 데 너무 오래 걸려서 멈췄어요", "동영상을 열 수 없어요"
 할 일: 30초 안으로 짧게 다시 찍거나 사진으로 올려 주세요. "소리를 읽지 못했어요"라고 나오면 장면만으로 살펴본 것이니, 어떤 소리인지 증상에 적어 주세요.
 
