@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, ".."), BASE = "https://hcb22.github.io/ai-prod
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json" };
 const session = { access: "a.b.c", refresh: "r", uid: "00000000-0000-4000-8000-000000000001", exp: Date.now() + 3600e3 };
 const store = (on) => ({ "fot-nick": "시험이", "fot-consent": { v: "v2", save: false }, "fot-sb-session": session, ...(on === null ? {} : { "fot-ai": { v: "v5", on } }) });
-const ANSWER = { kind: "answer", answer: "물이 안 빠진다는 표시예요. 배수 필터를 청소해 보세요.", sources: [{ title: "세탁기·냉장고 오류 코드 안내", heading: "LG 드럼세탁기 OE: 물이 안 빠져요", links: [{ title: "LG전자 드럼세탁기 에러코드 안내", url: "https://www.lge.co.kr/support/solutions-1001261" }] }] };
+const ANSWER = { kind: "answer", answer: "물이 안 빠진다는 표시예요. 배수 필터를 청소해 보세요.", sources: [{ documentId: "GCJ-DOC-06", title: "세탁기·냉장고 오류 코드 안내", heading: "LG 드럼세탁기 OE: 물이 안 빠져요", links: [{ title: "LG전자 드럼세탁기 에러코드 안내", url: "https://www.lge.co.kr/support/solutions-1001261" }] }] };
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
@@ -45,7 +45,7 @@ test("질문하면 답, AI 고지, 문서 제목과 출처를 보여 주고 결�
   await ask("OE가 떠요"); await box.getByText("물이 안 빠진다는 표시예요").waitFor();
   assert.deepEqual(asked, [{ question: "OE가 떠요", itemId: "washer", brand: "other" }]);
   assert.ok(consents.some((c) => c.purpose === "ai_analysis" && c.version === "v5"));
-  assert.match(await box.innerText(), /AI가 만든 답변이며 틀릴 수 있습니다/); assert.match(await box.innerText(), /세탁기·냉장고 오류 코드 안내/);
+  assert.match(await box.innerText(), /AI가 만든 답변이며 틀릴 수 있습니다/); assert.match(await box.innerText(), /세탁기·냉장고 오류 코드 안내/); assert.match(await box.innerText(), /문서 ID: GCJ-DOC-06/);
   assert.equal(await box.locator("a", { hasText: "LG전자 드럼세탁기" }).getAttribute("href"), "https://www.lge.co.kr/support/solutions-1001261");
   assert.equal(await page.locator(".verdict h1").innerText(), title); assert.equal(await page.inputValue("#askQ"), "OE가 떠요");
   if (process.env.SHOT) await box.screenshot({ path: process.env.SHOT });

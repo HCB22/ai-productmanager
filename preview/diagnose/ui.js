@@ -650,7 +650,7 @@ function otherView() {
 // AI 도우미: 결과 화면에서 궁금한 점을 물으면 고칠지도 자료에서 찾아 근거와 함께 답해요 (rag/assistant). 접어 두고, 답은 [data-ask] 자리만 바꿔 그려요
 const ASK_FAIL = { user_limit: "오늘은 도우미에게 다 물어보셨어요(하루 10번). 내일 다시 물어봐 주세요.", global_limit: "오늘은 도우미가 받을 수 있는 질문이 모두 찼어요. 내일 다시 물어봐 주세요." };
 const askPaint = () => document.querySelectorAll("[data-ask]").forEach((n) => { n.innerHTML = askHtml(); });
-const askSource = (s) => `<li><div><strong>${esc(s.title)}</strong></div><div>${esc(s.heading)}</div>${s.content ? `<div>${esc(s.content)}</div>` : ""}${(s.links ?? []).filter((l) => /^https:\/\//.test(l.url)).map((l) => `<div class="small">출처: ${link({ label: l.title, url: l.url })}</div>`).join("")}</li>`;
+const askSource = (s) => `<li><div><strong>${esc(s.title)}</strong></div><div>${esc(s.heading)}</div>${s.documentId ? `<div class="small">문서 ID: ${esc(s.documentId)}</div>` : ""}${s.content ? `<div>${esc(s.content)}</div>` : ""}${(s.links ?? []).filter((l) => /^https:\/\//.test(l.url)).map((l) => `<div class="small">출처: ${link({ label: l.title, url: l.url })}</div>`).join("")}</li>`;
 function askHtml() {
   const a = S.ask ?? {}, r = a.res, busy = a.status === "loading";
   return `<button class="btn btn-secondary big" data-go="ask" ${busy ? "disabled" : ""}>${busy ? "자료를 찾고 있어요…" : "물어보기"}</button>
