@@ -1,0 +1,309 @@
+{
+  "note": "TF-IDF 실습용 예시. rag/knowledge.json에서 12개를 그대로 골라 왔어요. 서비스는 이 파일을 쓰지 않아요.",
+  "documents": [
+    {
+      "id": "GCJ-DOC-06#lg-washer-oe",
+      "title": "LG 드럼세탁기 OE: 물이 안 빠져요",
+      "content": "물이 잘 빠지지 않는다는 표시예요. 배수 필터에 낀 찌꺼기를 청소하고, 배수 호스가 꺾이거나 눌리거나 얼지 않았는지 보세요. 그래도 계속 뜨면 서비스센터에 점검을 맡기세요.",
+      "tags": [
+        "LG",
+        "세탁기",
+        "오류 코드",
+        "에러 코드",
+        "OE",
+        "배수",
+        "물 안 빠짐"
+      ],
+      "sources": [
+        {
+          "title": "LG전자 드럼세탁기 에러코드 안내",
+          "url": "https://www.lge.co.kr/support/solutions-1001261"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-06#lg-washer-cl",
+      "title": "LG 드럼세탁기 CL: 고장이 아니라 버튼 잠금이에요",
+      "content": "고장이 아니에요. 버튼 잠금이 켜져 있다는 표시예요. 보통 잠금 버튼을 3초쯤 길게 누르면 풀리지만, 누르는 버튼은 모델마다 달라요. 제품에 적힌 잠금 표시나 설명서를 보세요.",
+      "tags": [
+        "LG",
+        "세탁기",
+        "오류 코드",
+        "에러 코드",
+        "CL",
+        "버튼 잠금",
+        "버튼 안 눌림",
+        "어린이 보호"
+      ],
+      "sources": [
+        {
+          "title": "LG전자 드럼세탁기 에러코드 안내",
+          "url": "https://www.lge.co.kr/support/solutions-1001261"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-06#samsung-washer-4c",
+      "title": "삼성 세탁기 4C, 4E: 물이 안 들어와요",
+      "content": "물이 잘 들어오지 않는다는 표시예요. 수도꼭지가 열려 있는지, 물 들어오는 호스가 꺾이지 않았는지 보고, 호스 연결부의 거름망을 청소해 보세요. 그래도 뜨면 점검을 맡기세요. 고장이 아니면 보증 기간 안이라도 비용이 나올 수 있어요.",
+      "tags": [
+        "삼성",
+        "세탁기",
+        "오류 코드",
+        "에러 코드",
+        "4C",
+        "4E",
+        "급수",
+        "물 안 나옴"
+      ],
+      "sources": [
+        {
+          "title": "삼성전자서비스 4C·4E 안내",
+          "url": "https://www.samsungsvc.co.kr/solution/1489265"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-06#samsung-washer-5c",
+      "title": "삼성 세탁기 5C, 5E, SC, SE: 물이 안 빠져요",
+      "content": "물이 잘 빠지지 않는다는 표시예요. 남은 물을 빼고 배수 필터를 청소한 뒤, 배수 호스가 꺾이거나 막히지 않았는지 보세요. 그래도 뜨면 점검을 맡기세요.",
+      "tags": [
+        "삼성",
+        "세탁기",
+        "오류 코드",
+        "에러 코드",
+        "5C",
+        "5E",
+        "SC",
+        "SE",
+        "배수",
+        "물 안 빠짐"
+      ],
+      "sources": [
+        {
+          "title": "삼성전자서비스 5C·5E 안내",
+          "url": "https://www.samsungsvc.co.kr/solution/1488876"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-07#warranty-period",
+      "title": "세탁기와 냉장고의 무료 수리(보증) 기간은 얼마인가요?",
+      "content": "LG전자와 삼성전자의 세탁기와 냉장고는 산 날부터 1년이에요. 정상적으로 쓰다가 난 고장이면 이 기간에는 무료 수리가 원칙이에요. 가게나 세탁소처럼 영업용으로 쓰면 기간이 절반으로 줄어요.\n확인 필요: 다른 회사와 다른 제품의 보증 기간은 보증서나 서비스센터에서 확인하세요.",
+      "tags": [
+        "보증 기간",
+        "무상 수리",
+        "무료 수리",
+        "1년",
+        "몇 개월"
+      ],
+      "sources": [
+        {
+          "title": "LG전자 요금·보증 안내",
+          "url": "https://www.lge.co.kr/support/rates-warranty-guide?tab4=Y"
+        },
+        {
+          "title": "삼성전자서비스 보증 안내",
+          "url": "https://www.samsungsvc.co.kr/info/fee?tab=assure"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "다른 회사와 다른 제품의 보증 기간은 보증서나 서비스센터에서 확인하세요."
+      ]
+    },
+    {
+      "id": "GCJ-DOC-07#warranty-start",
+      "title": "산 날짜를 모르거나 영수증이 없으면 보증은 언제부터 세나요?",
+      "content": "보증서나 영수증으로 산 날을 확인해요. 없으면 LG전자와 삼성전자는 만든 날부터 3개월이 지난 때를 산 날로 보고 세요. 만든 날은 제품 라벨에 있어요.",
+      "tags": [
+        "보증서",
+        "영수증",
+        "산 날짜",
+        "구입일",
+        "제조일"
+      ],
+      "sources": [
+        {
+          "title": "LG전자 요금·보증 안내",
+          "url": "https://www.lge.co.kr/support/rates-warranty-guide?tab4=Y"
+        },
+        {
+          "title": "삼성전자서비스 보증 안내",
+          "url": "https://www.samsungsvc.co.kr/info/fee?tab=assure"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-07#warranty-paid",
+      "title": "보증 기간 안인데도 돈을 내는 경우가 있나요?",
+      "content": "있어요. LG전자 안내로는 필터 같은 소모품, 쓰는 사람의 실수, 서비스센터가 아닌 곳에서 고친 제품, 단수나 콘센트 문제, 동파, 고장이 아닌 점검과 청소는 보증 기간 안이라도 돈을 내요.",
+      "tags": [
+        "유상 수리",
+        "출장비",
+        "과실",
+        "단수",
+        "동파"
+      ],
+      "sources": [
+        {
+          "title": "LG전자 요금·보증 안내",
+          "url": "https://www.lge.co.kr/support/rates-warranty-guide?tab4=Y"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-07#parts-keep",
+      "title": "오래된 세탁기와 냉장고의 부품은 언제까지 있나요?",
+      "content": "회사가 부품을 갖고 있어야 하는 기간은 세탁기 7년, 냉장고 9년이에요. 산 날이 아니라 만든 날부터 세요. 2016년 10월 25일 전에 산 LG 제품은 세탁기 6년, 냉장고 8년이에요. 라벨에서 만든 날을 보고 서비스센터에 부품이 있는지 물어보세요.\n확인 필요: 기간이 지나도 부품이 남아 있을 수 있으니 버리기 전에 서비스센터에 물어보세요.",
+      "tags": [
+        "부품 보유 기간",
+        "단종",
+        "오래된 제품",
+        "7년",
+        "9년",
+        "8년"
+      ],
+      "sources": [
+        {
+          "title": "LG전자 요금·보증 안내",
+          "url": "https://www.lge.co.kr/support/rates-warranty-guide?tab4=Y"
+        },
+        {
+          "title": "삼성전자서비스 보증 안내",
+          "url": "https://www.samsungsvc.co.kr/info/fee?tab=assure"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "partial",
+      "needsCheck": [
+        "기간이 지나도 부품이 남아 있을 수 있으니 버리기 전에 서비스센터에 물어보세요."
+      ]
+    },
+    {
+      "id": "GCJ-DOC-07#rent-option",
+      "title": "월세 집에 있던 가전이 고장 나면 누가 고치나요?",
+      "content": "집에 딸린 옵션 가전이 자연스럽게 낡아서 고장 났다면 원칙적으로 집주인이 고쳐요. 직접 고치기 전에 집주인에게 먼저 알리고 계약서도 확인하세요.",
+      "tags": [
+        "월세",
+        "집주인",
+        "옵션",
+        "세입자",
+        "자취"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/ownership.ts",
+          "symbol": "rental_option"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-07#rental-sub",
+      "title": "렌탈이나 구독 제품은 어디에 맡기나요?",
+      "content": "직접 고치거나 다른 곳에 맡기면 위약금이 생길 수 있어요. 계약서나 렌탈 앱에 있는 고객센터로 먼저 연락하고, 고장 난 기간의 렌탈료도 물어보세요.",
+      "tags": [
+        "렌탈",
+        "구독",
+        "위약금",
+        "렌탈료"
+      ],
+      "sources": [
+        {
+          "path": "app/src/lib/ownership.ts",
+          "symbol": "rental_sub"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-08#washer-balance",
+      "title": "세탁기: 심하게 흔들림, 탈수할 때 쿵쿵 소리",
+      "content": "빨래 쏠림·수평 안 맞음일 수 있어요. 확인 방법: 빨래를 고르게 펴고, 세탁기가 기울거나 흔들리지 않는지 확인해 보세요. 먼저 직접 해 볼 수 있어요.",
+      "tags": [
+        "세탁기",
+        "빨래 쏠림·수평 안 맞음"
+      ],
+      "sources": [
+        {
+          "path": "app/src/data/faults.ts",
+          "symbol": "\"washer-balance\""
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "public",
+      "status": "confirmed",
+      "needsCheck": []
+    },
+    {
+      "id": "GCJ-DOC-05#ai-fail-steps",
+      "title": "AI 진단이 계속 실패할 때 확인 순서",
+      "content": "1. 오류 코드를 봐요. no_key면 Supabase의 Edge Functions Secrets에 GEMINI_API_KEY나 OPENROUTER_API_KEY가 있는지 확인해요. 키 값은 채팅, 문서, GitHub에 적지 않아요.\n2. busy면 Google AI Studio의 사용 한도를 봐요. 시간이 지나야 풀리는 경우가 있어요.\n3. upstream이면 응답의 detail에서 모델마다 실패한 까닭을 봐요. 없어진 모델이면 비밀 값 GEMINI_MODELS로 바꿀 수 있어요.\n4. OpenRouter에서 404 \"ZDR violation\"이 나오면 계정의 Privacy 설정에서 무료 모델 허용과 ZDR 전용 설정을 확인해요.",
+      "tags": [
+        "AI 장애",
+        "키",
+        "한도",
+        "모델",
+        "OpenRouter 설정"
+      ],
+      "sources": [
+        {
+          "path": "docs/11_ai-openrouter.md"
+        },
+        {
+          "path": "docs/15_monitoring.md"
+        }
+      ],
+      "version": "1.0.0",
+      "checkedAt": "2026-12-31",
+      "access": "operator",
+      "status": "confirmed",
+      "needsCheck": []
+    }
+  ]
+}
