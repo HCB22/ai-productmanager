@@ -2,7 +2,7 @@
 name: Monitor check
 on:
   pull_request:
-    paths: ["preview/monitor/**", "preview/diagnose/config.js", "supabase/**", "tests/monitor*", ".github/workflows/monitor-check.yml"]
+    paths: ["preview/monitor/**", "preview/diagnose/config.js", "supabase/**", "tests/monitor*", "tests/quota-db.test.cjs", ".github/workflows/monitor-check.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,4 +18,4 @@ jobs:
       - name: Install browser
         run: npm i --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
       - name: Test
-        run: node --test tests/monitor.test.cjs tests/monitor-ui.test.cjs tests/monitor-db.test.cjs
+        run: node --test tests/monitor.test.cjs tests/monitor-ui.test.cjs tests/monitor-db.test.cjs tests/quota-db.test.cjs
